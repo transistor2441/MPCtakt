@@ -45,7 +45,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 249, "249 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 251, "251 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -202,7 +202,7 @@ int main()
     { Rig r; settle();   // Pads without the host flag: pads arrive at block offset 0, sequencer notes anywhere in the block
       auto cur = [&] { return (int)std::lround(r.p.get(r.idx("curInst"))); };
       auto wait = [&] { std::this_thread::sleep_for(std::chrono::milliseconds(60)); };
-      r.setP("hold", 0.0f); r.setP("follow", 3.0f);
+      r.setP("hold", 0.0f); r.setP("follow", 3.0f); r.setP("padRule", 0.0f);   // Fast (Safe is tested below)
       r.playing = false; for (int n : {1, 2, 3, 4}) { r.run(128, { noteOn(n, 100, 0) }); wait(); }
       CHECK(cur() == 5, "stopped: pads select (cur %d)", cur());
       r.playing = true; r.run(128, { noteOn(9, 100, 37) }); wait();
@@ -227,6 +227,19 @@ int main()
       r.ppq = 8.0 + 3.4 / 960.0;
       r.run(128, { noteOn(13, 100, 0) }); wait();
       CHECK(cur() == 14 && (int)std::lround(r.p.get(r.idx("lastWhy"))) == 2, "offset 0 between ticks: followed, Last Sel = Ofs 0 (cur %d)", cur()); }
+
+    { Rig r; settle();   // Pad Rule = Safe: an offset-0 note-on selects only if its note-off also comes at offset 0
+      auto cur = [&] { return (int)std::lround(r.p.get(r.idx("curInst"))); };
+      auto wait = [&] { std::this_thread::sleep_for(std::chrono::milliseconds(60)); };
+      r.setP("hold", 0.0f); r.setP("follow", 3.0f);
+      r.playing = false; for (int n : {1, 2, 3, 4}) { r.run(128, { noteOn(n, 100, 0) }); wait(); }
+      r.playing = true;
+      r.run(128, { noteOn(9, 100, 0) }); wait();
+      CHECK(cur() == 5, "Safe: nothing selected at note-on (cur %d)", cur());
+      r.run(128, { noteOff(9, 71) }); wait();
+      CHECK(cur() == 5, "Safe: sequencer-like note-off at offset 71: not selected (cur %d)", cur());
+      r.run(128, { noteOn(10, 100, 0) }); r.run(128); r.run(128, { noteOff(10, 0) }); wait();
+      CHECK(cur() == 11 && (int)std::lround(r.p.get(r.idx("lastWhy"))) == 8, "Safe: pad released at offset 0 selects instrument 11, Last Sel = Release (cur %d)", cur()); }
 
     { Rig r; settle();   // fast retrigger of a sustained sound: stolen voices fade, no click
       r.setP("mode15", 0.0f);

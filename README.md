@@ -2,7 +2,7 @@
 
 Drum sampler plugin for Akai MPC standalone (target: MPC Live III), by transistor2441.
 
-**Status: PROTOTYPE 0.8** - 16 sample instruments, played by MIDI notes. Not the final product.
+**Status: PROTOTYPE 0.9** - 16 sample instruments, played by MIDI notes. Not the final product.
 
 ## What it does now
 - 16 instruments, 4 voices each, velocity, sample-accurate note-on.
@@ -21,7 +21,7 @@ Drum sampler plugin for Akai MPC standalone (target: MPC Live III), by transisto
 - **MAIN**: Base Note, Learn Base, Master, **Sync**, Samples, **Follow**, **Hold (s)**.
   - Follow *Pads* (default): while stopped, every pad moves the page. While playing, only notes that look played by hand:
     VST realtime flag (the MPC does not set it, measured in 0.6), a note at block offset 0 when pads were seen to arrive at
-    offset 0 while stopped (sequencer notes are sample accurate), or pad pressure (only if pads sent pressure while stopped). Notes at offset 0 that sit exactly on a tick of the 960 PPQN sequencer grid are treated as sequencer notes. Page DIAG shows the counters and Last Sel (why the page last changed).
+    offset 0 while stopped (sequencer notes are sample accurate), or pad pressure (only if pads sent pressure while stopped). Notes at offset 0 that sit exactly on a tick of the 960 PPQN sequencer grid are treated as sequencer notes. Pad Rule Safe (default) also requires the note-off at offset 0 (selection on release); Fast selects at the note-on. Page DIAG shows the counters, Last Sel (why the page last changed) and Tick Dist.
   - **Sel Notes** (On by default): notes Base+24..Base+39 (pad bank C with Pad Perform Chromatic / C / lowest octave)
     select instrument 1..16 silently, in every Follow mode and even during Hold.
   - Follow *Always*: EDIT follows every pad and every sequencer note. *Stopped* (default): it follows only while the

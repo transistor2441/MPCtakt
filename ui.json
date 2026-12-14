@@ -104,6 +104,10 @@
         {
           "param": "Sel Notes",
           "widget": "switch"
+        },
+        {
+          "param": "Pad Rule",
+          "widget": "switch"
         }
       ]
     },
@@ -982,6 +986,10 @@
           "param": "Last Sel",
           "widget": "knob",
           "overlay": "menu"
+        },
+        {
+          "param": "Tick Dist",
+          "widget": "knob"
         }
       ]
     }
