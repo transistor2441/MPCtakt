@@ -13867,8 +13867,363 @@
       },
       {
         "version": 1,
-        "tabName": "EDIT 2",
+        "tabName": "ENV",
         "fnKeyIndex": 2,
+        "fnKeySubIndex": 0,
+        "componentDefinition": {
+          "version": 2,
+          "actions": [],
+          "backgroundData": {
+            "version": 1,
+            "focussed": {
+              "version": 1,
+              "colour": "ff1e1d1e",
+              "image": ""
+            },
+            "unfocussed": {
+              "version": 1,
+              "colour": "ff1e1d1e",
+              "image": ""
+            }
+          },
+          "ignoreMousePresses": false,
+          "disableCoarseDataWheel": false,
+          "componentsData": [
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "Attack",
+                "type": "knobUni",
+                "data": {
+                  "version": 1,
+                  "handleName": "Data"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": [
+                  {
+                    "key": "Data",
+                    "value": "Parameter 214"
+                  }
+                ]
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "Yes",
+                "showWhenDataModelInvalid": "Hide",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "23 346 278 107"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "Decay",
+                "type": "knobUni",
+                "data": {
+                  "version": 1,
+                  "handleName": "Data"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": [
+                  {
+                    "key": "Data",
+                    "value": "Parameter 215"
+                  }
+                ]
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "Yes",
+                "showWhenDataModelInvalid": "Hide",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "343 346 278 107"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "Sustain",
+                "type": "knobUni",
+                "data": {
+                  "version": 1,
+                  "handleName": "Data"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": [
+                  {
+                    "key": "Data",
+                    "value": "Parameter 216"
+                  }
+                ]
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "Yes",
+                "showWhenDataModelInvalid": "Hide",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "663 346 278 107"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "Release",
+                "type": "knobUni",
+                "data": {
+                  "version": 1,
+                  "handleName": "Data"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": [
+                  {
+                    "key": "Data",
+                    "value": "Parameter 217"
+                  }
+                ]
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "Yes",
+                "showWhenDataModelInvalid": "Hide",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "983 346 278 107"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "A Curve",
+                "type": "knobBi",
+                "data": {
+                  "version": 1,
+                  "handleName": "Data"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": [
+                  {
+                    "key": "Data",
+                    "value": "Parameter 772"
+                  }
+                ]
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "Yes",
+                "showWhenDataModelInvalid": "Hide",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "23 497 278 107"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "D Curve",
+                "type": "knobUni",
+                "data": {
+                  "version": 1,
+                  "handleName": "Data"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": [
+                  {
+                    "key": "Data",
+                    "value": "Parameter 773"
+                  }
+                ]
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "Yes",
+                "showWhenDataModelInvalid": "Hide",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "343 497 278 107"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "R Curve",
+                "type": "knobUni",
+                "data": {
+                  "version": 1,
+                  "handleName": "Data"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": [
+                  {
+                    "key": "Data",
+                    "value": "Parameter 774"
+                  }
+                ]
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "Yes",
+                "showWhenDataModelInvalid": "Hide",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "663 497 278 107"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "Cur Inst",
+                "type": "knobUni",
+                "data": {
+                  "version": 1,
+                  "handleName": "Data"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": [
+                  {
+                    "key": "Data",
+                    "value": "Parameter 208"
+                  }
+                ]
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "Yes",
+                "showWhenDataModelInvalid": "Hide",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "983 497 278 107"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "env inst",
+                "type": "Label",
+                "data": {
+                  "version": 1,
+                  "textStyle": {
+                    "version": 1,
+                    "font": {
+                      "version": 1,
+                      "name": "Titillium Web",
+                      "style": "Regular",
+                      "height": 32.0
+                    },
+                    "colour": "ffffffff",
+                    "justification": "left verticallyCentred",
+                    "case": "Original"
+                  },
+                  "type": "Value",
+                  "handleName": "Parameter 208"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "64 2 600 46"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "amp env",
+                "type": "Envelope",
+                "data": {
+                  "version": 1,
+                  "envelopeType": "ADSR",
+                  "envelopeStyle": "WithHeader",
+                  "envelopeName": "AMP ENV",
+                  "backgroundColour": "ff141414",
+                  "scaleColour": "ff3a3a3a",
+                  "lineColour": "ffffd34a",
+                  "fillColour": "40ffd34a",
+                  "highlightColour": "ffffffff",
+                  "lineWidth": 3,
+                  "handleWidth": 26,
+                  "handleHeight": 26,
+                  "handleShape": "Circle",
+                  "handleLineWidth": 2,
+                  "handleLineColour": "ffffffff",
+                  "handleFillColour": "ff1e1d1e",
+                  "handleTextColour": "ffffffff",
+                  "handleLineWidthOnPressed": 3,
+                  "handleLineColourOnPressed": "ffffffff",
+                  "handleFillColourOnPressed": "ffd31145",
+                  "handleTextColourOnPressed": "ffffffff",
+                  "handleArrowLineColourOnPressed": "ffffffff",
+                  "handleArrowFillColourOnPressed": "ffd31145",
+                  "attackHandle": "Parameter 214",
+                  "decayHandle": "Parameter 215",
+                  "sustainHandle": "Parameter 216",
+                  "releaseHandle": "Parameter 217",
+                  "attackShapeHandle": "Parameter 772",
+                  "decayShapeHandle": "Parameter 773",
+                  "releaseShapeHandle": "Parameter 774",
+                  "forceHideShapeHandles": false,
+                  "forceCurveShape": 0.5,
+                  "curveType": "Quadratic"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "64 50 1152 282"
+              }
+            }
+          ]
+        },
+        "qlinkBoundsData": [
+          "13 336 1258 127",
+          "13 487 1258 127"
+        ]
+      },
+      {
+        "version": 1,
+        "tabName": "EDIT 2",
+        "fnKeyIndex": 3,
         "fnKeySubIndex": 0,
         "componentDefinition": {
           "version": 2,
@@ -13975,17 +14330,105 @@
                 "boundsType": "Absolute",
                 "bounds": "663 45 278 107"
               }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "A Curve",
+                "type": "knobBi",
+                "data": {
+                  "version": 1,
+                  "handleName": "Data"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": [
+                  {
+                    "key": "Data",
+                    "value": "Parameter 772"
+                  }
+                ]
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "Yes",
+                "showWhenDataModelInvalid": "Hide",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "23 196 278 107"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "D Curve",
+                "type": "knobUni",
+                "data": {
+                  "version": 1,
+                  "handleName": "Data"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": [
+                  {
+                    "key": "Data",
+                    "value": "Parameter 773"
+                  }
+                ]
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "Yes",
+                "showWhenDataModelInvalid": "Hide",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "343 196 278 107"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "R Curve",
+                "type": "knobUni",
+                "data": {
+                  "version": 1,
+                  "handleName": "Data"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": [
+                  {
+                    "key": "Data",
+                    "value": "Parameter 774"
+                  }
+                ]
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "Yes",
+                "showWhenDataModelInvalid": "Hide",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "663 196 278 107"
+              }
             }
           ]
         },
         "qlinkBoundsData": [
-          "13 35 938 127"
+          "13 35 938 127",
+          "13 186 938 127"
         ]
       },
       {
         "version": 1,
         "tabName": "MAIN",
-        "fnKeyIndex": 3,
+        "fnKeyIndex": 4,
         "fnKeySubIndex": 0,
         "componentDefinition": {
           "version": 2,
@@ -14336,7 +14779,7 @@
       {
         "version": 1,
         "tabName": "DIAG",
-        "fnKeyIndex": 4,
+        "fnKeyIndex": 5,
         "fnKeySubIndex": 0,
         "componentDefinition": {
           "version": 2,
@@ -14658,7 +15101,7 @@
       {
         "version": 1,
         "tabName": "SAMPLE",
-        "fnKeyIndex": 5,
+        "fnKeyIndex": 6,
         "fnKeySubIndex": 0,
         "componentDefinition": {
           "version": 2,
@@ -15155,7 +15598,7 @@
       {
         "version": 1,
         "tabName": "LEVEL",
-        "fnKeyIndex": 6,
+        "fnKeyIndex": 7,
         "fnKeySubIndex": 0,
         "componentDefinition": {
           "version": 2,
@@ -15652,7 +16095,7 @@
       {
         "version": 1,
         "tabName": "PITCH",
-        "fnKeyIndex": 7,
+        "fnKeyIndex": 8,
         "fnKeySubIndex": 0,
         "componentDefinition": {
           "version": 2,
@@ -16149,7 +16592,7 @@
       {
         "version": 1,
         "tabName": "START",
-        "fnKeyIndex": 8,
+        "fnKeyIndex": 9,
         "fnKeySubIndex": 0,
         "componentDefinition": {
           "version": 2,
@@ -16646,7 +17089,7 @@
       {
         "version": 1,
         "tabName": "END",
-        "fnKeyIndex": 9,
+        "fnKeyIndex": 10,
         "fnKeySubIndex": 0,
         "componentDefinition": {
           "version": 2,
@@ -17143,7 +17586,7 @@
       {
         "version": 1,
         "tabName": "ATTACK",
-        "fnKeyIndex": 10,
+        "fnKeyIndex": 11,
         "fnKeySubIndex": 0,
         "componentDefinition": {
           "version": 2,
@@ -17640,7 +18083,7 @@
       {
         "version": 1,
         "tabName": "DECAY",
-        "fnKeyIndex": 11,
+        "fnKeyIndex": 12,
         "fnKeySubIndex": 0,
         "componentDefinition": {
           "version": 2,
@@ -18137,7 +18580,7 @@
       {
         "version": 1,
         "tabName": "SUSTAIN",
-        "fnKeyIndex": 12,
+        "fnKeyIndex": 13,
         "fnKeySubIndex": 0,
         "componentDefinition": {
           "version": 2,
@@ -18634,7 +19077,7 @@
       {
         "version": 1,
         "tabName": "RELEASE",
-        "fnKeyIndex": 13,
+        "fnKeyIndex": 14,
         "fnKeySubIndex": 0,
         "componentDefinition": {
           "version": 2,
@@ -19131,7 +19574,7 @@
       {
         "version": 1,
         "tabName": "REVERSE",
-        "fnKeyIndex": 14,
+        "fnKeyIndex": 15,
         "fnKeySubIndex": 0,
         "componentDefinition": {
           "version": 2,
@@ -19628,7 +20071,7 @@
       {
         "version": 1,
         "tabName": "MODE",
-        "fnKeyIndex": 15,
+        "fnKeyIndex": 16,
         "fnKeySubIndex": 0,
         "componentDefinition": {
           "version": 2,
@@ -20125,7 +20568,7 @@
       {
         "version": 1,
         "tabName": "OUT",
-        "fnKeyIndex": 16,
+        "fnKeyIndex": 17,
         "fnKeySubIndex": 0,
         "componentDefinition": {
           "version": 2,
@@ -20622,7 +21065,7 @@
       {
         "version": 1,
         "tabName": "PAN",
-        "fnKeyIndex": 17,
+        "fnKeyIndex": 18,
         "fnKeySubIndex": 0,
         "componentDefinition": {
           "version": 2,
@@ -21119,7 +21562,7 @@
       {
         "version": 1,
         "tabName": "MUTE",
-        "fnKeyIndex": 18,
+        "fnKeyIndex": 19,
         "fnKeySubIndex": 0,
         "componentDefinition": {
           "version": 2,
@@ -21616,7 +22059,7 @@
       {
         "version": 1,
         "tabName": "SOLO",
-        "fnKeyIndex": 19,
+        "fnKeyIndex": 20,
         "fnKeySubIndex": 0,
         "componentDefinition": {
           "version": 2,
@@ -22113,7 +22556,7 @@
       {
         "version": 1,
         "tabName": "CHOKE",
-        "fnKeyIndex": 20,
+        "fnKeyIndex": 21,
         "fnKeySubIndex": 0,
         "componentDefinition": {
           "version": 2,
@@ -22610,7 +23053,7 @@
       {
         "version": 1,
         "tabName": "MONO",
-        "fnKeyIndex": 21,
+        "fnKeyIndex": 22,
         "fnKeySubIndex": 0,
         "componentDefinition": {
           "version": 2,

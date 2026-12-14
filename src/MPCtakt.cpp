@@ -1,4 +1,4 @@
-// MPCtakt - PROTOTYPE 0.12: 16-instrument sample player with a "current instrument" editor page.
+// MPCtakt - PROTOTYPE 0.13: 16-instrument sample player with a "current instrument" editor page.
 //
 // Goals of this prototype (see docs/phase0.md):
 //   * validate the audio engine design on the MPC: 16 instruments, polyphony, velocity,
@@ -22,7 +22,7 @@
 // (the first pad of Pad Perform "Chromatic, C, lowest octave, bank A").
 
 #include "mpc_plugin.h"
-#include "dsp/adsr.h"
+#include "tk_env.h"
 #include "dsp/wav.h"
 #include "../common/mpctakt_bus.h"
 
@@ -91,17 +91,32 @@ constexpr int kELevels   = 24;                              // envelope heights;
 constexpr int kEFrames   = 1 + kELevels * (kELevels + 1) / 2; // frame 0 = nothing, then one frame per (lo, hi) pair
 constexpr int kWaveCol0  = kWaveY + 1;                      // 340..531: waveform columns
 constexpr int kEnvCol0   = kWaveCol0 + kWCols;              // 532..723: envelope columns
-constexpr int kNumParams = kEnvCol0 + kWCols;
-constexpr int kSyncCount = 11 + 1 + 5;                      // settings mirrored by the EDIT page: 11 pages + Out + 5 extras
+// 0.13: envelope curves (-1..+1) per instrument for Attack / Decay / Release, then their EDIT mirrors
+enum Curve { cAttack = 0, cDecay, cRelease, kNumCurves };
+constexpr int kCurveBase = kEnvCol0 + kWCols;              // 724..771
+inline int cidx(Curve c, int inst) { return kCurveBase + (int)c * 16 + inst; }
+constexpr int kECurve    = kCurveBase + kNumCurves * 16;   // 772..774: EDIT mirrors
+constexpr int kNumParams = kECurve + kNumCurves;
+constexpr int kSyncCount = 11 + 1 + 5 + 3;                  // settings mirrored by the EDIT page: 11 pages + Out + 5 extras + 3 curves
 constexpr int kMaxBlock  = 1024;                            // largest block routed to buses (hosts use 32..512)
 inline int pidx(Page p, int inst) { return kPageBase + (int)p * kInst + inst; }
 inline int eidx(Page p) { return kEditBase + 1 + (int)p; }  // editor proxy of a setting
 
 
 inline int realIdx(int j, int inst)
-{ return j < kNumPages ? pidx((Page)j, inst) : j == kNumPages ? kOutBase + inst : kAlign + 13 + (j - kNumPages - 1) * 16 + inst; }
+{
+    if (j < kNumPages) return pidx((Page)j, inst);
+    if (j == kNumPages) return kOutBase + inst;
+    if (j < kNumPages + 6) return kAlign + 13 + (j - kNumPages - 1) * 16 + inst;            // extras
+    return kCurveBase + (j - kNumPages - 6) * 16 + inst;                                       // curves
+}
 inline int proxyIdx(int j)
-{ return j < kNumPages ? eidx((Page)j) : j == kNumPages ? kEOut : kAlign + 13 + 5 * 16 + (j - kNumPages - 1); }
+{
+    if (j < kNumPages) return eidx((Page)j);
+    if (j == kNumPages) return kEOut;
+    if (j < kNumPages + 6) return kAlign + 13 + 5 * 16 + (j - kNumPages - 1);
+    return kECurve + (j - kNumPages - 6);                                                      // curve mirrors
+}
 
 const char* const kPageShort[kNumPages] = { "Sample", "Level", "Pitch", "Start", "End", "Attack", "Decay",
                                             "Sustain", "Release", "Reverse", "Mode" };
@@ -125,7 +140,7 @@ struct Voice
     int     stealLeft = 0;            // > 0: voice was stolen and is fading out
     float   gain = 0;
     uint32_t age = 0;
-    mpc::dsp::ADSR env;
+    tk::Env env;
 };
 
 } // namespace
@@ -223,6 +238,20 @@ public:
             disp(mpc::floatParam("wavey", "Wave Y", 0.0f, 1.0f, 0.0f, "", 3));
             for (int c = 0; c < kWCols; ++c) { char id[16], nm[16]; std::snprintf(id, sizeof id, "wc%03d", c); std::snprintf(nm, sizeof nm, "WC%03d", c); disp(mpc::intParam(id, nm, 0, 2 * kWLevels - 1, 0)); }
             for (int c = 0; c < kWCols; ++c) { char id[16], nm[16]; std::snprintf(id, sizeof id, "ec%03d", c); std::snprintf(nm, sizeof nm, "EC%03d", c); disp(mpc::intParam(id, nm, 0, kEFrames - 1, 0)); }
+            const char* cid[kNumCurves] = {"acrv", "dcrv", "rcrv"};
+            const char* cnm[kNumCurves] = {"A Curve", "D Curve", "R Curve"};
+            const float cdef[kNumCurves] = {0.0f, 0.5f, 0.5f};   // linear attack; decay / release fall fast then slow
+            for (int c = 0; c < kNumCurves; ++c)
+                for (int i = 0; i < kInst; ++i)
+                {
+                    char id[24], nm[24]; std::snprintf(id, sizeof id, "%s%02d", cid[c], i + 1); std::snprintf(nm, sizeof nm, "%s %02d", cnm[c], i + 1);
+                    addParam(mpc::floatParam(id, nm, -1.0f, 1.0f, cdef[c], "", 2));
+                }
+            for (int c = 0; c < kNumCurves; ++c)
+            {
+                char id[24]; std::snprintf(id, sizeof id, "e_%s", cid[c]);
+                addParam(mpc::floatParam(id, cnm[c], -1.0f, 1.0f, cdef[c], "", 2));
+            }
         }
 
         bus_ = tktbus::open();
@@ -276,6 +305,26 @@ public:
     // Custom value text (read by the MPC once when the page is opened).
     bool formatValue(int index, float plain, std::string& out) override
     {
+        if ((index >= kCurveBase && index < kECurve + kNumCurves))
+        {
+            const int v = (int)std::lround(plain * 100.0f);
+            char b[16]; if (v == 0) std::snprintf(b, sizeof b, "Lin"); else std::snprintf(b, sizeof b, "%+d", v);
+            out = b; return true;
+        }
+        {
+            const bool isTime = index == eidx(pAttack) || index == eidx(pDecay) || index == eidx(pRelease) ||
+                                (index >= pidx(pAttack, 0) && index < pidx(pAttack, 0) + kInst) ||
+                                (index >= pidx(pDecay, 0) && index < pidx(pDecay, 0) + kInst) ||
+                                (index >= pidx(pRelease, 0) && index < pidx(pRelease, 0) + kInst);
+            if (isTime)
+            {
+                char b[16];
+                if (plain >= 1000.0f) std::snprintf(b, sizeof b, "%.2f s", plain / 1000.0f);
+                else if (plain >= 10.0f) std::snprintf(b, sizeof b, "%d ms", (int)std::lround(plain));
+                else std::snprintf(b, sizeof b, "%.1f ms", plain);
+                out = b; return true;
+            }
+        }
         if ((index >= xidx(xPan, 0) && index < xidx(xPan, 0) + kInst) || index == kEExtra + xPan)
         {
             char b[16]; const int v = (int)std::lround(plain * 50.0f);
@@ -442,7 +491,7 @@ private:
         mpc::PluginInfo info;
         info.name = "MPCtakt"; info.vendor = "transistor2441";
         info.uniqueId = MPC_FOURCC(kUid[0], kUid[1], kUid[2], kUid[3]);
-        info.version = 12000; info.isInstrument = true;
+        info.version = 13000; info.isInstrument = true;
         info.numInputs = 0; info.numOutputs = 2; info.tailSamples = 0;
         return info;
     }
@@ -457,10 +506,11 @@ private:
             case pPitch:   return mpc::floatParam(id, nm, -24.0f, 24.0f, 0.0f, "st", 1);
             case pStart:   return mpc::floatParam(id, nm, 0.0f, 1.0f, 0.0f, "", 3);
             case pEnd:     return mpc::floatParam(id, nm, 0.0f, 1.0f, 1.0f, "", 3);
-            case pAttack:  return mpc::logParam(id, nm, 1.0f, 2000.0f, 1.0f, "ms", 0);
-            case pDecay:   return mpc::logParam(id, nm, 5.0f, 5000.0f, 300.0f, "ms", 0);
+            // 0.13: times start at 0 ms (cubic scale: fine control of short times). Saved ms values load unchanged.
+            case pAttack:  return mpc::floatParam(id, nm, 0.0f, 2000.0f, 1.0f, "ms", 0, 1.0f / 3.0f);
+            case pDecay:   return mpc::floatParam(id, nm, 0.0f, 5000.0f, 300.0f, "ms", 0, 1.0f / 3.0f);
             case pSustain: return mpc::floatParam(id, nm, 0.0f, 1.0f, 1.0f, "", 2);
-            case pRelease: return mpc::logParam(id, nm, 5.0f, 5000.0f, 30.0f, "ms", 0);
+            case pRelease: return mpc::floatParam(id, nm, 0.0f, 5000.0f, 30.0f, "ms", 0, 1.0f / 3.0f);
             case pReverse: return mpc::boolParam(id, nm, false);
             case pMode:    return mpc::choiceParam(id, nm, {"One Shot", "Gate"}, 0);
             default:       return mpc::floatParam(id, nm, 0.0f, 1.0f, 0.0f);
@@ -572,7 +622,18 @@ private:
             curInst_.store(c);
             for (int j = 0; j < kSyncCount; ++j) lastProxy[j] = getNormalised(proxyIdx(j));
             pendingPad_.store(-1, std::memory_order_release);
+            for (int k = 0; k < kInst; ++k) lastRev_[k] = get(pidx(pReverse, k)) >= 0.5f;
             return;
+        }
+        // Reverse turned on or off: swap Start and End, so that Start stays the point where playing begins
+        // (the S handle moves to the right when the sample plays backwards).
+        for (int k = 0; k < kInst; ++k)
+        {
+            const bool r = get(pidx(pReverse, k)) >= 0.5f;
+            if (r == lastRev_[k]) continue;
+            lastRev_[k] = r;
+            const float a = getNormalised(pidx(pStart, k)), b = getNormalised(pidx(pEnd, k));
+            if ((r && a < b) || (!r && a > b)) { setNormalised(pidx(pStart, k), b); setNormalised(pidx(pEnd, k), a); }
         }
         int ci = curInst_.load();
         bool switched = false, realChanged = false;
@@ -656,14 +717,15 @@ private:
     {
         const int ci = std::min(std::max(curInst_.load(), 0), kInst - 1);
         const Sample* sm = published_[ci].load(std::memory_order_acquire);
-        float key[10] = { (float)ci, get(pidx(pStart, ci)), get(pidx(pEnd, ci)), get(pidx(pReverse, ci)), get(pidx(pPitch, ci)),
-                          get(pidx(pAttack, ci)), get(pidx(pDecay, ci)), get(pidx(pSustain, ci)), get(pidx(pRelease, ci)), get(pidx(pMode, ci)) };
+        float key[13] = { (float)ci, get(pidx(pStart, ci)), get(pidx(pEnd, ci)), get(pidx(pReverse, ci)), get(pidx(pPitch, ci)),
+                          get(pidx(pAttack, ci)), get(pidx(pDecay, ci)), get(pidx(pSustain, ci)), get(pidx(pRelease, ci)), get(pidx(pMode, ci)),
+                          get(cidx(cAttack, ci)), get(cidx(cDecay, ci)), get(cidx(cRelease, ci)) };
         bool same = sm == waveSample_;
-        for (int i = 0; i < 10; ++i) same = same && key[i] == waveKey_[i];
+        for (int i = 0; i < 13; ++i) same = same && key[i] == waveKey_[i];
         if (!same && now - lastWaveCalc_ > std::chrono::milliseconds(12))
         {
             lastWaveCalc_ = now; waveSample_ = sm;
-            for (int i = 0; i < 10; ++i) waveKey_[i] = key[i];
+            for (int i = 0; i < 13; ++i) waveKey_[i] = key[i];
             computeWave(sm, ci);
         }
         int budget = 2 * kWCols;   // everything that changed, at once
@@ -711,8 +773,9 @@ private:
         }
         // Envelope: run the engine's own ADSR over the played region (pitch changes its duration; reverse plays it from
         // the end). One Shot never releases; in Gate mode the release depends on the note length, so only A/D/S is shown.
-        mpc::dsp::ADSR env; env.setSampleRate(44100.0);
-        env.set(get(pidx(pAttack, ci)), get(pidx(pDecay, ci)), get(pidx(pSustain, ci)), get(pidx(pRelease, ci)));
+        tk::Env env; env.setSampleRate(44100.0);
+        env.set(get(pidx(pAttack, ci)), get(pidx(pDecay, ci)), get(pidx(pSustain, ci)), get(pidx(pRelease, ci)),
+                get(cidx(cAttack, ci)), get(cidx(cDecay, ci)), get(cidx(cRelease, ci)));
         env.reset(); env.noteOn();
         const double outFrames = (b - a) / inc;
         int c0 = 0;
@@ -910,7 +973,8 @@ private:
 
         double st = (double)get(pidx(pStart, k)), en = (double)get(pidx(pEnd, k));
         st = std::min(std::max(st, 0.0), 1.0); en = std::min(std::max(en, 0.0), 1.0);
-        double a = st * s->frames, b = en * s->frames;
+        // Start is where playing begins: Start < End forwards; with Reverse, Start is the right-hand point (0.13).
+        double a = std::min(st, en) * s->frames, b = std::max(st, en) * s->frames;
         if (b < a + 32.0) { if (a + 32.0 <= s->frames) b = a + 32.0; else { b = s->frames; a = b - 32.0; } }
 
         s->refs.fetch_add(1);
@@ -923,7 +987,8 @@ private:
         vo.inc = std::pow(2.0, (double)get(pidx(pPitch, k)) / 12.0);
         const float lvl = get(pidx(pLevel, k));
         vo.gain = lvl * lvl * ((float)velocity / 127.0f);
-        vo.env.set(get(pidx(pAttack, k)), get(pidx(pDecay, k)), get(pidx(pSustain, k)), get(pidx(pRelease, k)));
+        vo.env.set(get(pidx(pAttack, k)), get(pidx(pDecay, k)), get(pidx(pSustain, k)), get(pidx(pRelease, k)),
+                   get(cidx(cAttack, k)), get(cidx(cDecay, k)), get(cidx(cRelease, k)));
         vo.env.reset(); vo.env.noteOn();
     }
 
@@ -977,7 +1042,8 @@ private:
     std::mutex stateMutex_;
     const Sample* waveSample_ = reinterpret_cast<const Sample*>(1);   // forces a first computation
     const Sample* peakSample_ = nullptr;
-    float waveKey_[10] = {};
+    float waveKey_[13] = {};
+    bool  lastRev_[kInst] = {};
     float peaks_[kWCols] = {};
     int   wantWave_[kWCols] = {}, wantEnv_[kWCols] = {}, shownCol_[2 * kWCols] = {};
     std::chrono::steady_clock::time_point lastWaveCalc_{};

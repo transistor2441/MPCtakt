@@ -138,6 +138,67 @@
       ]
     },
     {
+      "name": "ENV",
+      "controls": [
+        {
+          "widget": "empty"
+        },
+        {
+          "widget": "empty"
+        },
+        {
+          "widget": "empty"
+        },
+        {
+          "widget": "empty"
+        },
+        {
+          "widget": "empty"
+        },
+        {
+          "widget": "empty"
+        },
+        {
+          "widget": "empty"
+        },
+        {
+          "widget": "empty"
+        },
+        {
+          "param": "Attack",
+          "widget": "knob"
+        },
+        {
+          "param": "Decay",
+          "widget": "knob"
+        },
+        {
+          "param": "Sustain",
+          "widget": "knob"
+        },
+        {
+          "param": "Release",
+          "widget": "knob"
+        },
+        {
+          "param": "A Curve",
+          "widget": "knob"
+        },
+        {
+          "param": "D Curve",
+          "widget": "knob"
+        },
+        {
+          "param": "R Curve",
+          "widget": "knob"
+        },
+        {
+          "param": "Cur Inst",
+          "widget": "knob"
+        }
+      ]
+    },
+    {
       "name": "EDIT 2",
       "controls": [
         {
@@ -153,6 +214,21 @@
           "param": "Mono",
           "widget": "knob",
           "overlay": "menu"
+        },
+        {
+          "widget": "empty"
+        },
+        {
+          "param": "A Curve",
+          "widget": "knob"
+        },
+        {
+          "param": "D Curve",
+          "widget": "knob"
+        },
+        {
+          "param": "R Curve",
+          "widget": "knob"
         }
       ]
     },

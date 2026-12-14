@@ -45,7 +45,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 724, "724 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 775, "775 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -330,6 +330,33 @@ int main()
       r.setP("curInst", 1.0f); wait(); wait();
       int loudK = 0; for (int c = 0; c < 192; ++c) if (col(c) % 28 > 14) ++loudK;
       CHECK(loudK > 0 && loudK < 192, "switching to the kick redraws (%d loud columns)", loudK); }
+
+    { // envelope class: exact times, attack 0, curves
+      tk::Env e; e.setSampleRate(1000.0);   // 1 frame = 1 ms
+      e.set(0.0f, 100.0f, 0.5f, 50.0f, 0.0f, 0.0f, 0.0f); e.reset(); e.noteOn();
+      const float first = e.process();
+      CHECK(first > 0.99f, "Attack 0: full level on the first sample (%.3f)", first);
+      for (int i = 0; i < 49; ++i) e.process();
+      CHECK(std::fabs(e.level() - 0.75f) < 0.02f, "linear decay: half-way after half the time (%.3f)", e.level());
+      for (int i = 0; i < 60; ++i) e.process();
+      e.noteOff(); int n = 0; while (e.isActive() && n < 1000) { e.process(); ++n; }
+      CHECK(n == 50, "Release 50 ms lasts exactly 50 ms (%d)", n);
+      tk::Env f; f.setSampleRate(1000.0); f.set(100.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 0.0f); f.reset(); f.noteOn();
+      for (int i = 0; i < 20; ++i) f.process(); const float fast = f.level();
+      tk::Env g; g.setSampleRate(1000.0); g.set(100.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 0.0f); g.reset(); g.noteOn();
+      for (int i = 0; i < 20; ++i) g.process(); const float slow = g.level();
+      CHECK(fast > 0.5f && slow < 0.01f, "attack curve +100 rises fast (%.2f), -100 swells in (%.3f), linear would be 0.20", fast, slow);
+      std::string txt; Rig r; settle(); r.p.formatValue(r.idx("acrv01"), -0.3f, txt); std::string t2; r.p.formatValue(r.idx("atk01"), 0.0f, t2);
+      CHECK(txt == "-30" && t2 == "0.0 ms", "texts '%s' '%s'", txt.c_str(), t2.c_str()); }
+
+    { Rig r; settle();   // Reverse: Start stays the playing start, so Start and End swap
+      r.setP("sta03", 0.1f); r.setP("end03", 0.6f); r.setP("rev03", 1.0f);
+      std::this_thread::sleep_for(std::chrono::milliseconds(80));
+      CHECK(std::fabs(r.p.get(r.idx("sta03")) - 0.6f) < 1e-3f && std::fabs(r.p.get(r.idx("end03")) - 0.1f) < 1e-3f, "Reverse on: Start 0.6, End 0.1");
+      r.setP("rev03", 0.0f); std::this_thread::sleep_for(std::chrono::milliseconds(80));
+      CHECK(std::fabs(r.p.get(r.idx("sta03")) - 0.1f) < 1e-3f, "Reverse off: back to Start 0.1");
+      r.run(4096, { noteOn(2, 127) });
+      CHECK(r.peak(0, 4096) > 0.01f, "plays normally after the swaps"); }
 
     { Rig r; settle();   // every Sync mode runs without crashing (host callbacks are no-ops in the test)
       for (int m = 0; m < 5; ++m) { r.setP("sync", (float)m); r.run(128, { noteOn(m, 100) }); std::this_thread::sleep_for(std::chrono::milliseconds(400)); }

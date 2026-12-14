@@ -8,6 +8,9 @@ the tab named WAVE (whose two top rows are left empty in ui.json):
   * the Start and End lines on the waveform (XYPad pucks bound to the EDIT-page Start / End parameters, not touchable),
   * two handle rows: "S" above the waveform drags Start, "E" below it drags End (each row moves only its marker),
   * a header with the current instrument and its sample.
+It also fills the tab named ENV (top two rows left empty in ui.json) with the SDK's Envelope widget (ADSR), bound to
+the EDIT-page Attack / Decay / Sustain / Release and A / D / R Curve parameters: drag its handles to edit the envelope of
+the current instrument, release included.
 The picture data comes from display parameters that the plugin updates (src/MPCtakt.cpp, updateWave()).
 Technique (film-strip columns, XYPad markers, ResetOnGestureEnd touch surface) as in biomassa's driftLoop (MIT);
 this file is a new implementation.
@@ -85,6 +88,8 @@ def get(p, key):
 # ---- component helpers --------------------------------------------------------------------------------------------
 def P(d):
     """dict -> Pairs, recursively (key order kept)"""
+    if isinstance(d, Pairs):
+        return Pairs((k, P(v)) for k, v in d)
     if isinstance(d, dict):
         return Pairs((k, P(v)) for k, v in d.items())
     if isinstance(d, list):
@@ -216,6 +221,29 @@ def main():
         add.append(xypad("handle start", prm("Start"), FIXED_MID, "tk_hs.png", "%d %d %d %d" % (WX - HW // 2, HY, WW + HW, HH)))
         add.append(xypad("handle end", prm("End"), FIXED_MID, "tk_he.png", "%d %d %d %d" % (WX - HW // 2, EY, WW + HW, HH)))
         comps.extend(add)
+
+        env_tab = None
+        for t in tabs:
+            if get(t, "tabName") == "ENV":
+                env_tab = t
+        if env_tab is not None:
+            ec = get(get(env_tab, "componentDefinition"), "componentsData")
+            env = Pairs([
+                ("version", 1), ("envelopeType", "ADSR"), ("envelopeStyle", "WithHeader"), ("envelopeName", "AMP ENV"),
+                ("backgroundColour", "ff141414"), ("scaleColour", "ff3a3a3a"), ("lineColour", "ffffd34a"),
+                ("fillColour", "40ffd34a"), ("highlightColour", "ffffffff"), ("lineWidth", 3), ("handleWidth", 26),
+                ("handleHeight", 26), ("handleShape", "Circle"), ("handleLineWidth", 2), ("handleLineColour", "ffffffff"),
+                ("handleFillColour", "ff1e1d1e"), ("handleTextColour", "ffffffff"), ("handleLineWidthOnPressed", 3),
+                ("handleLineColourOnPressed", "ffffffff"), ("handleFillColourOnPressed", "ffd31145"),
+                ("handleTextColourOnPressed", "ffffffff"), ("handleArrowLineColourOnPressed", "ffffffff"),
+                ("handleArrowFillColourOnPressed", "ffd31145"),
+                ("attackHandle", prm("Attack")), ("decayHandle", prm("Decay")), ("sustainHandle", prm("Sustain")),
+                ("releaseHandle", prm("Release")),
+                ("attackShapeHandle", prm("A Curve")), ("decayShapeHandle", prm("D Curve")), ("releaseShapeHandle", prm("R Curve")),
+                ("forceHideShapeHandles", False), ("forceCurveShape", 0.5), ("curveType", "Quadratic")])
+            ec.append(label("env inst", "Value", prm("Cur Inst"), "%d 2 600 46" % WX, 32.0, "ffffffff"))
+            ec.append(entry("amp env", "Envelope", env, "%d 50 %d 282" % (WX, WW)))
+            print("ENV tab: Envelope widget added")
 
         with open(tui_path, "w", encoding="utf-8") as f:
             f.write(dump(tui) + "\n")

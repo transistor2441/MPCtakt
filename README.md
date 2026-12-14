@@ -2,7 +2,7 @@
 
 Drum sampler plugin for Akai MPC standalone (target: MPC Live III), by transistor2441.
 
-**Status: PROTOTYPE 0.12** - 16 sample instruments, played by MIDI notes. Not the final product.
+**Status: PROTOTYPE 0.13** - 16 sample instruments, played by MIDI notes. Not the final product.
 
 ## What it does now
 - 16 instruments, 4 voices each, velocity, sample-accurate note-on.
@@ -40,6 +40,15 @@ debounced 300 ms) / `Both` / `Timer` (requestDisplayUpdate twice a second). Save
 ## Per instrument (0.11)
 Mute, Solo, Pan (L50..C..R50, balance), Choke group (Off, Grp 1..8: a hit fades the other members out in 2 ms),
 Mono (sums a stereo sample). Pages MUTE / SOLO / PAN / CHOKE / MONO, and on EDIT (Pan, Mute, Solo) / EDIT 2 (Choke, Mono).
+
+## Envelope (0.13)
+Own envelope (`src/tk_env.h`): exact stage times from **0 ms** (Attack 0 = full level at once), Attack / Decay / Release
+up to 2 / 5 / 5 s on a cubic scale, and a **curve** per stage (A / D / R Curve, -100..+100): 0 = linear, + = fast start
+(punchy attack, decay that drops then slows), - = slow start (swelling attack, decay that holds then falls).
+Defaults: attack linear, decay and release +50. The same code draws the curve on page WAVE.
+Page **ENV**: the SDK's Envelope widget (ADSR, release included) for the current instrument; drag its handles to edit
+times, sustain and curves. Knobs: Attack, Decay, Sustain, Release, A / D / R Curve, Cur Inst. Curves also on EDIT 2.
+Reverse: Start is the point where playing begins, so turning Reverse on or off swaps Start and End (S handle on the right).
 
 ## Page WAVE (0.11)
 The current instrument: its whole sample (red = the played region, grey = outside), the Start and End markers and the
