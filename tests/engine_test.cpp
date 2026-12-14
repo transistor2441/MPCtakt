@@ -45,7 +45,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 775, "775 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 781, "781 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -357,6 +357,33 @@ int main()
       CHECK(std::fabs(r.p.get(r.idx("sta03")) - 0.1f) < 1e-3f, "Reverse off: back to Start 0.1");
       r.run(4096, { noteOn(2, 127) });
       CHECK(r.peak(0, 4096) > 0.01f, "plays normally after the swaps"); }
+
+    { Rig r; settle();   // WAVE zoom and handles (0.14)
+      auto wait = [&] { std::this_thread::sleep_for(std::chrono::milliseconds(120)); };
+      auto col = [&](int c) { char id[16]; std::snprintf(id, sizeof id, "wc%03d", c); return (int)std::lround(r.p.get(r.idx(id))); };
+      r.setP("hold", 0.0f); r.setP("curInst", 15.0f); wait();                       // 3 s pad
+      r.setP("sta15", 0.5f); r.setP("end15", 1.0f); wait(); wait();
+      CHECK(std::fabs(r.p.get(r.idx("hs")) - 0.5f) < 1e-3f && std::fabs(r.p.get(r.idx("he")) - 1.0f) < 1e-3f, "handles S / E at 1x");
+      r.setP("zoom", 2.0f); wait(); wait();                                           // 4x on Start: view 0.375..0.625
+      CHECK(std::fabs(r.p.get(r.idx("hs")) - 0.5f) < 1e-3f && r.p.get(r.idx("he")) > 0.999f, "4x centred on Start: S in the middle, E pinned right (%.3f)", r.p.get(r.idx("he")));
+      int inside = 0; for (int c = 0; c < 192; ++c) if (col(c) >= 28) ++inside;
+      CHECK(inside >= 95 && inside <= 97, "4x: the right half of the view is the played region (%d columns)", inside);
+      r.setP("hs", 0.25f); wait(); wait();                                            // drag S to a quarter of the view
+      CHECK(std::fabs(r.p.get(r.idx("sta15")) - 0.4375f) < 2e-3f, "drag S in the 4x view: Start = 0.4375 (%.4f)", r.p.get(r.idx("sta15")));
+      // attack handle: Attack 300 ms on a 3 s file at 4x = 0.1 of the file = 0.4 of the view, after Start
+      r.setP("atk15", 300.0f); wait(); wait();
+      const float ha = r.p.get(r.idx("ha")), hs = r.p.get(r.idx("hs"));
+      CHECK(std::fabs((ha - hs) - 0.4f) < 0.01f, "handle A sits 300 ms after S (%.3f)", ha - hs);
+      r.setP("ha", hs + 0.2f); wait(); wait();
+      CHECK(std::fabs(r.p.get(r.idx("atk15")) - 150.0f) < 3.0f, "drag A half-way: Attack 150 ms (%.1f)", r.p.get(r.idx("atk15")));
+      r.setP("dec15", 150.0f); wait(); wait();
+      CHECK(std::fabs(r.p.get(r.idx("hd")) - (hs + 0.4f)) < 0.01f, "handle D = end of attack + decay (%.3f)", r.p.get(r.idx("hd")));
+      r.setP("hd", hs + 0.6f); wait(); wait();
+      CHECK(std::fabs(r.p.get(r.idx("dec15")) - 300.0f) < 4.0f, "drag D: Decay 300 ms (%.1f)", r.p.get(r.idx("dec15")));
+      r.setP("pit15", 12.0f); wait(); wait();
+      CHECK(std::fabs((r.p.get(r.idx("ha")) - r.p.get(r.idx("hs"))) - 0.4f) < 0.01f, "Pitch +12: the same 150 ms covers twice the file (%.3f)", r.p.get(r.idx("ha")) - r.p.get(r.idx("hs")));
+      r.setP("zoom", 0.0f); r.setP("pit15", 0.0f); wait(); wait();
+      CHECK(std::fabs(r.p.get(r.idx("hs")) - 0.4375f) < 2e-3f, "back to 1x: S at Start (%.4f)", r.p.get(r.idx("hs"))); }
 
     { Rig r; settle();   // every Sync mode runs without crashing (host callbacks are no-ops in the test)
       for (int m = 0; m < 5; ++m) { r.setP("sync", (float)m); r.run(128, { noteOn(m, 100) }); std::this_thread::sleep_for(std::chrono::milliseconds(400)); }

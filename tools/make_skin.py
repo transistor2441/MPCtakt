@@ -6,7 +6,9 @@ the tab named WAVE (whose two top rows are left empty in ui.json):
   * 192 film-strip columns: the waveform of the current instrument (bright = played region, grey = outside),
   * 192 transparent film-strip columns on top: the volume envelope over the played region,
   * the Start and End lines on the waveform (XYPad pucks bound to the EDIT-page Start / End parameters, not touchable),
-  * two handle rows: "S" above the waveform drags Start, "E" below it drags End (each row moves only its marker),
+  * handle rows, one handle per row so a touch is never ambiguous: "S" above the waveform (Start), "E" below it (End),
+    then "A" (end of the attack) and "D" (end of the decay), and a vertical "Sus" strip right of the waveform (sustain),
+  * the handles are bound to view positions ("H Start" ...) that the plugin converts, so they follow the zoom,
   * a header with the current instrument and its sample.
 It also fills the tab named ENV (top two rows left empty in ui.json) with the SDK's Envelope widget (ADSR), bound to
 the EDIT-page Attack / Decay / Sustain / Release and A / D / R Curve parameters: drag its handles to edit the envelope of
@@ -33,10 +35,13 @@ from PIL import Image, ImageDraw
 # geometry of the WAVE page (tab area 1280 x 628; the knob rows of gen_ui start at y = 346)
 COLS, COLW = 192, 6
 WX = 64
-HY, HH = 50, 34                      # Start handle row (above the waveform)
+HY, HH = 50, 32                      # Start handle row (above the waveform)
 WY = HY + HH + 2                     # waveform
-WW, WH = COLS * COLW, 210            # 1152 x 210
-EY = WY + WH + 2                     # End handle row (below the waveform), ends before the knob rows (y 346)
+WW, WH = COLS * COLW, 250            # 1152 x 250
+EY = WY + WH + 2                     # End handle row
+AY = EY + HH + 2                     # Attack handle row
+DY = AY + HH + 2                     # Decay handle row (ends at y 438; the WAVE page keeps only the bottom knob row)
+SX, SW = WX + WW + 14, 44            # sustain strip, right of the waveform
 WLEVELS, ELEVELS = 28, 24            # must match kWLevels / kELevels in src/MPCtakt.cpp
 EFRAMES = 1 + ELEVELS * (ELEVELS + 1) // 2
 EFH = 72                             # envelope frame height in the PNG (scaled to WH on screen)
@@ -104,6 +109,14 @@ def entry(name, wtype, data, rect):
                          "whenVisible": "Always", "boundsType": "Absolute", "bounds": rect}})
 
 
+def text_label(name, text, rect, height=24.0, colour="ffbdbdbd"):
+    return entry(name, "Label", {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web",
+                                                                                "style": "Regular", "height": float(height)},
+                                                          "colour": colour, "justification": "left verticallyCentred",
+                                                          "case": "Original"},
+                                "type": "Text", "handleName": "Data", "text": text}, rect)
+
+
 def image(name, colour, rect, img=""):
     return entry(name, "Image", {"version": 2, "imageType": "Regular", "colour": colour, "image": img}, rect)
 
@@ -153,14 +166,15 @@ def make_pngs(out):
     env.save(os.path.join(out, "tk_env.png"))
 
     # handles: "S" points down at the waveform, "E" points up at it
-    for name, txt, down in (("tk_hs.png", "S", True), ("tk_he.png", "E", False)):
+    for name, txt, down, col in (("tk_hs.png", "S", True, MARK), ("tk_he.png", "E", False, MARK),
+                                 ("tk_ha.png", "A", False, ENVC), ("tk_hd.png", "D", False, ENVC)):
         im = Image.new("RGBA", (HW, HH), (0, 0, 0, 0))
         d = ImageDraw.Draw(im)
         if down:
-            d.polygon([(0, 0), (HW - 1, 0), (HW - 1, HH - 10), (HW // 2, HH - 1), (0, HH - 10)], fill=MARK)
+            d.polygon([(0, 0), (HW - 1, 0), (HW - 1, HH - 10), (HW // 2, HH - 1), (0, HH - 10)], fill=col)
             ty = 2
         else:
-            d.polygon([(HW // 2, 0), (HW - 1, 9), (HW - 1, HH - 1), (0, HH - 1), (0, 9)], fill=MARK)
+            d.polygon([(HW // 2, 0), (HW - 1, 9), (HW - 1, HH - 1), (0, HH - 1), (0, 9)], fill=col)
             ty = 10
         try:
             from PIL import ImageFont
@@ -170,6 +184,10 @@ def make_pngs(out):
         tw = d.textlength(txt, font=font) if font else 8
         d.text(((HW - tw) / 2, ty - 2), txt, fill=(0x14, 0x14, 0x14, 0xff), font=font)
         im.save(os.path.join(out, name))
+    sus = Image.new("RGBA", (SW, 10), (0, 0, 0, 0))
+    ImageDraw.Draw(sus).rectangle([0, 3, SW - 1, 6], fill=ENVC)
+    ImageDraw.Draw(sus).polygon([(0, 0), (8, 5), (0, 9)], fill=ENVC)
+    sus.save(os.path.join(out, "tk_sus.png"))
 
     Image.new("RGBA", (3, WH), MARK).save(os.path.join(out, "tk_mark.png"))
     Image.new("RGBA", (2, 2), (0, 0, 0, 0)).save(os.path.join(out, "tk_none.png"))
@@ -206,20 +224,27 @@ def main():
 
         add = [image("wave bg", BG, "%d %d %d %d" % (WX, WY, WW, WH))]
         add.append(label("wave inst", "Value", prm("Cur Inst"), "%d 2 600 46" % WX, 32.0, "ffffffff"))
-        add.append(image("handle rows", "ff1a1a1a", "%d %d %d %d" % (WX - HW // 2, HY, WW + HW, HH)))
-        add.append(image("handle rows 2", "ff1a1a1a", "%d %d %d %d" % (WX - HW // 2, EY, WW + HW, HH)))
+        for i, y in enumerate((HY, EY, AY, DY)):
+            add.append(image("handle row %d" % i, "ff1a1a1a", "%d %d %d %d" % (WX - HW // 2, y, WW + HW, HH)))
+        add.append(image("sus strip", "ff1a1a1a", "%d %d %d %d" % (SX, WY, SW, WH)))
+        for txt, y in (("S", HY), ("E", EY), ("A", AY), ("D", DY)):
+            add.append(text_label("row " + txt, txt, "4 %d 36 %d" % (y, HH)))
+        add.append(text_label("sus label", "Sus", "%d %d %d 30" % (SX - 2, WY + WH + 2, SW + 10)))
         for c in range(COLS):
             add.append(strip("wc%03d" % c, "tk_wave.png", 2 * WLEVELS, prm("WC%03d" % c), "%d %d %d %d" % (WX + c * COLW, WY, COLW, WH)))
         for c in range(COLS):
             add.append(strip("ec%03d" % c, "tk_env.png", EFRAMES, prm("EC%03d" % c), "%d %d %d %d" % (WX + c * COLW, WY, COLW, WH)))
         # markers: a 3 px puck in a pad 3 px wider than the waveform puts the line's left edge at value * width
-        add.append(xypad("mark start", prm("Start"), FIXED_MID, "tk_mark.png", "%d %d %d %d" % (WX - 1, WY, WW + 3, WH)))
-        add.append(xypad("mark end", prm("End"), FIXED_MID, "tk_mark.png", "%d %d %d %d" % (WX - 2, WY, WW + 3, WH)))
+        add.append(xypad("mark start", prm("H Start"), FIXED_MID, "tk_mark.png", "%d %d %d %d" % (WX - 1, WY, WW + 3, WH)))
+        add.append(xypad("mark end", prm("H End"), FIXED_MID, "tk_mark.png", "%d %d %d %d" % (WX - 2, WY, WW + 3, WH)))
         # the waveform itself does not react to touch (a pad bound to fixed values takes the touches)
         add.append(xypad("wave guard", GUARD, GUARD, "tk_none.png", "%d %d %d %d" % (WX - 2, WY, WW + 4, WH)))
         # handles: a pad as wide as the waveform plus the handle, so the handle's centre sits on value * width
-        add.append(xypad("handle start", prm("Start"), FIXED_MID, "tk_hs.png", "%d %d %d %d" % (WX - HW // 2, HY, WW + HW, HH)))
-        add.append(xypad("handle end", prm("End"), FIXED_MID, "tk_he.png", "%d %d %d %d" % (WX - HW // 2, EY, WW + HW, HH)))
+        for nm, h, img, y in (("start", "H Start", "tk_hs.png", HY), ("end", "H End", "tk_he.png", EY),
+                              ("attack", "H Attack", "tk_ha.png", AY), ("decay", "H Decay", "tk_hd.png", DY)):
+            add.append(xypad("handle " + nm, prm(h), FIXED_MID, img, "%d %d %d %d" % (WX - HW // 2, y, WW + HW, HH)))
+        # sustain: a pad as tall as the waveform plus the puck, so the puck's centre sits on the curve's sustain level
+        add.append(xypad("handle sustain", FIXED_MID, prm("Sustain"), "tk_sus.png", "%d %d %d %d" % (SX, WY - 5, SW, WH + 10)))
         comps.extend(add)
 
         env_tab = None

@@ -2,7 +2,7 @@
 
 Drum sampler plugin for Akai MPC standalone (target: MPC Live III), by transistor2441.
 
-**Status: PROTOTYPE 0.13** - 16 sample instruments, played by MIDI notes. Not the final product.
+**Status: PROTOTYPE 0.14** - 16 sample instruments, played by MIDI notes. Not the final product.
 
 ## What it does now
 - 16 instruments, 4 voices each, velocity, sample-accurate note-on.
@@ -40,6 +40,14 @@ debounced 300 ms) / `Both` / `Timer` (requestDisplayUpdate twice a second). Save
 ## Per instrument (0.11)
 Mute, Solo, Pan (L50..C..R50, balance), Choke group (Off, Grp 1..8: a hit fades the other members out in 2 ms),
 Mono (sums a stereo sample). Pages MUTE / SOLO / PAN / CHOKE / MONO, and on EDIT (Pan, Mute, Solo) / EDIT 2 (Choke, Mono).
+
+## Page WAVE handles and zoom (0.14)
+Handle rows, one handle per row: **S** (Start, above the waveform), **E** (End), **A** (end of the attack) and **D** (end of
+the decay), plus the vertical **Sus** strip right of the waveform (sustain level). A and D sit where the attack and the
+decay end in the sound (pitch and reverse included); dragging them sets Attack / Decay in ms.
+**Zoom** 1x..32x, centred on Start or End (**Zoom On**); the view follows that marker when it leaves the view. A marker
+outside the view is drawn at the edge. The page keeps one knob row: Cur Inst, Zoom, Zoom On, Release (the release depends
+on the note length in Gate mode and is not drawn; see page ENV). Default Attack is now 0 ms.
 
 ## Envelope (0.13)
 Own envelope (`src/tk_env.h`): exact stage times from **0 ms** (Attack 0 = full level at once), Attack / Decay / Release

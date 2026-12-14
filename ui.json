@@ -104,32 +104,30 @@
           "widget": "empty"
         },
         {
+          "widget": "empty"
+        },
+        {
+          "widget": "empty"
+        },
+        {
+          "widget": "empty"
+        },
+        {
+          "widget": "empty"
+        },
+        {
           "param": "Cur Inst",
           "widget": "knob"
         },
         {
-          "param": "Start",
-          "widget": "knob"
+          "param": "Zoom",
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
-          "param": "End",
-          "widget": "knob"
-        },
-        {
-          "param": "Pitch",
-          "widget": "knob"
-        },
-        {
-          "param": "Attack",
-          "widget": "knob"
-        },
-        {
-          "param": "Decay",
-          "widget": "knob"
-        },
-        {
-          "param": "Sustain",
-          "widget": "knob"
+          "param": "Zoom On",
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Release",
