@@ -33,6 +33,7 @@
 #include <cstdint>
 #include <cstring>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -262,6 +263,14 @@ public:
         snapRamps_ = true;
         std::memset(delayL_, 0, sizeof delayL_); std::memset(delayR_, 0, sizeof delayR_); delayN_ = 0;
     }
+
+    // A 4-byte marker in the saved state, only so that the framework calls loadExtraState() at the end of every state
+    // load (project, preset, undo): the worker then takes the loaded values as they are (see syncEditor()).
+    // Held by the entry wrapper for the whole of a state load (effSetChunk, UI thread), and by the worker for each
+    // editor pass: the worker never sees half a load and never writes into one. Not used by the audio thread.
+    std::mutex& stateMutex() { return stateMutex_; }
+    void saveExtraState(std::vector<uint8_t>& out) override { const uint8_t m[4] = {'T', 'K', '0', '1'}; out.insert(out.end(), m, m + 4); }
+    void loadExtraState(const uint8_t* data, size_t size) override { (void)data; (void)size; stateLoaded_.store(true, std::memory_order_release); }
 
     // Custom value text (read by the MPC once when the page is opened).
     bool formatValue(int index, float plain, std::string& out) override
@@ -531,8 +540,11 @@ private:
                 if (old && retired_[k].first->refs.load() == 0) { if (retired_[k].first == peakSample_) peakSample_ = nullptr; if (retired_[k].first == waveSample_) waveSample_ = reinterpret_cast<const Sample*>(1); delete retired_[k].first; retired_.erase(retired_.begin() + (long)k); }
                 else ++k;
             }
-            syncEditor(now, lastRefresh, lastDisplay, lastProxy, displayPending);
-            waveTouch();
+            {
+                std::lock_guard<std::mutex> lock(stateMutex_);   // never during a state load (see lockForStateLoad)
+                syncEditor(now, lastRefresh, lastDisplay, lastProxy, displayPending);
+                waveTouch();
+            }
             updateWave(now);
             std::this_thread::sleep_for(std::chrono::milliseconds(5));
         }
@@ -552,6 +564,17 @@ private:
                     std::chrono::steady_clock::time_point& lastDisplay, float* lastProxy, bool& displayPending)
     {
         const int mode = (int)std::lround(get(kSync));      // 0 Off, 1 Automate, 2 Display, 3 Both, 4 Timer
+        if (stateLoaded_.exchange(false, std::memory_order_acq_rel))
+        {
+            // A state was just loaded: every value (instruments, EDIT mirrors, Cur Inst) is already consistent.
+            // Take it as the new reference and copy nothing, so the load can never be overwritten.
+            const int c = std::min(std::max((int)std::lround(get(kCurInst)) - 1, 0), kInst - 1);
+            curInst_.store(c);
+            for (int j = 0; j < kSyncCount; ++j) lastProxy[j] = getNormalised(proxyIdx(j));
+            pendingPad_.store(-1, std::memory_order_release);
+            touchArmed_ = false;
+            return;
+        }
         int ci = curInst_.load();
         bool switched = false, realChanged = false;
 
@@ -573,15 +596,13 @@ private:
         // (VST realtime flag, or block offset 0 when pads were seen to arrive at offset 0, or pad pressure).
         const bool mayFollow = selectNote || (!held && (follow == 0 || (follow == 1 && stopped) ||
                                                         (follow == 3 && (stopped || padIsLive))));
-        set(kLiveCnt,    (float)(liveSeen_.load(std::memory_order_relaxed) % 10000));
-        set(kSeqCnt,     (float)(seqSeen_.load(std::memory_order_relaxed) % 10000));
-        set(kPlayZero,   (float)(playZero_ % 10000));
-        set(kPlayOther,  (float)(playOther_ % 10000));
-        set(kPressCnt,   (float)(pressCnt_ % 10000));
-        set(kOnTick,     (float)(onTickCnt_ % 10000));
-        set(kTickDist,   (float)tickDist_);
-        set(kOffZero,    (float)(offZero_ % 10000));
-        set(kOffOther,   (float)(offOther_ % 10000));
+        {   // diagnostics: written only when they change, so that a loaded state is left alone
+            const int vals[9] = { (int)(liveSeen_.load(std::memory_order_relaxed) % 10000), (int)(seqSeen_.load(std::memory_order_relaxed) % 10000),
+                                  (int)(playZero_ % 10000), (int)(playOther_ % 10000), (int)(pressCnt_ % 10000), (int)(onTickCnt_ % 10000),
+                                  tickDist_, (int)(offZero_ % 10000), (int)(offOther_ % 10000) };
+            const int ids[9] = { kLiveCnt, kSeqCnt, kPlayZero, kPlayOther, kPressCnt, kOnTick, kTickDist, kOffZero, kOffOther };
+            for (int q = 0; q < 9; ++q) if (vals[q] != diagLast_[q]) { diagLast_[q] = vals[q]; set(ids[q], (float)vals[q]); }
+        }
         {   // let the DIAG page refresh by itself (Sync Automate / Both), 4 times a second at most
             const uint32_t sig = liveSeen_.load() + seqSeen_.load() * 7u + playZero_ * 13u + playOther_ * 17u + pressCnt_ * 19u + onTickCnt_ * 23u + (uint32_t)tickDist_ * 29u + offZero_ * 31u + offOther_ * 37u;
             if (sig != diagSig_ && (mode == 1 || mode == 3) && now - lastDiag_ > std::chrono::milliseconds(250))
@@ -612,6 +633,7 @@ private:
             {
                 const float proxy = getNormalised(proxyIdx(j));
                 const float real  = getNormalised(realIdx(j, ci));
+                if (stateLoaded_.load(std::memory_order_acquire)) return;   // a load arrived during this pass
                 if (proxy != lastProxy[j])      { setNormalised(realIdx(j, ci), proxy); lastProxy[j] = proxy; holdUntil_ = now + holdFor; }   // user turned a Q-Link on EDIT
                 else if (real != lastProxy[j])  { setNormalised(proxyIdx(j), real);     lastProxy[j] = real; realChanged = true; } // changed elsewhere
             }
@@ -634,7 +656,8 @@ private:
     {
         const float x = get(kWaveX), y = get(kWaveY);
         const bool down = x > 0.0f || y > 0.0f;
-        if (!down) { touchMarker_ = -1; return; }
+        if (!down) { touchMarker_ = -1; touchArmed_ = true; return; }
+        if (!touchArmed_) return;   // a value restored by a state load, not a finger
         const float st = get(eidx(pStart)), en = get(eidx(pEnd));
         if (touchMarker_ < 0) touchMarker_ = std::fabs(x - st) <= std::fabs(x - en) ? 0 : 1;
         const float gap = 0.002f;
@@ -949,6 +972,10 @@ private:
     std::atomic<int> curInst_{0}, pendingPad_{-1};
     // page WAVE (worker thread only)
     int   touchMarker_ = -1, waveCursor_ = 0;
+    bool  touchArmed_ = true;
+    int   diagLast_[9] = {0, 0, 0, 0, 0, 0, 9999, 0, 0};
+    std::atomic<bool> stateLoaded_{false};
+    std::mutex stateMutex_;
     const Sample* waveSample_ = reinterpret_cast<const Sample*>(1);   // forces a first computation
     const Sample* peakSample_ = nullptr;
     float waveKey_[10] = {};
@@ -998,6 +1025,14 @@ static VstIntPtr mpctaktDispatcher(AEffect* e, VstInt32 op, VstInt32 idx, VstInt
 {
     if (op == effProcessEvents && e && e->object)
         static_cast<MPCtakt*>(static_cast<mpc::Plugin*>(e->object))->noteRawEvents(static_cast<const VstEvents*>(ptr));
+    if ((op == effSetChunk || op == effSetProgram) && e && e->object)
+    {
+        MPCtakt* pl = static_cast<MPCtakt*>(static_cast<mpc::Plugin*>(e->object));
+        std::lock_guard<std::mutex> lock(pl->stateMutex());
+        const VstIntPtr r = mpc::detail::dispatcher(e, op, idx, val, ptr, opt);
+        pl->loadExtraState(nullptr, 0);   // a program change loads values too: take them as they are
+        return r;
+    }
     return mpc::detail::dispatcher(e, op, idx, val, ptr, opt);
 }
 extern "C" MPC_EXPORT AEffect* VSTPluginMain(audioMasterCallback host)
