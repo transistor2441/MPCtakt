@@ -15,7 +15,8 @@
         },
         {
           "param": "Mute",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Order",

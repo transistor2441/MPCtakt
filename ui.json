@@ -31,11 +31,13 @@
         },
         {
           "param": "Reverse",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Mode",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Attack",
@@ -73,7 +75,8 @@
         },
         {
           "param": "Learn Base",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Master",
@@ -99,15 +102,64 @@
         },
         {
           "param": "Align",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Sel Notes",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Pad Rule",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
+        }
+      ]
+    },
+    {
+      "name": "DIAG",
+      "controls": [
+        {
+          "param": "Last Sel",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Ofs0 Play",
+          "widget": "knob"
+        },
+        {
+          "param": "OfsX Play",
+          "widget": "knob"
+        },
+        {
+          "param": "Off0 Play",
+          "widget": "knob"
+        },
+        {
+          "param": "OffX Play",
+          "widget": "knob"
+        },
+        {
+          "param": "On Tick",
+          "widget": "knob"
+        },
+        {
+          "param": "Tick Dist",
+          "widget": "knob"
+        },
+        {
+          "param": "Pressure",
+          "widget": "knob"
+        },
+        {
+          "param": "Live Notes",
+          "widget": "knob"
+        },
+        {
+          "param": "Seq Notes",
+          "widget": "knob"
         }
       ]
     },
@@ -737,67 +789,83 @@
       "controls": [
         {
           "param": "Reverse 01",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Reverse 02",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Reverse 03",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Reverse 04",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Reverse 05",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Reverse 06",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Reverse 07",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Reverse 08",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Reverse 09",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Reverse 10",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Reverse 11",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Reverse 12",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Reverse 13",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Reverse 14",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Reverse 15",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Reverse 16",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         }
       ]
     },
@@ -806,67 +874,83 @@
       "controls": [
         {
           "param": "Mode 01",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Mode 02",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Mode 03",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Mode 04",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Mode 05",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Mode 06",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Mode 07",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Mode 08",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Mode 09",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Mode 10",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Mode 11",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Mode 12",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Mode 13",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Mode 14",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Mode 15",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Mode 16",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         }
       ]
     },
@@ -952,44 +1036,6 @@
           "param": "Out 16",
           "widget": "knob",
           "overlay": "menu"
-        }
-      ]
-    },
-    {
-      "name": "DIAG",
-      "controls": [
-        {
-          "param": "Live Notes",
-          "widget": "knob"
-        },
-        {
-          "param": "Seq Notes",
-          "widget": "knob"
-        },
-        {
-          "param": "Ofs0 Play",
-          "widget": "knob"
-        },
-        {
-          "param": "OfsX Play",
-          "widget": "knob"
-        },
-        {
-          "param": "Pressure",
-          "widget": "knob"
-        },
-        {
-          "param": "On Tick",
-          "widget": "knob"
-        },
-        {
-          "param": "Last Sel",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Tick Dist",
-          "widget": "knob"
         }
       ]
     }

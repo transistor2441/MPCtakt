@@ -45,7 +45,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 251, "251 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 253, "253 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -238,8 +238,14 @@ int main()
       CHECK(cur() == 5, "Safe: nothing selected at note-on (cur %d)", cur());
       r.run(128, { noteOff(9, 71) }); wait();
       CHECK(cur() == 5, "Safe: sequencer-like note-off at offset 71: not selected (cur %d)", cur());
+      r.run(128, { noteOff(9, 0) }); wait();
+      CHECK(cur() == 10, "Safe: a sequencer note-off of the same pitch does not cancel the pad: its release still selects (cur %d)", cur());
+      r.run(44100 * 5 / 128 * 128); r.run(128, { noteOff(9, 0) }); wait();
       r.run(128, { noteOn(10, 100, 0) }); r.run(128); r.run(128, { noteOff(10, 0) }); wait();
-      CHECK(cur() == 11 && (int)std::lround(r.p.get(r.idx("lastWhy"))) == 8, "Safe: pad released at offset 0 selects instrument 11, Last Sel = Release (cur %d)", cur()); }
+      CHECK(cur() == 11 && (int)std::lround(r.p.get(r.idx("lastWhy"))) == 8, "Safe: pad released at offset 0 selects instrument 11, Last Sel = Release (cur %d)", cur());
+      r.ppqValid = true; r.bpm = 120.0; r.ppq = 4.0;    // a pad hit that falls exactly on a sequencer tick
+      r.run(128, { noteOn(2, 100, 0) }); r.run(128, { noteOff(2, 0) }); wait();
+      CHECK(cur() == 3, "Safe: a pad hit on a sequencer tick still selects (cur %d)", cur()); }
 
     { Rig r; settle();   // fast retrigger of a sustained sound: stolen voices fade, no click
       r.setP("mode15", 0.0f);

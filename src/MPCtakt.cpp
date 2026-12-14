@@ -1,4 +1,4 @@
-// MPCtakt - PROTOTYPE 0.9: 16-instrument sample player with a "current instrument" editor page.
+// MPCtakt - PROTOTYPE 0.10: 16-instrument sample player with a "current instrument" editor page.
 //
 // Goals of this prototype (see docs/phase0.md):
 //   * validate the audio engine design on the MPC: 16 instruments, polyphony, velocity,
@@ -74,7 +74,9 @@ constexpr int kOnTick    = kAlign + 7;                      // 247: offset-0 not
 constexpr int kLastWhy   = kAlign + 8;                      // 248: why the EDIT page last changed instrument (diagnostic)
 constexpr int kPadRule   = kAlign + 9;                      // 249: Fast = select on note-on at offset 0, Safe = also require the note-off at offset 0
 constexpr int kTickDist  = kAlign + 10;                     // 250: distance of the last offset-0 note to a 960 PPQN tick, 1/10 sample (9999 = no ppq)
-constexpr int kNumParams = kAlign + 11;
+constexpr int kOffZero   = kAlign + 11;                     // 251: note-offs at offset 0 while playing (diagnostic)
+constexpr int kOffOther  = kAlign + 12;                     // 252: note-offs at another offset while playing (diagnostic)
+constexpr int kNumParams = kAlign + 13;
 constexpr int kSyncCount = kNumPages + 1;                   // settings mirrored by the EDIT page: 11 pages + Out
 constexpr int kMaxBlock  = 1024;                            // largest block routed to buses (hosts use 32..512)
 inline int pidx(Page p, int inst) { return kPageBase + (int)p * kInst + inst; }
@@ -171,6 +173,8 @@ public:
             { mpc::Param q = mpc::choiceParam("lastWhy", "Last Sel", {"-", "Stopped", "Ofs 0", "Pressure", "Sel Note", "Flag", "Always", "Cur Inst", "Release"}, 0); q.automatable = false; addParam(q); }
             addParam(mpc::choiceParam("padRule", "Pad Rule", {"Fast", "Safe"}, 1));
             { mpc::Param q = mpc::intParam("tickDist", "Tick Dist", 0, 9999, 9999); q.automatable = false; addParam(q); }
+            { mpc::Param q = mpc::intParam("offZero",  "Off0 Play", 0, 9999, 0); q.automatable = false; addParam(q); }
+            { mpc::Param q = mpc::intParam("offOther", "OffX Play", 0, 9999, 0); q.automatable = false; addParam(q); }
         }
 
         bus_ = tktbus::open();
@@ -307,6 +311,7 @@ public:
         }
         master_ = m;
 
+        for (int k = 0; k < kInst; ++k) if (candidateFrames_[k] > 0) candidateFrames_[k] = std::max(0, candidateFrames_[k] - n);
         liveCount_.store(0, std::memory_order_release);
         if (busOk_)
         {
@@ -349,7 +354,7 @@ private:
         mpc::PluginInfo info;
         info.name = "MPCtakt"; info.vendor = "transistor2441";
         info.uniqueId = MPC_FOURCC(kUid[0], kUid[1], kUid[2], kUid[3]);
-        info.version = 9000; info.isInstrument = true;
+        info.version = 10000; info.isInstrument = true;
         info.numInputs = 0; info.numOutputs = 2; info.tailSamples = 0;
         return info;
     }
@@ -495,12 +500,14 @@ private:
         set(kPressCnt,   (float)(pressCnt_ % 10000));
         set(kOnTick,     (float)(onTickCnt_ % 10000));
         set(kTickDist,   (float)tickDist_);
+        set(kOffZero,    (float)(offZero_ % 10000));
+        set(kOffOther,   (float)(offOther_ % 10000));
         {   // let the DIAG page refresh by itself (Sync Automate / Both), 4 times a second at most
-            const uint32_t sig = liveSeen_.load() + seqSeen_.load() * 7u + playZero_ * 13u + playOther_ * 17u + pressCnt_ * 19u + onTickCnt_ * 23u + (uint32_t)tickDist_ * 29u;
+            const uint32_t sig = liveSeen_.load() + seqSeen_.load() * 7u + playZero_ * 13u + playOther_ * 17u + pressCnt_ * 19u + onTickCnt_ * 23u + (uint32_t)tickDist_ * 29u + offZero_ * 31u + offOther_ * 37u;
             if (sig != diagSig_ && (mode == 1 || mode == 3) && now - lastDiag_ > std::chrono::milliseconds(250))
             {
                 diagSig_ = sig; lastDiag_ = now;
-                for (int q : {kLiveCnt, kSeqCnt, kPlayZero, kPlayOther, kPressCnt, kOnTick, kLastWhy, kTickDist}) notifyHostParameterChanged(q);
+                for (int q : {kLiveCnt, kSeqCnt, kPlayZero, kPlayOther, kPressCnt, kOnTick, kLastWhy, kTickDist, kOffZero, kOffOther}) notifyHostParameterChanged(q);
             }
         }
         const auto holdFor = std::chrono::milliseconds(1000 * (int)std::lround(get(kHold)));
@@ -632,11 +639,13 @@ private:
             else if (playing && zero) tickDist_ = 9999;
             int why = 0;
             if (live) why = kWhyFlag;
-            else if (playing && padsAtZero && zero && !onTick)
+            else if (playing && padsAtZero && zero && get(kPadRule) >= 0.5f)
             {
-                if (get(kPadRule) >= 0.5f) { if (k >= 0 && k < kInst) candidate_[k] = true; }   // Safe: wait for the release
-                else why = kWhyOfs0;
+                // Safe: wait for the release. The tick test is not applied here (it rejected ~1 pad hit in 10);
+                // requiring the note-off at offset 0 as well is what keeps sequencer notes out.
+                if (k >= 0 && k < kInst) candidateFrames_[k] = kCandidateFrames;
             }
+            else if (playing && padsAtZero && zero && !onTick) why = kWhyOfs0;
             else if (!playing) why = kWhyStopped;
             const int bits = why ? (kLiveBit | (why << 12)) : 0;
             if (k >= 0 && k < kInst) { trigger(k, e.velocity()); pendingPad_.store(k | bits, std::memory_order_release); }
@@ -658,11 +667,13 @@ private:
         else if (e.isNoteOff())
         {
             const int k = e.note() - base_;
-            if (k >= 0 && k < kInst && candidate_[k])
+            if (playing_.load(std::memory_order_relaxed)) { if (e.sampleOffset == 0) ++offZero_; else ++offOther_; }
+            // A pad released by hand: its note-off also arrives at the start of a block. A note-off at another offset
+            // (the sequencer releasing the same note) does NOT cancel the pending pad: it only expires after 4 s.
+            if (k >= 0 && k < kInst && candidateFrames_[k] > 0 && e.sampleOffset == 0)
             {
-                // a pad released by hand: its note-off also arrives at the start of a block
-                candidate_[k] = false;
-                if (e.sampleOffset == 0) pendingPad_.store(k | kLiveBit | (kWhyRelease << 12), std::memory_order_release);
+                candidateFrames_[k] = 0;
+                pendingPad_.store(k | kLiveBit | (kWhyRelease << 12), std::memory_order_release);
             }
             if (k >= 0 && k < kInst)
                 for (int v = 0; v < kVoicesPerInst; ++v)
@@ -751,7 +762,9 @@ private:
     std::atomic<int> curInst_{0}, pendingPad_{-1};
     static constexpr int kLiveBit = 0x100, kSelBit = 0x200, kMaxLive = 64;
     enum { kWhyStopped = 1, kWhyOfs0 = 2, kWhyPress = 3, kWhySel = 4, kWhyFlag = 5, kWhyAlways = 6, kWhyCur = 7, kWhyRelease = 8 };
-    bool candidate_[kInst] = {};
+    static constexpr int kCandidateFrames = 4 * 44100;
+    int  candidateFrames_[kInst] = {};
+    uint32_t offZero_ = 0, offOther_ = 0;
     int  tickDist_ = 9999;
     uint32_t onTickCnt_ = 0, pressStopped_ = 0, diagSig_ = 0;
     std::chrono::steady_clock::time_point lastDiag_{};
