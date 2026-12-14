@@ -27,7 +27,12 @@ The MPC (standalone, OS 3.10.x) only sends the first stereo pair of a plugin to 
 - When at least one instrument is routed to a bus, MPCtakt delays its own direct output by the same block (**Align = Auto**),
   so all instruments stay aligned with each other. Set **Align = Off** if you prefer 0 latency on the direct output.
 - Against other tracks (audio, other plugins) the whole instrument is one block late.
-- **Order**: the MPC processes the tracks in some order. The Out plugin finds out by itself whether its track is processed
+- The Out plugin keeps its own read position (one block per call), so it does not care in which order, or on which core,
+  the MPC processes the tracks, even if that order changes from one block to the next (this is what made 0.5 crackle at
+  first). **Resyncs** counts the rare re-anchorings (crossfaded); it should stay at 0 or rise only at load.
+- Track mute of an Out track must be in **Audio** mode: the track receives no MIDI, so Event mute has nothing to mute.
+- **Order** (Auto / After / Before) is only a manual override; leave it on Auto.
+- (old 0.5 note) **Order**: the MPC processes the tracks in some order. The Out plugin finds out by itself whether its track is processed
   after or before the MPCtakt track (Order = Auto, display **Phase**: near 0 % = after, near 100 % = before). If Phase jumps
   around, set Order by hand (After / Before).
 

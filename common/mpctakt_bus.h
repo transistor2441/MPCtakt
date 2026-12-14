@@ -11,8 +11,10 @@
 // open() / close(): constructor or worker thread only (system calls).   begin/put/commit/read: audio thread, no
 // allocation, no locks.
 //
-// LATENCY: the Out plugin always plays the block that the instrument produced ONE cycle earlier. Whether the Out track
-// is processed before or after the instrument track in a cycle is detected from timestamps (see phase()), or set by hand.
+// LATENCY: the Out plugin always plays the block that the instrument produced ONE cycle earlier. It keeps its own read
+// position, advanced by exactly one block per call, so the order in which the MPC processes the tracks (before, after,
+// changing from block to block, or on another core at the same time) cannot make it skip or repeat audio. It only
+// re-anchors (with a crossfade) when the read position becomes unsafe or is clearly off for several blocks.
 #pragma once
 
 #include <atomic>
@@ -31,7 +33,7 @@
 namespace tktbus {
 
 constexpr uint32_t kMagic    = 0x53424B54u;   // 'TKBS'
-constexpr uint32_t kVersion  = 1;
+constexpr uint32_t kVersion  = 2;   // 2: curStart, readers' latency check
 constexpr int      kBuses    = 8;
 constexpr uint32_t kCapacity = 16384;         // frames per bus (power of two): 0.37 s at 44.1 kHz
 constexpr uint32_t kMask     = kCapacity - 1;
@@ -40,6 +42,7 @@ struct Header
 {
     uint32_t magic, version, capacity, buses;
     std::atomic<uint64_t> writePos;       // frames written so far (all buses advance together)
+    std::atomic<uint64_t> curStart;       // first frame of the block the instrument is writing now (set in begin())
     std::atomic<int64_t>  lastStartNs;    // monotonic clock at the start of the instrument's last process() call
     std::atomic<int32_t>  lastFrames;     // frames of that call
     std::atomic<uint32_t> blocks;         // process() calls of the instrument
@@ -61,7 +64,7 @@ inline int64_t systemNowNs()
 inline int64_t (*clockFn)() = &systemNowNs;
 inline int64_t nowNs() { return clockFn(); }
 
-inline const char*& segmentName() { static const char* n = "/mpctakt-bus"; return n; }   // tests may change it
+inline const char*& segmentName() { static const char* n = "/mpctakt-bus2"; return n; }   // tests may change it
 
 #if !defined(_WIN32)
 // Create (first caller) or attach (later callers). nullptr on failure.
@@ -97,9 +100,11 @@ inline void unlinkSegment() {}
 // Call once per process(): stamps the block. Returns the position of the first frame of the block.
 inline uint64_t begin(Segment* s, int n, int64_t startNs)
 {
-    s->h.lastStartNs.store(startNs, std::memory_order_relaxed);
+    const uint64_t pos = s->h.writePos.load(std::memory_order_relaxed);
+    s->h.curStart.store(pos, std::memory_order_relaxed);
     s->h.lastFrames.store(n, std::memory_order_relaxed);
-    return s->h.writePos.load(std::memory_order_relaxed);
+    s->h.lastStartNs.store(startNs, std::memory_order_release);
+    return pos;
 }
 // Copy n frames of one bus (always write all 8 buses, silence included, so no stale lap is ever read).
 inline void put(Segment* s, int bus, uint64_t pos, const float* l, const float* r, int n)
@@ -119,7 +124,18 @@ inline void commit(Segment* s, uint64_t pos, int n)
 }
 
 // ---- reader (audio thread) -----------------------------------------------------------------------
-// Reads n frames of a bus that start `delay` frames before the newest written frame. Returns false (and writes
+// Reads n frames of a bus starting at absolute frame `pos`. The caller guarantees the frames are committed.
+inline void readAt(const Segment* s, int bus, uint64_t pos, int n, float* l, float* r)
+{
+    for (int i = 0; i < n; ++i)
+    {
+        const uint32_t k = (uint32_t)((pos + (uint64_t)i) & kMask);
+        l[i] = s->data[bus][0][k];
+        r[i] = s->data[bus][1][k];
+    }
+}
+
+// (older API, kept for tests) Reads n frames of a bus that start `delay` frames before the newest written frame. Returns false (and writes
 // silence) if that data does not exist yet.
 inline bool read(const Segment* s, int bus, int n, uint64_t delay, float* l, float* r)
 {

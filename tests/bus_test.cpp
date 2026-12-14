@@ -40,7 +40,7 @@ struct Session
 {
     MPCtakt* main; MPCtaktOut* out[3]; int nOut;
     std::vector<float> mainL, mainR, outL[3], outR[3];
-    bool after;
+    bool after; int mode = 0; unsigned rng = 12345;   // mode 0: fixed order, 1: random order each cycle, 2: alternating
     Session(int nOutPlugins, bool afterMain, const char* seg)
     {
         tktbus::segmentName() = seg; tktbus::unlinkSegment(); tktbus::clockFn = &fakeClock;
@@ -57,6 +57,12 @@ struct Session
         const int64_t tOut  = after ? base + (int64_t)(0.1 * kPeriodNs) : base;
         auto doMain = [&] { g_now = tMain; run(*main, mainL, mainR, ev); };
         auto doOut  = [&] { g_now = tOut;  for (int i = 0; i < nOut; ++i) run(*out[i], outL[i], outR[i], {}); };
+        bool a = after;
+        if (mode == 1) { rng = rng * 1103515245u + 12345u; a = (rng >> 16) & 1; }
+        if (mode == 2) a = (k & 1);
+        if (a) { g_now = base; run(*main, mainL, mainR, ev); g_now = base + (int64_t)(0.1 * kPeriodNs); for (int i = 0; i < nOut; ++i) run(*out[i], outL[i], outR[i], {}); }
+        else   { g_now = base; for (int i = 0; i < nOut; ++i) run(*out[i], outL[i], outR[i], {}); g_now = base + (int64_t)(0.1 * kPeriodNs); run(*main, mainL, mainR, ev); }
+        return;
         if (after) { doMain(); doOut(); } else { doOut(); doMain(); }
     }
 };
@@ -102,11 +108,12 @@ int main()
             CHECK(pid(*s.out[0], "link") >= 0 && s.out[0]->get(pid(*s.out[0], "link")) > 0.5f, "[%s] Link shows the instrument", tag);
             float ph = s.out[0]->get(pid(*s.out[0], "phase"));
             CHECK(after ? ph < 50 : ph > 50, "[%s] measured phase %.0f%%", tag, ph);
+            CHECK(s.out[0]->get(pid(*s.out[0], "resync")) < 0.5f, "[%s] no resync in steady state", tag);
         }
         {   // two Out plugins on different buses: isolation and independence
             Session s(2, after, "/mpctakt-test-b");
             setP(*s.main, "out01", 1.0f); setP(*s.main, "out02", 2.0f);
-            setP(*s.out[1], "bus", 2.0f);
+            setP(*s.out[1], "bus", 1.0f);   // choice index 1 = Bus 2
             for (int k = 0; k < cycles; ++k) { std::vector<mpc::MidiEvent> ev; if (k == noteCycle) { ev.push_back(noteOn(0, 110, 17)); ev.push_back(noteOn(1, 110, 17)); } s.cycle(k, ev); }
             CHECK(maxDiffShifted(s.outL[0], dry0, N) < 2e-4f, "[%s] Out on Bus 1 carries only instrument 1", tag);
             CHECK(maxDiffShifted(s.outL[1], dry1, N) < 2e-4f, "[%s] Out on Bus 2 carries only instrument 2", tag);
@@ -119,6 +126,16 @@ int main()
             const std::vector<float> d = reference({0}, cycles, 40);
             CHECK(maxDiffShifted(s.outL[0], d, N) < 2e-4f, "[%s] forced Order gives the same alignment from the first note", tag);
         }
+    }
+
+    for (int mode = 1; mode <= 2; ++mode)
+    {   // the MPC changes the processing order from one block to the next (the likely cause of the crackle seen in 0.5)
+        Session s(1, true, "/mpctakt-test-r"); s.mode = mode;
+        setP(*s.main, "out01", 1.0f);
+        for (int k = 0; k < cycles; ++k) { std::vector<mpc::MidiEvent> ev; if (k == noteCycle) { ev.push_back(noteOn(0, 110, 17)); ev.push_back(noteOn(1, 110, 17)); } s.cycle(k, ev); }
+        const float dOut = maxDiffShifted(s.outL[0], dry0, N);
+        CHECK(dOut < 2e-4f, "[%s order] Bus 1 is exactly instrument 1 delayed by 1 block, no skipped or repeated audio (err %.6f)", mode == 1 ? "random" : "alternating", dOut);
+        CHECK(maxDiffShifted(s.mainL, dry1, N) < 1e-6f, "[%s order] direct output stays aligned", mode == 1 ? "random" : "alternating");
     }
 
     {   // Align Off and no routing

@@ -45,7 +45,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 241, "241 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 243, "243 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -178,6 +178,35 @@ int main()
       std::this_thread::sleep_for(std::chrono::milliseconds(1200));
       r.run(128, { noteOn(9, 100) }); std::this_thread::sleep_for(std::chrono::milliseconds(150));
       CHECK((int)std::lround(r.p.get(r.idx("curInst"))) == 10, "after the hold time, the page follows again"); }
+
+    { Rig r; settle();   // Follow = Pads: only notes the host flags as played live move the EDIT page
+      auto cur = [&] { return (int)std::lround(r.p.get(r.idx("curInst"))); };
+      auto wait = [&] { std::this_thread::sleep_for(std::chrono::milliseconds(150)); };
+      r.setP("hold", 0.0f); r.setP("follow", 3.0f);
+      auto send = [&](int note, bool live) {
+          VstMidiEvent m{}; m.type = kVstMidiType; m.byteSize = sizeof m; m.deltaFrames = 5; m.flags = live ? kVstMidiEventIsRealtime : 0;
+          m.midiData[0] = (char)0x90; m.midiData[1] = (char)note; m.midiData[2] = 100;
+          struct { VstInt32 numEvents; VstIntPtr reserved; VstEvent* events[2]; } ev{1, 0, { reinterpret_cast<VstEvent*>(&m), nullptr }};
+          r.p.noteRawEvents(reinterpret_cast<const VstEvents*>(&ev));
+          r.run(128, { noteOn(note, 100, 5) }); wait(); };
+      r.playing = false; send(4, false);
+      CHECK(cur() == 5, "Pads, host never flags notes: behaves like Stopped (cur %d)", cur());
+      r.playing = true; send(6, true);
+      CHECK(cur() == 7, "Pads: a live pad moves the page while playing (cur %d)", cur());
+      send(9, false);
+      CHECK(cur() == 7, "Pads: a sequencer note (no flag) does not move it (cur %d)", cur());
+      r.playing = false; send(9, false);
+      CHECK(cur() == 7, "Pads: once the host flags notes, sequencer notes never move it, even stopped");
+      CHECK((int)std::lround(r.p.get(r.idx("liveCnt"))) == 1 && (int)std::lround(r.p.get(r.idx("seqCnt"))) == 3, "Live/Seq counters"); }
+
+    { Rig r; settle();   // fast retrigger of a sustained sound: stolen voices fade, no click
+      r.setP("mode15", 0.0f);
+      std::vector<float> all;
+      for (int b = 0; b < 40; ++b) { r.clear(); std::vector<mpc::MidiEvent> ev; if (b % 2 == 0) ev.push_back(noteOn(14, 127, 33)); r.run(128, ev); all.insert(all.end(), r.L.begin(), r.L.end()); }
+      float jump = 0; for (size_t i = 1; i < all.size(); ++i) jump = std::max(jump, std::fabs(all[i] - all[i - 1]));
+      Rig q; settle(); q.run(4096, { noteOn(14, 127) });
+      float ref = 0; for (size_t i = 1; i < q.L.size(); ++i) ref = std::max(ref, std::fabs(q.L[i] - q.L[i - 1]));
+      CHECK(jump < ref * 4.0f + 0.02f, "hammering pad 15: largest step %.3f (a single hit: %.3f)", jump, ref); }
 
     { Rig r; settle();   // every Sync mode runs without crashing (host callbacks are no-ops in the test)
       for (int m = 0; m < 5; ++m) { r.setP("sync", (float)m); r.run(128, { noteOn(m, 100) }); std::this_thread::sleep_for(std::chrono::milliseconds(400)); }

@@ -6,7 +6,8 @@
       "controls": [
         {
           "param": "Bus",
-          "widget": "knob"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Level",
@@ -18,7 +19,8 @@
         },
         {
           "param": "Order",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Phase",
@@ -26,6 +28,10 @@
         },
         {
           "param": "Link",
+          "widget": "knob"
+        },
+        {
+          "param": "Resyncs",
           "widget": "knob"
         }
       ]

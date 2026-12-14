@@ -90,7 +90,8 @@
         },
         {
           "param": "Follow",
-          "widget": "switch"
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Hold (s)",
@@ -99,6 +100,14 @@
         {
           "param": "Align",
           "widget": "switch"
+        },
+        {
+          "param": "Live Notes",
+          "widget": "knob"
+        },
+        {
+          "param": "Seq Notes",
+          "widget": "knob"
         }
       ]
     },

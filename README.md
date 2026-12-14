@@ -2,7 +2,7 @@
 
 Drum sampler plugin for Akai MPC standalone (target: MPC Live III), by transistor2441.
 
-**Status: PROTOTYPE 0.5** - 16 sample instruments, played by MIDI notes. Not the final product.
+**Status: PROTOTYPE 0.6** - 16 sample instruments, played by MIDI notes. Not the final product.
 
 ## What it does now
 - 16 instruments, 4 voices each, velocity, sample-accurate note-on.
@@ -19,6 +19,9 @@ Drum sampler plugin for Akai MPC standalone (target: MPC Live III), by transisto
   Sample, Level, Pitch, Start, End, Reverse, Mode, Attack, Decay, Sustain, Release for that instrument,
   on the 12 first Q-Links (rows of four). Turning a knob edits the real instrument.
 - **MAIN**: Base Note, Learn Base, Master, **Sync**, Samples, **Follow**, **Hold (s)**.
+  - Follow *Pads* (default): follows only notes the MPC flags as played live (VST realtime flag), so pads move the page
+    even during playback but sequencer notes do not. Counters **Live Notes / Seq Notes** show whether the MPC sets the flag;
+    if it never does, Pads behaves like Stopped.
   - Follow *Always*: EDIT follows every pad and every sequencer note. *Stopped* (default): it follows only while the
     transport is stopped, so a running sequence does not drag the page around. *Locked*: only the Cur Inst knob changes it.
   - Hold: after you turn an EDIT knob (or Cur Inst) the page stays on that instrument for this many seconds (default 4),
@@ -42,7 +45,7 @@ Full description and hardware test table: `docs/multiout.md`. The Out plugin liv
 - Sample choice is stored as an index in the sorted file list: adding/removing files changes what a saved project loads.
 - The page ACT of 0.2 was removed (it proved that graphics are not redrawn live).
 - No Mute/Solo, Pan, Choke, outputs routing, kits, banks, waveform, browser yet (planned, see docs/phase0.md).
-- Voice stealing inside one instrument is abrupt (oldest of 4 voices).
+- 4 audible voices per instrument; a 5th hit fades the oldest one out in 2 ms.
 - A soft clipper keeps the output below 0 dBFS; it is a safety net, not a mastering limiter.
 - Files longer than 60 s are truncated; every sample is kept in RAM as 32-bit float.
 

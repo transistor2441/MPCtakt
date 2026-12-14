@@ -1,4 +1,4 @@
-// MPCtakt - PROTOTYPE 0.5: 16-instrument sample player with a "current instrument" editor page.
+// MPCtakt - PROTOTYPE 0.6: 16-instrument sample player with a "current instrument" editor page.
 //
 // Goals of this prototype (see docs/phase0.md):
 //   * validate the audio engine design on the MPC: 16 instruments, polyphony, velocity,
@@ -44,14 +44,16 @@
 namespace {
 
 constexpr int   kInst            = 16;
-constexpr int   kVoicesPerInst   = 4;
+constexpr int   kVoicesPerInst   = 6;        // voice slots per instrument (4 audible + 2 for stolen voices fading out)
+constexpr int   kMaxAudible      = 4;
+constexpr int   kStealFrames     = 96;       // fade-out of a stolen voice (2 ms): no click when a pad is hit fast
 constexpr int   kMaxSamples      = 127;       // size of the Sample parameter range (0 = none)
 constexpr int   kFadeFrames      = 64;        // fade-out at the end of the played region (no click)
 constexpr double kMaxSampleSec   = 60.0;      // longer files are truncated (RAM budget)
 
 // ---- parameter layout -------------------------------------------------------------------------
 enum Global { gProto = 0, gBase, gLearn, gMaster, gRefresh, gSamples, kNumGlobal = 16 };
-constexpr int kActBase  = kNumGlobal;                 // 16..31 (reserved, unused since 0.3)
+[[maybe_unused]] constexpr int kActBase = kNumGlobal;   // 16..31 (reserved, unused since 0.3)
 constexpr int kPageBase = kNumGlobal + kInst;         // 32..
 enum Page { pSample = 0, pLevel, pPitch, pStart, pEnd, pAttack, pDecay, pSustain, pRelease, pReverse, pMode, kNumPages };
 constexpr int kEditBase  = kPageBase + kNumPages * kInst;   // 208: "current instrument" editor, appended (ids stay stable)
@@ -62,7 +64,9 @@ constexpr int kHold      = kSync + 2;                       // seconds the EDIT 
 constexpr int kOutBase   = kHold + 1;                       // 223..238: Out 01..16 (0 = Main, 1..8 = Bus 1..8)
 constexpr int kEOut      = kOutBase + kInst;                // 239: EDIT proxy of the Out setting
 constexpr int kAlign     = kEOut + 1;                       // 240: delay the direct output by one block when buses are used (Auto / Off)
-constexpr int kNumParams = kAlign + 1;
+constexpr int kLiveCnt   = kAlign + 1;                      // 241: note-ons flagged "played live" by the host (diagnostic)
+constexpr int kSeqCnt    = kAlign + 2;                      // 242: note-ons without that flag (diagnostic)
+constexpr int kNumParams = kAlign + 3;
 constexpr int kSyncCount = kNumPages + 1;                   // settings mirrored by the EDIT page: 11 pages + Out
 constexpr int kMaxBlock  = 1024;                            // largest block routed to buses (hosts use 32..512)
 inline int pidx(Page p, int inst) { return kPageBase + (int)p * kInst + inst; }
@@ -91,6 +95,7 @@ struct Voice
     double  pos = 0, inc = 1, regStart = 0, regEnd = 0;
     bool    reverse = false, gate = false;
     int     bus = 0;                  // 0 = main output, 1..8 = shared-memory bus
+    int     stealLeft = 0;            // > 0: voice was stolen and is fading out
     float   gain = 0;
     uint32_t age = 0;
     mpc::dsp::ADSR env;
@@ -138,7 +143,7 @@ public:
                 addParam(makePageParam((Page)pg, id, kPageShort[pg], 0));
             }
             addParam(mpc::choiceParam("sync", "Sync", {"Off", "Automate", "Display", "Both", "Timer"}, 0));
-            addParam(mpc::choiceParam("follow", "Follow", {"Always", "Stopped", "Locked"}, 1));
+            addParam(mpc::choiceParam("follow", "Follow", {"Always", "Stopped", "Locked", "Pads"}, 3));
             addParam(mpc::intParam("hold", "Hold (s)", 0, 10, 4));
             const std::vector<std::string> outNames = {"Main", "Bus 1", "Bus 2", "Bus 3", "Bus 4", "Bus 5", "Bus 6", "Bus 7", "Bus 8"};
             for (int i = 0; i < kInst; ++i)
@@ -148,6 +153,8 @@ public:
             }
             addParam(mpc::choiceParam("e_out", "Out", outNames, 0));
             addParam(mpc::choiceParam("align", "Align", {"Auto", "Off"}, 0));
+            { mpc::Param q = mpc::intParam("liveCnt", "Live Notes", 0, 9999, 0); q.automatable = false; addParam(q); }
+            { mpc::Param q = mpc::intParam("seqCnt",  "Seq Notes",  0, 9999, 0); q.automatable = false; addParam(q); }
         }
 
         bus_ = tktbus::open();
@@ -266,7 +273,7 @@ public:
             const mpc::MidiEvent& ev = ctx.midi[e];
             const int at = std::min(std::max(ev.sampleOffset, 0), n);
             if (at > cursor) { render(outL, outR, cursor, at); cursor = at; }
-            handleMidi(ev);
+            handleMidi(ev, takeLive(ev));
         }
         if (cursor < n) render(outL, outR, cursor, n);
 
@@ -282,6 +289,7 @@ public:
         }
         master_ = m;
 
+        liveCount_.store(0, std::memory_order_release);
         if (busOk_)
         {
             for (int b = 0; b < tktbus::kBuses; ++b) tktbus::put(bus_, b, busPos, busL_[b], busR_[b], n);
@@ -323,7 +331,7 @@ private:
         mpc::PluginInfo info;
         info.name = "MPCtakt"; info.vendor = "transistor2441";
         info.uniqueId = MPC_FOURCC(kUid[0], kUid[1], kUid[2], kUid[3]);
-        info.version = 5000; info.isInstrument = true;
+        info.version = 6000; info.isInstrument = true;
         info.numInputs = 0; info.numOutputs = 2; info.tailSamples = 0;
         return info;
     }
@@ -450,8 +458,17 @@ private:
         //   cannot pull the page away from what you are editing.
         const int follow = (int)std::lround(get(kFollow));
         const bool held = now < holdUntil_;
-        const bool mayFollow = !held && (follow == 0 || (follow == 1 && !playing_.load(std::memory_order_relaxed)));
-        const int pad = pendingPad_.exchange(-1, std::memory_order_acq_rel);
+        const int raw = pendingPad_.exchange(-1, std::memory_order_acq_rel);
+        const int pad = raw < 0 ? -1 : (raw & 0xFF);
+        const bool padIsLive = raw >= 0 && (raw & kLiveBit) != 0;
+        const bool stopped = !playing_.load(std::memory_order_relaxed);
+        // Pads: follow only notes the host flagged as played live. If the host never flags any note (flag not
+        // supported), behave like Stopped so the page still follows the pads while the transport is stopped.
+        const bool hostFlags = liveSeen_.load(std::memory_order_relaxed) > 0;
+        const bool mayFollow = !held && (follow == 0 || (follow == 1 && stopped) ||
+                                         (follow == 3 && (hostFlags ? padIsLive : stopped)));
+        set(kLiveCnt, (float)(liveSeen_.load(std::memory_order_relaxed) % 10000));
+        set(kSeqCnt,  (float)(seqSeen_.load(std::memory_order_relaxed) % 10000));
         const auto holdFor = std::chrono::milliseconds(1000 * (int)std::lround(get(kHold)));
         if (pad >= 0 && pad != ci && mayFollow) { ci = pad; switched = true; set(kCurInst, (float)(ci + 1)); }
         else
@@ -519,16 +536,48 @@ private:
     void killVoice(Voice& v)
     {
         if (v.active && v.smp) v.smp->refs.fetch_sub(1);
-        v.active = false; v.smp = nullptr; v.env.reset();
+        v.active = false; v.smp = nullptr; v.env.reset(); v.stealLeft = 0;
     }
 
-    void handleMidi(const mpc::MidiEvent& e)
+public:
+    // Called by the entry wrapper (bottom of file) with the raw VST events, before the framework converts them:
+    // remembers which note-ons the host flagged kVstMidiEventIsRealtime ("played live, not from a sequencer track").
+    void noteRawEvents(const VstEvents* ev)
+    {
+        if (!ev) return;
+        for (int i = 0; i < ev->numEvents; ++i)
+        {
+            const VstEvent* e = ev->events[i];
+            if (!e || e->type != kVstMidiType) continue;
+            const VstMidiEvent* m = reinterpret_cast<const VstMidiEvent*>(e);
+            const uint8_t st = (uint8_t)m->midiData[0];
+            if ((st & 0xF0) != 0x90 || m->midiData[2] == 0) continue;
+            if (m->flags & kVstMidiEventIsRealtime)
+            {
+                const int c = liveCount_.load(std::memory_order_relaxed);
+                if (c < kMaxLive) { live_[c].note = (uint8_t)m->midiData[1]; live_[c].offset = m->deltaFrames < 0 ? 0 : m->deltaFrames; live_[c].used = false; liveCount_.store(c + 1, std::memory_order_release); }
+                liveSeen_.fetch_add(1, std::memory_order_relaxed);
+            }
+            else seqSeen_.fetch_add(1, std::memory_order_relaxed);
+        }
+    }
+private:
+    bool takeLive(const mpc::MidiEvent& e)
+    {
+        if (!e.isNoteOn()) return false;
+        const int c = liveCount_.load(std::memory_order_acquire);
+        for (int i = 0; i < c; ++i)
+            if (!live_[i].used && live_[i].note == e.note() && std::abs(live_[i].offset - e.sampleOffset) <= 1) { live_[i].used = true; return true; }
+        return false;
+    }
+
+    void handleMidi(const mpc::MidiEvent& e, bool live)
     {
         if (e.isNoteOn())
         {
             if (get(gLearn) >= 0.5f) { base_ = e.note(); set(gBase, (float)base_); set(gLearn, 0.0f); }
             const int k = e.note() - base_;
-            if (k >= 0 && k < kInst) trigger(k, e.velocity());
+            if (k >= 0 && k < kInst) { trigger(k, e.velocity()); pendingPad_.store(k | (live ? kLiveBit : 0), std::memory_order_release); }
         }
         else if (e.isNoteOff())
         {
@@ -543,14 +592,21 @@ private:
     {
         Sample* s = published_[k].load(std::memory_order_acquire);
         if (!s || s->frames < 4) return;
-        int slot = -1; uint32_t oldest = 0xFFFFFFFFu;
+        // At most kMaxAudible voices sound; the oldest one is faded out over kStealFrames instead of being cut.
+        int audible = 0, oldestAudible = -1, freeSlot = -1, oldestFading = -1;
+        uint32_t oa = 0xFFFFFFFFu, of = 0xFFFFFFFFu;
         for (int v = 0; v < kVoicesPerInst; ++v)
         {
-            if (!voices_[k][v].active) { slot = v; break; }
-            if (voices_[k][v].age < oldest) { oldest = voices_[k][v].age; slot = v; }
+            const Voice& x = voices_[k][v];
+            if (!x.active) { if (freeSlot < 0) freeSlot = v; continue; }
+            if (x.stealLeft > 0) { if (x.age < of) { of = x.age; oldestFading = v; } continue; }
+            ++audible; if (x.age < oa) { oa = x.age; oldestAudible = v; }
         }
+        if (audible >= kMaxAudible && oldestAudible >= 0) voices_[k][oldestAudible].stealLeft = kStealFrames;
+        const int slot = freeSlot >= 0 ? freeSlot : oldestFading >= 0 ? oldestFading : (oldestAudible >= 0 ? oldestAudible : 0);
         Voice& vo = voices_[k][slot];
         killVoice(vo);
+        vo.stealLeft = 0;
 
         double st = (double)get(pidx(pStart, k)), en = (double)get(pidx(pEnd, k));
         st = std::min(std::max(st, 0.0), 1.0); en = std::min(std::max(en, 0.0), 1.0);
@@ -569,7 +625,6 @@ private:
         vo.gain = lvl * lvl * ((float)velocity / 127.0f);
         vo.env.set(get(pidx(pAttack, k)), get(pidx(pDecay, k)), get(pidx(pSustain, k)), get(pidx(pRelease, k)));
         vo.env.reset(); vo.env.noteOn();
-        pendingPad_.store(k, std::memory_order_release);
     }
 
     void render(float* outL, float* outR, int from, int to)
@@ -597,7 +652,9 @@ private:
                     const float sl = L[i0] + (L[i1] - L[i0]) * f;
                     const float sr = R[i0] + (R[i1] - R[i0]) * f;
                     const float fade = remaining < (double)kFadeFrames ? (float)(remaining / kFadeFrames) : 1.0f;
-                    const float g = env * fade * vo.gain;
+                    float steal = 1.0f;
+                    if (vo.stealLeft > 0) { steal = (float)vo.stealLeft / (float)kStealFrames; if (--vo.stealLeft == 0) { killVoice(vo); break; } }
+                    const float g = env * fade * vo.gain * steal;
                     tl[i] += sl * g; if (tr != tl) tr[i] += sr * g;
                     vo.pos += vo.reverse ? -vo.inc : vo.inc;
                 }
@@ -610,6 +667,11 @@ private:
     int   base_ = 0;
     float master_ = 0.8f;
     std::atomic<int> curInst_{0}, pendingPad_{-1};
+    static constexpr int kLiveBit = 0x100, kMaxLive = 64;
+    struct LiveNote { uint8_t note; int offset; bool used; };
+    LiveNote live_[kMaxLive] = {};
+    std::atomic<int> liveCount_{0};
+    std::atomic<uint32_t> liveSeen_{0}, seqSeen_{0};
     std::atomic<bool> playing_{false}, initialLoadDone_{false};
     tktbus::Segment* bus_ = nullptr;
     bool  busOk_ = false;
@@ -628,5 +690,22 @@ private:
 };
 
 #ifndef MPCTAKT_NO_ENTRY
-MPC_PLUGIN_ENTRY(MPCtakt)
+// Entry point: the framework's own one, plus a thin wrapper around its dispatcher that shows MPCtakt the raw MIDI
+// events (the framework keeps only the 3 MIDI bytes and drops the VST "realtime" flag). Everything else is forwarded.
+static VstIntPtr mpctaktDispatcher(AEffect* e, VstInt32 op, VstInt32 idx, VstIntPtr val, void* ptr, float opt)
+{
+    if (op == effProcessEvents && e && e->object)
+        static_cast<MPCtakt*>(static_cast<mpc::Plugin*>(e->object))->noteRawEvents(static_cast<const VstEvents*>(ptr));
+    return mpc::detail::dispatcher(e, op, idx, val, ptr, opt);
+}
+extern "C" MPC_EXPORT AEffect* VSTPluginMain(audioMasterCallback host)
+{
+    if (host != nullptr && host(nullptr, audioMasterVersion, 0, 0, nullptr, 0.0f) == 0) return nullptr;
+    AEffect* e = mpc::detail::createEffect(new MPCtakt(), host);
+    if (e) e->dispatcher = &mpctaktDispatcher;
+    return e;
+}
+#if defined(__APPLE__)
+extern "C" MPC_EXPORT AEffect* main_macho(audioMasterCallback host) { return VSTPluginMain(host); }
+#endif
 #endif
