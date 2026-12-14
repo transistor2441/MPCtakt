@@ -448,7 +448,7 @@ public:
                 const std::string f((const char*)data + pos, n); pos += n;
                 if (f.empty()) continue;                        // no sample: keep the loaded index (0)
                 const int k = sampleIndexOf(f);
-                if (k > 0) set(pidx(pSample, i), (float)k);     // the same file, wherever it now sits in the list
+                if (k > 0 && (int)std::lround(get(pidx(pSample, i))) != k) set(pidx(pSample, i), (float)k);   // the same file, wherever it now sits in the list
                 else mpc::log("MPCtakt: sample %s of instrument %d not found", f.c_str(), i + 1);
             }
         }
@@ -463,6 +463,16 @@ public:
     }
 
     // Custom value text (read by the MPC once when the page is opened).
+    // Kit Name follows Kit Bank / Kit Prog at once (any thread), so a state saved right after they change is consistent;
+    // the worker only tells the MPC.
+    void parameterChanged(int index, float plain) override
+    {
+        if (index != kKitBank && index != kKitProg) return;
+        const int b = index == kKitBank ? (int)std::lround(plain) : (int)std::lround(get(kKitBank));
+        const int k = index == kKitProg ? (int)std::lround(plain) : (int)std::lround(get(kKitProg));
+        set(kKitName, (float)(b * 129 + k));
+    }
+
     bool formatValue(int index, float plain, std::string& out) override
     {
         if (index == kProbeW || index == kProbeE) { pageOpened_.store(true, std::memory_order_release); probeAsks_.fetch_add(1, std::memory_order_relaxed); out = " "; return true; }
@@ -841,15 +851,20 @@ private:
         const float btnLoad = get(kKitLoad), btnSave = get(kKitSave);
         const auto now = std::chrono::steady_clock::now();
         if (bank != kitNamesBank_) refreshKitNames(bank);
-        {
-            const int kn = bank * 129 + prog;
-            if ((int)std::lround(get(kKitName)) != kn || kitNamesDirty_) { kitNamesDirty_ = false; set(kKitName, (float)kn); notifyHostParameterChanged(kKitName); }
-        }
         // A project / preset was just loaded: its values are the new reference, nothing is triggered by them.
         if (stateLoaded_.load(std::memory_order_acquire) || !kitBaseline_)
         {
             kitBaseline_ = true; lastBtn_[0] = btnLoad; lastBtn_[1] = btnSave; lastSel_ = (bank << 8) | prog; selPending_ = false;
+            kitNameSel_ = lastSel_; kitNamesDirty_ = false;   // Kit Name is taken as loaded too
             return;
+        }
+        {   // Kit Name follows the selection (its text is the kit's name); written only when the selection or the list changed
+            const int sel = (bank << 8) | prog;
+            if (sel != kitNameSel_ || kitNamesDirty_)
+            {
+                kitNameSel_ = sel; kitNamesDirty_ = false;
+                set(kKitName, (float)(bank * 129 + prog)); notifyHostParameterChanged(kKitName);
+            }
         }
         const int pk = pendingKit_.exchange(-1, std::memory_order_acq_rel);
         if (pk >= 0)
@@ -1969,6 +1984,7 @@ private:
     std::string kitNames_[128];
     int   kitNamesBank_ = -1;
     bool  kitNamesDirty_ = false;
+    int   kitNameSel_ = -1;
     std::atomic<int> pendingKit_{-1};                   // bank << 8 | prog, posted by a Program Change
     int   bankMsb_ = 0, bankLsb_ = 0;                   // audio thread
     std::atomic<uint32_t> pcIn_{0}, ccIn_{0}, probeAsks_{0};
