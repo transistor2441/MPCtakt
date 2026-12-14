@@ -301,7 +301,11 @@ int main()
 
     { Rig r; settle();   // page WAVE
       auto col = [&](int c) { char id[16]; std::snprintf(id, sizeof id, "wc%03d", c); return (int)std::lround(r.p.get(r.idx(id))); };
-      auto ec  = [&](int c) { char id[16]; std::snprintf(id, sizeof id, "ec%03d", c); return (int)std::lround(r.p.get(r.idx(id))); };
+      // envelope column: frame 0 = nothing, else a segment lo..hi (0..23); returned on the 0.11 scale (1..48) for the checks
+      auto ecRaw = [&](int c) { char id[16]; std::snprintf(id, sizeof id, "ec%03d", c); return (int)std::lround(r.p.get(r.idx(id))); };
+      auto ec  = [&](int c) { const int f = ecRaw(c); if (f == 0) return 0; const int g = f - 1;
+                              int hi = 0; while ((hi + 1) * (hi + 2) / 2 <= g) ++hi; const int lo = g - hi * (hi + 1) / 2;
+                              return 1 + (int)std::lround((lo + hi) * 0.5 * 47.0 / 23.0); };
       auto wait = [&] { std::this_thread::sleep_for(std::chrono::milliseconds(150)); };
       r.setP("hold", 0.0f); r.setP("curInst", 15.0f); wait();   // the 3 s stereo pad
       int inside = 0, loud = 0; for (int c = 0; c < 192; ++c) { if (col(c) >= 28) ++inside; if (col(c) % 28 > 20) ++loud; }
@@ -318,12 +322,11 @@ int main()
       CHECK(ec(48) > 8 && ec(48) > ec(50) && ec(50) >= ec(56) && ec(94) <= 2, "decay 50 ms to sustain 0: the curve falls from the Start marker (c48 %d, c50 %d, c56 %d, c94 %d)", ec(48), ec(50), ec(56), ec(94));
       r.setP("e_rev", 1.0f); wait(); wait();
       CHECK(ec(95) > 8 && ec(95) > ec(93) && ec(93) >= ec(87) && ec(48) <= 2, "Reverse: the curve falls from the End marker (c95 %d, c93 %d, c87 %d, c48 %d)", ec(95), ec(93), ec(87), ec(48));
-      r.setP("wavex", 0.3f); wait();
-      CHECK(std::fabs(r.p.get(r.idx("sta15")) - 0.3f) < 0.01f, "touch near Start moves Start of instrument 15 (%.3f)", r.p.get(r.idx("sta15")));
-      r.setP("wavex", 0.62f); wait();
-      CHECK(std::fabs(r.p.get(r.idx("sta15")) - 0.498f) < 0.01f, "the same gesture keeps the Start marker, clamped before End (%.3f)", r.p.get(r.idx("sta15")));
-      r.setP("wavex", 0.0f); wait(); r.setP("wavex", 0.7f); wait();
-      CHECK(std::fabs(r.p.get(r.idx("end15")) - 0.7f) < 0.01f, "a new touch near End moves End (%.3f)", r.p.get(r.idx("end15")));
+      { int gaps = 0; for (int c = 48; c < 95; ++c) { const int f1 = ecRaw(c) - 1, f2 = ecRaw(c + 1) - 1; (void)f1; (void)f2; }
+        // continuity: neighbouring segments overlap or touch (no hole between two columns of the curve)
+        auto span = [&](int c, int& lo, int& hi) { const int g = ecRaw(c) - 1; hi = 0; while ((hi + 1) * (hi + 2) / 2 <= g) ++hi; lo = g - hi * (hi + 1) / 2; };
+        for (int c = 48; c < 95; ++c) { int l1, h1, l2, h2; span(c, l1, h1); span(c + 1, l2, h2); if (l1 > h2 + 1 || l2 > h1 + 1) ++gaps; }
+        CHECK(gaps == 0, "the envelope is drawn as a continuous curve (%d gaps)", gaps); }
       r.setP("curInst", 1.0f); wait(); wait();
       int loudK = 0; for (int c = 0; c < 192; ++c) if (col(c) % 28 > 14) ++loudK;
       CHECK(loudK > 0 && loudK < 192, "switching to the kick redraws (%d loud columns)", loudK); }

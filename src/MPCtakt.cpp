@@ -1,4 +1,4 @@
-// MPCtakt - PROTOTYPE 0.11: 16-instrument sample player with a "current instrument" editor page.
+// MPCtakt - PROTOTYPE 0.12: 16-instrument sample player with a "current instrument" editor page.
 //
 // Goals of this prototype (see docs/phase0.md):
 //   * validate the audio engine design on the MPC: 16 instruments, polyphony, velocity,
@@ -83,11 +83,12 @@ constexpr int kExtraBase = kAlign + 13;                     // 253..332
 inline int xidx(Extra x, int inst) { return kExtraBase + (int)x * 16 + inst; }
 constexpr int kEExtra    = kExtraBase + kNumExtras * 16;    // 333..337: EDIT proxies of the extras
 // 0.11: page WAVE (display only, recomputed by the worker thread, see updateWave())
-constexpr int kWaveX     = kEExtra + kNumExtras;            // 338: touch surface X (ResetOnGestureEnd, 0 = not touched)
-constexpr int kWaveY     = kWaveX + 1;                      // 339: touch surface Y (ResetOnGestureEnd)
+constexpr int kWaveX     = kEExtra + kNumExtras;            // 338: (0.11 touch surface, unused since 0.12: Start / End have their own handles)
+constexpr int kWaveY     = kWaveX + 1;                      // 339: (unused since 0.12)
 constexpr int kWCols     = 192;                             // waveform columns (skin: 6 px each)
 constexpr int kWLevels   = 28;                              // bar heights per colour (frame = colour * kWLevels + height)
-constexpr int kELevels   = 48;                              // envelope dot heights (frame 0 = no dot)
+constexpr int kELevels   = 24;                              // envelope heights; a column draws a vertical segment lo..hi
+constexpr int kEFrames   = 1 + kELevels * (kELevels + 1) / 2; // frame 0 = nothing, then one frame per (lo, hi) pair
 constexpr int kWaveCol0  = kWaveY + 1;                      // 340..531: waveform columns
 constexpr int kEnvCol0   = kWaveCol0 + kWCols;              // 532..723: envelope columns
 constexpr int kNumParams = kEnvCol0 + kWCols;
@@ -221,7 +222,7 @@ public:
             disp(mpc::floatParam("wavex", "Wave X", 0.0f, 1.0f, 0.0f, "", 3));
             disp(mpc::floatParam("wavey", "Wave Y", 0.0f, 1.0f, 0.0f, "", 3));
             for (int c = 0; c < kWCols; ++c) { char id[16], nm[16]; std::snprintf(id, sizeof id, "wc%03d", c); std::snprintf(nm, sizeof nm, "WC%03d", c); disp(mpc::intParam(id, nm, 0, 2 * kWLevels - 1, 0)); }
-            for (int c = 0; c < kWCols; ++c) { char id[16], nm[16]; std::snprintf(id, sizeof id, "ec%03d", c); std::snprintf(nm, sizeof nm, "EC%03d", c); disp(mpc::intParam(id, nm, 0, kELevels, 0)); }
+            for (int c = 0; c < kWCols; ++c) { char id[16], nm[16]; std::snprintf(id, sizeof id, "ec%03d", c); std::snprintf(nm, sizeof nm, "EC%03d", c); disp(mpc::intParam(id, nm, 0, kEFrames - 1, 0)); }
         }
 
         bus_ = tktbus::open();
@@ -441,7 +442,7 @@ private:
         mpc::PluginInfo info;
         info.name = "MPCtakt"; info.vendor = "transistor2441";
         info.uniqueId = MPC_FOURCC(kUid[0], kUid[1], kUid[2], kUid[3]);
-        info.version = 11000; info.isInstrument = true;
+        info.version = 12000; info.isInstrument = true;
         info.numInputs = 0; info.numOutputs = 2; info.tailSamples = 0;
         return info;
     }
@@ -543,8 +544,7 @@ private:
             {
                 std::lock_guard<std::mutex> lock(stateMutex_);   // never during a state load (see lockForStateLoad)
                 syncEditor(now, lastRefresh, lastDisplay, lastProxy, displayPending);
-                waveTouch();
-            }
+                }
             updateWave(now);
             std::this_thread::sleep_for(std::chrono::milliseconds(5));
         }
@@ -572,7 +572,6 @@ private:
             curInst_.store(c);
             for (int j = 0; j < kSyncCount; ++j) lastProxy[j] = getNormalised(proxyIdx(j));
             pendingPad_.store(-1, std::memory_order_release);
-            touchArmed_ = false;
             return;
         }
         int ci = curInst_.load();
@@ -651,20 +650,6 @@ private:
     }
 
     // ---- page WAVE (worker thread) ------------------------------------------------------------
-    // Touch: the finger moves the Start or End marker nearest to where it went down.
-    void waveTouch()
-    {
-        const float x = get(kWaveX), y = get(kWaveY);
-        const bool down = x > 0.0f || y > 0.0f;
-        if (!down) { touchMarker_ = -1; touchArmed_ = true; return; }
-        if (!touchArmed_) return;   // a value restored by a state load, not a finger
-        const float st = get(eidx(pStart)), en = get(eidx(pEnd));
-        if (touchMarker_ < 0) touchMarker_ = std::fabs(x - st) <= std::fabs(x - en) ? 0 : 1;
-        const float gap = 0.002f;
-        if (touchMarker_ == 0) set(eidx(pStart), std::min(x, en - gap));
-        else                   set(eidx(pEnd),   std::max(x, st + gap));
-    }
-
     // Recomputes the waveform and envelope columns of the current instrument when something they show changed,
     // then reports the changed columns to the MPC (a limited number per pass, so the screen is never flooded).
     void updateWave(std::chrono::steady_clock::time_point now)
@@ -675,13 +660,13 @@ private:
                           get(pidx(pAttack, ci)), get(pidx(pDecay, ci)), get(pidx(pSustain, ci)), get(pidx(pRelease, ci)), get(pidx(pMode, ci)) };
         bool same = sm == waveSample_;
         for (int i = 0; i < 10; ++i) same = same && key[i] == waveKey_[i];
-        if (!same && now - lastWaveCalc_ > std::chrono::milliseconds(30))
+        if (!same && now - lastWaveCalc_ > std::chrono::milliseconds(12))
         {
             lastWaveCalc_ = now; waveSample_ = sm;
             for (int i = 0; i < 10; ++i) waveKey_[i] = key[i];
             computeWave(sm, ci);
         }
-        int budget = 96;
+        int budget = 2 * kWCols;   // everything that changed, at once
         for (int i = 0; i < 2 * kWCols && budget > 0; ++i)
         {
             const int c = (waveCursor_ + i) % (2 * kWCols);
@@ -733,6 +718,7 @@ private:
         int c0 = 0;
         float level = 0.0f; double t = 0.0;
         for (int c = 0; c < kWCols; ++c) wantEnv_[c] = 0;
+        int lv[kWCols]; for (int& v : lv) v = -1;
         // columns inside the region, in playing order
         std::vector<int> order; order.reserve(kWCols);
         for (int c = 0; c < kWCols; ++c) { const double mid = ((double)c + 0.5) * F / kWCols; if (mid >= a && mid < b) order.push_back(c); }
@@ -744,7 +730,21 @@ private:
             const double target = (rev ? (b - mid) : (mid - a)) / inc;   // output frames since the note started
             const double lim = std::min(target, outFrames);
             while (t < lim) { level = env.process(); t += 1.0; }
-            wantEnv_[c] = 1 + (int)std::lround(std::min(1.0f, std::max(0.0f, level)) * (kELevels - 1));
+            lv[c] = (int)std::lround(std::min(1.0f, std::max(0.0f, level)) * (kELevels - 1));
+        }
+        // Continuous curve: each column draws a vertical segment from its level towards half-way to each neighbour.
+        for (int c = 0; c < kWCols; ++c)
+        {
+            if (lv[c] < 0) continue;
+            int lo = lv[c], hi = lv[c];
+            for (int d : {-1, 1})
+            {
+                const int n = c + d;
+                if (n < 0 || n >= kWCols || lv[n] < 0) continue;
+                const int half = (lv[c] + lv[n] + (lv[n] > lv[c] ? 1 : 0)) / 2;
+                lo = std::min(lo, half); hi = std::max(hi, half);
+            }
+            wantEnv_[c] = 1 + hi * (hi + 1) / 2 + lo;
         }
     }
 
@@ -971,8 +971,7 @@ private:
     float master_ = 0.8f;
     std::atomic<int> curInst_{0}, pendingPad_{-1};
     // page WAVE (worker thread only)
-    int   touchMarker_ = -1, waveCursor_ = 0;
-    bool  touchArmed_ = true;
+    int   waveCursor_ = 0;
     int   diagLast_[9] = {0, 0, 0, 0, 0, 0, 9999, 0, 0};
     std::atomic<bool> stateLoaded_{false};
     std::mutex stateMutex_;

@@ -2,7 +2,7 @@
 
 Drum sampler plugin for Akai MPC standalone (target: MPC Live III), by transistor2441.
 
-**Status: PROTOTYPE 0.11** - 16 sample instruments, played by MIDI notes. Not the final product.
+**Status: PROTOTYPE 0.12** - 16 sample instruments, played by MIDI notes. Not the final product.
 
 ## What it does now
 - 16 instruments, 4 voices each, velocity, sample-accurate note-on.
@@ -45,7 +45,7 @@ Mono (sums a stereo sample). Pages MUTE / SOLO / PAN / CHOKE / MONO, and on EDIT
 The current instrument: its whole sample (red = the played region, grey = outside), the Start and End markers and the
 volume envelope (amber) over the played region, computed with the engine's own ADSR (pitch and reverse included).
 In Gate mode the release depends on how long the note is held, so only Attack / Decay / Sustain are drawn.
-Touch the waveform: the finger moves the nearest marker. The Q-Links of the page: Cur Inst, Start, End, Pitch,
+Drag the handle **S** (above the waveform) to move Start and the handle **E** (below it) to move End; the waveform itself does not react to touch. The envelope is drawn as a continuous line. The Q-Links of the page: Cur Inst, Start, End, Pitch,
 Attack, Decay, Sustain, Release. The picture follows changes by itself only with Sync = Automate or Both (default Automate).
 Built by `tools/make_skin.py` (see the top of that file): after changing ui.json or the parameter list, run it, then
 build again. Technique (film-strip columns, XYPad markers, ResetOnGestureEnd touch surface) learned from biomassa's

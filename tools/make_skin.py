@@ -5,8 +5,8 @@ Why: the SDK's gen_ui.py makes the knob pages, but it cannot draw a waveform. Th
 the tab named WAVE (whose two top rows are left empty in ui.json):
   * 192 film-strip columns: the waveform of the current instrument (bright = played region, grey = outside),
   * 192 transparent film-strip columns on top: the volume envelope over the played region,
-  * the Start and End markers (XYPad pucks bound to the EDIT-page Start / End parameters),
-  * a touch surface: the finger moves the nearest marker (the plugin reads "Wave X" / "Wave Y"),
+  * the Start and End lines on the waveform (XYPad pucks bound to the EDIT-page Start / End parameters, not touchable),
+  * two handle rows: "S" above the waveform drags Start, "E" below it drags End (each row moves only its marker),
   * a header with the current instrument and its sample.
 The picture data comes from display parameters that the plugin updates (src/MPCtakt.cpp, updateWave()).
 Technique (film-strip columns, XYPad markers, ResetOnGestureEnd touch surface) as in biomassa's driftLoop (MIT);
@@ -29,15 +29,23 @@ from PIL import Image, ImageDraw
 
 # geometry of the WAVE page (tab area 1280 x 628; the knob rows of gen_ui start at y = 346)
 COLS, COLW = 192, 6
-WX, WY = 64, 58
-WW, WH = COLS * COLW, 264            # 1152 x 264
-WLEVELS, ELEVELS = 28, 48            # must match kWLevels / kELevels in src/MPCtakt.cpp
+WX = 64
+HY, HH = 50, 34                      # Start handle row (above the waveform)
+WY = HY + HH + 2                     # waveform
+WW, WH = COLS * COLW, 210            # 1152 x 210
+EY = WY + WH + 2                     # End handle row (below the waveform), ends before the knob rows (y 346)
+WLEVELS, ELEVELS = 28, 24            # must match kWLevels / kELevels in src/MPCtakt.cpp
+EFRAMES = 1 + ELEVELS * (ELEVELS + 1) // 2
+EFH = 72                             # envelope frame height in the PNG (scaled to WH on screen)
+HW = 30                              # handle width
 
 BG = "ff141414"
 BRIGHT = (0xd3, 0x11, 0x45, 0xff)    # played region (MPC red)
 DIM = (0x55, 0x55, 0x5a, 0xff)       # outside the region
 ENVC = (0xff, 0xd3, 0x4a, 0xff)      # envelope (amber)
 MARK = (0xff, 0xff, 0xff, 0xff)
+GUARD = ("Fixed/displayRange 0 1 valueRange 0 1 fineIncrement 0 coarseIncrement 0 defaultValue 0 "
+         "displayString '' name '' value 0")
 FIXED_MID = ("Fixed/displayRange 0 1 valueRange 0 1 fineIncrement 0 coarseIncrement 0 defaultValue 0.5 "
              "displayString '' name '' value 0.5")
 
@@ -127,12 +135,36 @@ def make_pngs(out):
         d.rectangle([0, y0 + mid - half, COLW - 2, y0 + mid + half], fill=col)
     wave.save(os.path.join(out, "tk_wave.png"))
 
-    env = Image.new("RGBA", (COLW, WH * (ELEVELS + 1)), (0, 0, 0, 0))
+    # envelope: frame 0 empty, then one frame per segment lo..hi (a column joins its neighbours: continuous curve)
+    env = Image.new("RGBA", (COLW, EFH * EFRAMES), (0, 0, 0, 0))
     d = ImageDraw.Draw(env)
-    for f in range(1, ELEVELS + 1):
-        y = f * WH + int(round((WH - 5) * (1.0 - (f - 1) / (ELEVELS - 1))))
-        d.rectangle([0, y, COLW - 1, y + 3], fill=ENVC)
+    ypos = lambda lv: int(round((EFH - 2) * (1.0 - lv / (ELEVELS - 1))))
+    f = 1
+    for hi in range(ELEVELS):
+        for lo in range(hi + 1):
+            y0 = f * EFH
+            d.rectangle([1, y0 + ypos(hi), COLW - 2, y0 + ypos(lo) + 1], fill=ENVC)
+            f += 1
     env.save(os.path.join(out, "tk_env.png"))
+
+    # handles: "S" points down at the waveform, "E" points up at it
+    for name, txt, down in (("tk_hs.png", "S", True), ("tk_he.png", "E", False)):
+        im = Image.new("RGBA", (HW, HH), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        if down:
+            d.polygon([(0, 0), (HW - 1, 0), (HW - 1, HH - 10), (HW // 2, HH - 1), (0, HH - 10)], fill=MARK)
+            ty = 2
+        else:
+            d.polygon([(HW // 2, 0), (HW - 1, 9), (HW - 1, HH - 1), (0, HH - 1), (0, 9)], fill=MARK)
+            ty = 10
+        try:
+            from PIL import ImageFont
+            font = ImageFont.load_default(size=20)
+        except Exception:
+            font = None
+        tw = d.textlength(txt, font=font) if font else 8
+        d.text(((HW - tw) / 2, ty - 2), txt, fill=(0x14, 0x14, 0x14, 0xff), font=font)
+        im.save(os.path.join(out, name))
 
     Image.new("RGBA", (3, WH), MARK).save(os.path.join(out, "tk_mark.png"))
     Image.new("RGBA", (2, 2), (0, 0, 0, 0)).save(os.path.join(out, "tk_none.png"))
@@ -168,17 +200,21 @@ def main():
         comps = get(get(wave_tab, "componentDefinition"), "componentsData")
 
         add = [image("wave bg", BG, "%d %d %d %d" % (WX, WY, WW, WH))]
-        add.append(label("wave inst", "Value", prm("Cur Inst"), "%d 4 600 48" % WX, 32.0, "ffffffff"))
+        add.append(label("wave inst", "Value", prm("Cur Inst"), "%d 2 600 46" % WX, 32.0, "ffffffff"))
+        add.append(image("handle rows", "ff1a1a1a", "%d %d %d %d" % (WX - HW // 2, HY, WW + HW, HH)))
+        add.append(image("handle rows 2", "ff1a1a1a", "%d %d %d %d" % (WX - HW // 2, EY, WW + HW, HH)))
         for c in range(COLS):
             add.append(strip("wc%03d" % c, "tk_wave.png", 2 * WLEVELS, prm("WC%03d" % c), "%d %d %d %d" % (WX + c * COLW, WY, COLW, WH)))
         for c in range(COLS):
-            add.append(strip("ec%03d" % c, "tk_env.png", ELEVELS + 1, prm("EC%03d" % c), "%d %d %d %d" % (WX + c * COLW, WY, COLW, WH)))
+            add.append(strip("ec%03d" % c, "tk_env.png", EFRAMES, prm("EC%03d" % c), "%d %d %d %d" % (WX + c * COLW, WY, COLW, WH)))
         # markers: a 3 px puck in a pad 3 px wider than the waveform puts the line's left edge at value * width
         add.append(xypad("mark start", prm("Start"), FIXED_MID, "tk_mark.png", "%d %d %d %d" % (WX - 1, WY, WW + 3, WH)))
         add.append(xypad("mark end", prm("End"), FIXED_MID, "tk_mark.png", "%d %d %d %d" % (WX - 2, WY, WW + 3, WH)))
-        # touch surface on top of everything (the plugin moves the nearest marker)
-        add.append(xypad("wave touch", "ResetOnGestureEnd/" + prm("Wave X"), "ResetOnGestureEnd/" + prm("Wave Y"),
-                         "tk_none.png", "%d %d %d %d" % (WX, WY, WW, WH)))
+        # the waveform itself does not react to touch (a pad bound to fixed values takes the touches)
+        add.append(xypad("wave guard", GUARD, GUARD, "tk_none.png", "%d %d %d %d" % (WX - 2, WY, WW + 4, WH)))
+        # handles: a pad as wide as the waveform plus the handle, so the handle's centre sits on value * width
+        add.append(xypad("handle start", prm("Start"), FIXED_MID, "tk_hs.png", "%d %d %d %d" % (WX - HW // 2, HY, WW + HW, HH)))
+        add.append(xypad("handle end", prm("End"), FIXED_MID, "tk_he.png", "%d %d %d %d" % (WX - HW // 2, EY, WW + HW, HH)))
         comps.extend(add)
 
         with open(tui_path, "w", encoding="utf-8") as f:
