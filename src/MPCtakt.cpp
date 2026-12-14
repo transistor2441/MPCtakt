@@ -148,7 +148,8 @@ constexpr int kLastCc    = kKitBank + 9;                    // 1259: number of t
 constexpr int kProbes    = kKitBank + 10;                   // 1260: how many times the MPC asked a page probe (diagnostic)
 constexpr int kRedraw    = kKitBank + 11;                   // 1261: how the pictures are pushed again when a page opens
 constexpr int kAutoLoad  = kRedraw + 1;                     // 1262 (0.18.1): turning Kit Prog / Kit Bank loads the kit
-constexpr int kNumParams = kAutoLoad + 1;
+constexpr int kKitName   = kAutoLoad + 1;                   // 1263 (0.18.2): display: bank * 129 + prog, its text = the kit's name
+constexpr int kNumParams = kKitName + 1;
 enum KitState { ksNone = 0, ksLoaded, ksSaved, ksEmpty, ksBadFile, ksMissing, ksNoFolder, ksWriteErr };
 constexpr float kSusInf  = 10000.0f;                        // Sus Time at the top of its range = until the note-off / the end
 constexpr int kSyncCount = 11 + 1 + 5 + 3 + 1 + 1;          // settings mirrored by the EDIT page: 11 pages + Out + 5 extras + 3 curves + Gain + Sus Time
@@ -372,6 +373,7 @@ public:
             disp(mpc::intParam("probes", "Probes", 0, 9999, 0));
             addParam(mpc::choiceParam("redraw", "Redraw", {"Hair", "Flip", "Flip 3s", "Rebuild"}, 1));
             addParam(mpc::choiceParam("autoLoad", "Auto Load", {"Off", "On"}, 1));
+            disp(mpc::intParam("kitName", "Kit Name", 0, 128 * 129, 1));
             for (bool& a : touchArmed_) a = true;
         }
 
@@ -481,6 +483,13 @@ public:
             const int st = std::min(std::max((int)std::lround(plain), 0), 7), k = kitStateProg_.load();
             char b[32]; if (k > 0 && st > 0) std::snprintf(b, sizeof b, "%s %03d", t[st], k); else std::snprintf(b, sizeof b, "%s", t[st]);
             out = b; return true;
+        }
+        if (index == kKitName)
+        {
+            const int v = (int)std::lround(plain), b = v / 129, k = std::min(std::max(v % 129, 1), 128);
+            std::string nm; { std::lock_guard<std::mutex> l(kitMx_); if (b == kitNamesBank_) nm = kitNames_[k - 1]; }
+            char t[96]; std::snprintf(t, sizeof t, "Bank %03d  -  %03d  %s", b, k, nm.empty() ? "(empty)" : nm.substr(0, 40).c_str());
+            out = t; return true;
         }
         if (index == kKitBank) { char b[16]; std::snprintf(b, sizeof b, "Bank %03d", (int)std::lround(plain)); out = b; return true; }
         if (index >= kDbW0 && index < kDbE0 + 3)
@@ -818,7 +827,7 @@ private:
         for (int k = 1; k <= 128; ++k) { std::string nm; if (!tk::findKitFile(dir, k, &nm).empty()) names[k - 1] = nm.empty() ? std::string("(kit)") : nm; }
         std::lock_guard<std::mutex> l(kitMx_);
         for (int k = 0; k < 128; ++k) kitNames_[k] = names[k];
-        kitNamesBank_ = bank;
+        kitNamesBank_ = bank; kitNamesDirty_ = true;
     }
     void setKitState(KitState st, int prog = 0) { kitStateProg_.store(prog); set(kKitState, (float)st); notifyHostParameterChanged(kKitState); }
     bool notifying() const { const int m = (int)std::lround(get(kSync)); return m == 1 || m == 3; }
@@ -832,6 +841,10 @@ private:
         const float btnLoad = get(kKitLoad), btnSave = get(kKitSave);
         const auto now = std::chrono::steady_clock::now();
         if (bank != kitNamesBank_) refreshKitNames(bank);
+        {
+            const int kn = bank * 129 + prog;
+            if ((int)std::lround(get(kKitName)) != kn || kitNamesDirty_) { kitNamesDirty_ = false; set(kKitName, (float)kn); notifyHostParameterChanged(kKitName); }
+        }
         // A project / preset was just loaded: its values are the new reference, nothing is triggered by them.
         if (stateLoaded_.load(std::memory_order_acquire) || !kitBaseline_)
         {
@@ -1955,6 +1968,7 @@ private:
     std::mutex  kitMx_;                                 // kitNames_ (read by formatValue on the UI thread)
     std::string kitNames_[128];
     int   kitNamesBank_ = -1;
+    bool  kitNamesDirty_ = false;
     std::atomic<int> pendingKit_{-1};                   // bank << 8 | prog, posted by a Program Change
     int   bankMsb_ = 0, bankLsb_ = 0;                   // audio thread
     std::atomic<uint32_t> pcIn_{0}, ccIn_{0}, probeAsks_{0};

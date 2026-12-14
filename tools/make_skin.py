@@ -385,6 +385,21 @@ def main():
                 done.append("%s +%d" % (name, len(add)))
         if len(done) != 2:
             sys.exit("ui.json needs pages named WAVE and VOL ENV")
+        # KITS: the name of the selected kit, big, under the knobs (a Value label: its text comes from the plugin)
+        for t in tabs:
+            if get(t, "tabName") == "KITS":
+                comps = get(get(t, "componentDefinition"), "componentsData")
+                comps.append(P(label("kit name", "Value", prm("Kit Name"), rect(40, 372, 1200, 64), 44.0, "ffffffff")))
+                done.append("KITS +1")
+        # Integer parameters stepped one by one on the knobs and the data wheel: the MPC ignores the plugin's integer
+        # steps and turns a parameter in 1/100ths of its range, so Kit Prog 1..128 skipped values (0.18.2).
+        # replacementStrings make it discrete; its strings replace the value text (so the kit name is shown by the
+        # Kit Name label instead).
+        reps = get(get(tui, "pageData"), "replacementStrings")
+        for name, values in (("Kit Prog", ["%03d" % k for k in range(1, 129)]), ("Kit Bank", ["%03d" % k for k in range(128)])):
+            key = prm(name)
+            if not any(get(e, "key") == key for e in reps):
+                reps.append(P({"key": key, "value": values}))
         with open(tui_path, "w", encoding="utf-8") as f:
             f.write(dump(tui) + "\n")
         make_pngs(tmp)

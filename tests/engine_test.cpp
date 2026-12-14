@@ -45,7 +45,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 1263, "1263 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 1264, "1264 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -539,6 +539,8 @@ int main()
       CHECK(std::fabs(before - 2.0f) < 0.01f && std::fabs(G("pit03") + 5.0f) < 0.01f, "Auto Load: Kit Prog loads the kit after 0.4 s at rest (%.1f -> %.1f)", before, G("pit03"));
       std::string st; r.p.formatValue(r.idx("kitState"), G("kitState"), st);
       CHECK(st == "Loaded 002", "Kit State names the kit (%s)", st.c_str());
+      std::string kn; r.p.formatValue(r.idx("kitName"), G("kitName"), kn);
+      CHECK(kn == "Bank 000  -  002  Demo Low", "Kit Name follows the selection (%s)", kn.c_str());
       r.setP("autoLoad", 0.0f); w();
       // project state: samples by name
       std::vector<uint8_t> blob = {'T', 'K', '0', '2'};

@@ -2,7 +2,7 @@
 
 Drum sampler plugin for Akai MPC standalone (target: MPC Live III), by transistor2441.
 
-**Status: PROTOTYPE 0.18.1** - 16 sample instruments, played by MIDI notes. Not the final product.
+**Status: PROTOTYPE 0.18.2** - 16 sample instruments, played by MIDI notes. Not the final product.
 
 ## What it does now
 - 16 instruments, 4 voices each, velocity, sample-accurate note-on.
@@ -50,6 +50,8 @@ Sus Time, Release, Reverse, Mode, the three curves, Gain, Pan, Choke, Mono. Not 
   current value, `"sus_time": "inf"` = Inf, `"mode": "Gate"` / `"One Shot"`. Three demo kits are in bank 0.
 - Page **KITS**: Kit Bank, Kit Prog (shows the kit name, `-` = empty slot), **Load Kit**, **Save Kit**, PC Rx, Bank CC,
   Kit State (Loaded / Saved / Empty / Bad file / Missing smp / No folder / Write err, with the kit number), **Auto Load**.
+  Kit Prog / Kit Bank step one by one (0.18.2: the MPC turned them in 1/100ths of the range and skipped kits); the
+  name of the selected kit is shown in big under the knobs.
   Auto Load On (default, 0.18.1): turning Kit Prog or Kit Bank loads that kit when the knob rests for 0.4 s.
   Load Kit / Save Kit act on every press (0.18.1: each change of the button counts, so no press is lost).
   Save Kit overwrites the kit of that slot (its previous file is kept as `.json.bak`) or creates `NNN Kit NNN.json`;
