@@ -2,7 +2,7 @@
 
 Drum sampler plugin for Akai MPC standalone (target: MPC Live III), by transistor2441.
 
-**Status: PROTOTYPE 0.2** - 16 sample instruments, played by MIDI notes. Not the final product.
+**Status: PROTOTYPE 0.5** - 16 sample instruments, played by MIDI notes. Not the final product.
 
 ## What it does now
 - 16 instruments, 4 voices each, velocity, sample-accurate note-on.
@@ -14,17 +14,36 @@ Drum sampler plugin for Akai MPC standalone (target: MPC Live III), by transisto
   To use another folder, put its full path on the first line of `Content/samples_path.txt`.
 - Changing a Sample knob hot-swaps the sound; voices already playing finish with the old sample.
 
-## Screens (one page per setting, one knob per instrument - mixer style)
-MAIN, ACT, SAMPLE, LEVEL, PITCH, START, END, ATTACK, DECAY, SUSTAIN, RELEASE, REVERSE, MODE.
-Q-Links follow the page. Page ACT shows an activity knob per instrument: it tests whether the MPC
-redraws graphics that depend on a parameter value live (the text of a value is NOT live).
-The MAIN knob **Refresh** (off by default) asks the MPC to re-read texts twice a second. EXPERIMENTAL: save your project first.
+## Screens
+- **EDIT** (first tab): the *current instrument* = the last pad played (or the one chosen with the **Cur Inst** knob).
+  Sample, Level, Pitch, Start, End, Reverse, Mode, Attack, Decay, Sustain, Release for that instrument,
+  on the 12 first Q-Links (rows of four). Turning a knob edits the real instrument.
+- **MAIN**: Base Note, Learn Base, Master, **Sync**, Samples, **Follow**, **Hold (s)**.
+  - Follow *Always*: EDIT follows every pad and every sequencer note. *Stopped* (default): it follows only while the
+    transport is stopped, so a running sequence does not drag the page around. *Locked*: only the Cur Inst knob changes it.
+  - Hold: after you turn an EDIT knob (or Cur Inst) the page stays on that instrument for this many seconds (default 4),
+    even if Follow is Always.
+- One mixer-style tab per setting (SAMPLE, LEVEL, PITCH, START, END, ATTACK, DECAY, SUSTAIN, RELEASE, REVERSE, MODE),
+  one knob per instrument.
+
+### Sync (MAIN page) - experiment: can the screen follow the pad you play?
+The MPC reads parameter values and texts when the plugin screen is opened. The plugin can try to tell it that
+values changed. Try the modes in this order, with the EDIT tab displayed, while hitting different pads:
+`Off` (reference) / `Automate` (audioMasterAutomate on 12 parameters) / `Display` (requestDisplayUpdate, rebuilds the page,
+debounced 300 ms) / `Both` / `Timer` (requestDisplayUpdate twice a second). Save your project first.
+
+## Multi-output (0.5)
+Two plugins: **MPCtakt** (the sampler) and **MPCtakt Out** (one per mixer track). Each instrument can be routed to Main or to
+one of 8 buses; an Out plugin on another track plays one bus, so that track gets its own inserts, sends and sidechain.
+Full description and hardware test table: `docs/multiout.md`. The Out plugin lives in `out/` (build it with
+`python3 tools/build.py plugins/MPCtakt/out`).
 
 ## Known limits of this prototype
 - Sample choice is stored as an index in the sorted file list: adding/removing files changes what a saved project loads.
+- The page ACT of 0.2 was removed (it proved that graphics are not redrawn live).
 - No Mute/Solo, Pan, Choke, outputs routing, kits, banks, waveform, browser yet (planned, see docs/phase0.md).
 - Voice stealing inside one instrument is abrupt (oldest of 4 voices).
-- 16 instruments at full level can exceed 0 dBFS (no limiter yet); Master defaults to 0.8.
+- A soft clipper keeps the output below 0 dBFS; it is a safety net, not a mastering limiter.
 - Files longer than 60 s are truncated; every sample is kept in RAM as 32-bit float.
 
 ## Build and test
@@ -33,6 +52,8 @@ python3 tools/build.py plugins/MPCtakt                  # MPC (arm32 + arm64) + 
 python3 tools/build.py plugins/MPCtakt --target desktop # VST2 for a computer (no touch UI)
 python3 tools/package.py plugins/MPCtakt                # zip for the MPC
 g++ -std=c++17 -O2 -pthread -I<sdk>/framework -I<sdk>/framework/dsp tests/engine_test.cpp -o engine_test
-MPC_PLUGIN_FOLDER=$PWD ./engine_test                    # offline engine tests (26 checks)
+MPC_PLUGIN_FOLDER=$PWD ./engine_test                    # offline engine tests
+g++ -std=c++17 -O2 -pthread -DMPCTAKT_NO_ENTRY -I<sdk>/framework -I<sdk>/framework/dsp tests/bus_test.cpp -o bus_test
+MPC_PLUGIN_FOLDER=$PWD ./bus_test                       # multi-output tests (both processing orders)
 ```
 Install on the MPC: see `INSTALL.txt` inside the zip.

@@ -14,7 +14,7 @@ struct Rig
 {
     MPCtakt p;
     std::vector<float> L, R;
-    double sr = 44100;
+    double sr = 44100; bool playing = false;
     Rig() { p.prepare(sr, 128); }
     int idx(const char* id) { for (int i = 0; i < p.numParams(); ++i) if (p.param(i).id == id) return i; return -1; }
     void setP(const char* id, float plain) { int i = idx(id); p.setNormalised(i, p.param(i).toNormalised(plain)); }
@@ -27,7 +27,7 @@ struct Rig
             const int n = std::min(128, frames - done);
             std::vector<float> l(n, 0.f), r(n, 0.f);
             float* outs[2] = { l.data(), r.data() };
-            mpc::ProcessContext c; c.outputs = outs; c.numOutputs = 2; c.numFrames = n; c.sampleRate = sr;
+            mpc::ProcessContext c; c.outputs = outs; c.numOutputs = 2; c.numFrames = n; c.sampleRate = sr; c.transport.valid = true; c.transport.playing = playing;
             if (first) { c.midi = ev.data(); c.numMidiEvents = (int)ev.size(); }
             p.process(c);
             L.insert(L.end(), l.begin(), l.end()); R.insert(R.end(), r.begin(), r.end());
@@ -45,7 +45,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 208, "208 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 241, "241 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -106,7 +106,7 @@ int main()
       for (int k = 0; k < 20; ++k) ev.push_back(noteOn(0, 100, 10 + k));
       r.run(44100, ev);
       CHECK(r.finite(), "16 instruments + retrigger burst stay finite");
-      CHECK(r.peak(0, r.L.size()) <= 3.0f, "peak %.2f", r.peak(0, r.L.size())); }
+      CHECK(r.peak(0, r.L.size()) <= 1.0f, "output never exceeds 0 dBFS (peak %.3f)", r.peak(0, r.L.size())); }
 
     { Rig r; settle();   // hot swap: change sample while it plays, no crash and new sample audible
       r.run(512, { noteOn(14, 127) });                   // long pad starts
@@ -128,11 +128,60 @@ int main()
       r.run(2048, { noteOn(0, 100) });
       CHECK(r.peak(0, 2048) == 0.0f, "after Learn, note 0 is outside the range"); }
 
-    { Rig r; settle();   // activity indicators
+    { Rig r; settle();   // EDIT page follows the last pad played
+      CHECK((int)std::lround(r.p.get(r.idx("curInst"))) == 1, "Cur Inst starts at 1");
+      r.setP("hold", 0.0f);   // this test edits and then plays pads immediately
       r.run(256, { noteOn(5, 127) });
-      CHECK(r.p.get(r.idx("act06")) > 0.3f, "activity value of instrument 6 rises (%.2f)", r.p.get(r.idx("act06")));
-      r.run(44100);
-      CHECK(r.p.get(r.idx("act06")) < 0.05f, "activity decays to 0"); }
+      std::this_thread::sleep_for(std::chrono::milliseconds(150));
+      CHECK((int)std::lround(r.p.get(r.idx("curInst"))) == 6, "pad 6 selects instrument 6 on the EDIT page");
+      CHECK((int)std::lround(r.p.get(r.idx("e_smp"))) == 6, "EDIT Sample shows the sample of instrument 6");
+      r.setP("lvl06", 0.33f); std::this_thread::sleep_for(std::chrono::milliseconds(150));
+      CHECK(std::fabs(r.p.get(r.idx("e_lvl")) - 0.33f) < 0.01f, "a change of the real parameter reaches the EDIT proxy");
+      r.setP("e_pit", 7.0f); std::this_thread::sleep_for(std::chrono::milliseconds(150));
+      CHECK(std::fabs(r.p.get(r.idx("pit06")) - 7.0f) < 0.01f, "turning the EDIT knob changes instrument 6 (Pitch)");
+      CHECK(std::fabs(r.p.get(r.idx("pit01"))) < 0.01f, "other instruments are untouched");
+      r.run(256, { noteOn(2, 100) });
+      std::this_thread::sleep_for(std::chrono::milliseconds(150));
+      CHECK(std::fabs(r.p.get(r.idx("e_pit"))) < 0.01f && std::fabs(r.p.get(r.idx("e_lvl")) - 0.8f) < 0.01f, "pad 3 loads instrument 3 values into EDIT");
+      r.setP("curInst", 12.0f); std::this_thread::sleep_for(std::chrono::milliseconds(150));
+      CHECK((int)std::lround(r.p.get(r.idx("e_smp"))) == 12, "turning Cur Inst selects another instrument");
+      r.setP("e_end", 0.5f); r.setP("e_sta", 0.2f); std::this_thread::sleep_for(std::chrono::milliseconds(150));
+      CHECK(std::fabs(r.p.get(r.idx("end12")) - 0.5f) < 0.01f && std::fabs(r.p.get(r.idx("sta12")) - 0.2f) < 0.01f, "Start and End edit the selected instrument");
+      r.setP("e_out", 3.0f); std::this_thread::sleep_for(std::chrono::milliseconds(150));
+      CHECK((int)std::lround(r.p.get(r.idx("out12"))) == 3, "the EDIT knob Out routes instrument 12 to Bus 3");
+      CHECK((int)std::lround(r.p.get(r.idx("out01"))) == 0, "other instruments stay on Main");
+      std::string t1, t2; r.p.formatValue(r.idx("curInst"), 3.0f, t1); r.p.formatValue(r.idx("e_end"), 0.5f, t2);
+      CHECK(t1.size() > 0 && t2.find("ms") != std::string::npos, "value texts: '%s' / '%s'", t1.c_str(), t2.c_str()); }
+
+    { Rig r; settle();   // Follow modes
+      auto cur = [&] { return (int)std::lround(r.p.get(r.idx("curInst"))); };
+      auto wait = [&] { std::this_thread::sleep_for(std::chrono::milliseconds(150)); };
+      r.setP("hold", 0.0f);
+      r.setP("follow", 1.0f);                                   // Stopped (default)
+      r.playing = true;  r.run(128, { noteOn(7, 100) }); wait();
+      CHECK(cur() == 1, "Follow=Stopped: a note played by the running sequencer does not move the page (cur %d)", cur());
+      r.playing = false; r.run(128, { noteOn(7, 100) }); wait();
+      CHECK(cur() == 8, "Follow=Stopped: when stopped, pads move the page (cur %d)", cur());
+      r.setP("follow", 2.0f); r.run(128, { noteOn(3, 100) }); wait();
+      CHECK(cur() == 8, "Follow=Locked: pads do not move the page");
+      r.setP("curInst", 5.0f); wait();
+      CHECK(cur() == 5 && (int)std::lround(r.p.get(r.idx("e_smp"))) == 5, "Follow=Locked: Cur Inst still selects");
+      r.setP("follow", 0.0f); r.playing = true; r.run(128, { noteOn(9, 100) }); wait();
+      CHECK(cur() == 10, "Follow=Always follows even while playing"); }
+
+    { Rig r; settle();   // Hold: editing locks the page for a few seconds
+      r.setP("follow", 0.0f); r.setP("hold", 1.0f);
+      r.run(128, { noteOn(4, 100) }); std::this_thread::sleep_for(std::chrono::milliseconds(150));
+      r.setP("e_lvl", 0.5f); std::this_thread::sleep_for(std::chrono::milliseconds(100));
+      r.run(128, { noteOn(9, 100) }); std::this_thread::sleep_for(std::chrono::milliseconds(150));
+      CHECK((int)std::lround(r.p.get(r.idx("curInst"))) == 5, "after editing, the page stays on instrument 5 (hold)");
+      std::this_thread::sleep_for(std::chrono::milliseconds(1200));
+      r.run(128, { noteOn(9, 100) }); std::this_thread::sleep_for(std::chrono::milliseconds(150));
+      CHECK((int)std::lround(r.p.get(r.idx("curInst"))) == 10, "after the hold time, the page follows again"); }
+
+    { Rig r; settle();   // every Sync mode runs without crashing (host callbacks are no-ops in the test)
+      for (int m = 0; m < 5; ++m) { r.setP("sync", (float)m); r.run(128, { noteOn(m, 100) }); std::this_thread::sleep_for(std::chrono::milliseconds(400)); }
+      CHECK(r.finite(), "Sync modes 0..4 are stable"); }
 
     { Rig r; settle();   // CPU: 16 x 4 voices of the long pad
       for (int k = 0; k < 16; ++k) { r.setP((std::string("smp") + (k < 9 ? "0" : "") + std::to_string(k + 1)).c_str(), 15.0f); r.setP((std::string("sus") + (k < 9 ? "0" : "") + std::to_string(k + 1)).c_str(), 1.0f); }

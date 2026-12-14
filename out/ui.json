@@ -1,0 +1,40 @@
+{
+  "kit": "mpc-red",
+  "pages": [
+    {
+      "name": "OUT",
+      "controls": [
+        {
+          "param": "Bus",
+          "widget": "knob"
+        },
+        {
+          "param": "Level",
+          "widget": "knob"
+        },
+        {
+          "param": "Mute",
+          "widget": "switch"
+        },
+        {
+          "param": "Order",
+          "widget": "switch"
+        },
+        {
+          "param": "Phase",
+          "widget": "knob"
+        },
+        {
+          "param": "Link",
+          "widget": "knob"
+        }
+      ]
+    }
+  ],
+  "style": {
+    "background": "ff1e1d1e",
+    "accent": "ffd31145",
+    "text": "ffffffff",
+    "muted": "ff6a6a6c"
+  }
+}

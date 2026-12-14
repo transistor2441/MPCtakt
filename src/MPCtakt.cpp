@@ -1,4 +1,4 @@
-// MPCtakt - PROTOTYPE 0.2: 16-instrument sample player.
+// MPCtakt - PROTOTYPE 0.5: 16-instrument sample player with a "current instrument" editor page.
 //
 // Goals of this prototype (see docs/phase0.md):
 //   * validate the audio engine design on the MPC: 16 instruments, polyphony, velocity,
@@ -10,8 +10,13 @@
 // Parameter layout (fixed; ids never change, see docs/phase0.md):
 //   [0..15]   page MAIN : Proto, Base Note, Learn Base, Master, Refresh, Samples
 //   [16..31]  page ACT  : Act 01..16   (display-only, set by the audio thread)
-//   [32.. ]   one page per setting, 16 knobs each = one knob per instrument:
+//   [32..207] one page per setting, 16 knobs each = one knob per instrument:
 //             Sample, Level, Pitch, Start, End, Attack, Decay, Sustain, Release, Reverse, Mode
+//   [208..220] EDIT page: Cur Inst + one proxy per setting. The proxies always show/edit the instrument
+//             that was played last (or chosen with Cur Inst); a worker thread copies values both ways.
+//   [223..238] Out 01..16: where each instrument goes (Main = this plugin's own output, Bus 1..8 = shared-memory bus
+//             read by a "MPCtakt Out" plugin on another track), [239] EDIT proxy of Out, [240] Align.
+//   [221]     Sync: how the plugin tells the MPC that the proxies changed (Off / Automate / Display / Both / Timer).
 //
 // Notes: instrument k answers to MIDI note (Base Note + k), k = 0..15. Base Note defaults to 0
 // (the first pad of Pad Perform "Chromatic, C, lowest octave, bank A").
@@ -19,6 +24,7 @@
 #include "mpc_plugin.h"
 #include "dsp/adsr.h"
 #include "dsp/wav.h"
+#include "../common/mpctakt_bus.h"
 
 #include <algorithm>
 #include <atomic>
@@ -45,11 +51,26 @@ constexpr double kMaxSampleSec   = 60.0;      // longer files are truncated (RAM
 
 // ---- parameter layout -------------------------------------------------------------------------
 enum Global { gProto = 0, gBase, gLearn, gMaster, gRefresh, gSamples, kNumGlobal = 16 };
-constexpr int kActBase  = kNumGlobal;                 // 16..31
+constexpr int kActBase  = kNumGlobal;                 // 16..31 (reserved, unused since 0.3)
 constexpr int kPageBase = kNumGlobal + kInst;         // 32..
 enum Page { pSample = 0, pLevel, pPitch, pStart, pEnd, pAttack, pDecay, pSustain, pRelease, pReverse, pMode, kNumPages };
-constexpr int kNumParams = kPageBase + kNumPages * kInst;
+constexpr int kEditBase  = kPageBase + kNumPages * kInst;   // 208: "current instrument" editor, appended (ids stay stable)
+constexpr int kCurInst   = kEditBase;                       // 1..16: instrument shown by the editor page
+constexpr int kSync      = kEditBase + 1 + kNumPages;       // how the plugin tells the MPC that values changed
+constexpr int kFollow    = kSync + 1;                       // does the EDIT page follow the played pads? (Always / Stopped / Locked)
+constexpr int kHold      = kSync + 2;                       // seconds the EDIT page stays on an instrument after you touched it
+constexpr int kOutBase   = kHold + 1;                       // 223..238: Out 01..16 (0 = Main, 1..8 = Bus 1..8)
+constexpr int kEOut      = kOutBase + kInst;                // 239: EDIT proxy of the Out setting
+constexpr int kAlign     = kEOut + 1;                       // 240: delay the direct output by one block when buses are used (Auto / Off)
+constexpr int kNumParams = kAlign + 1;
+constexpr int kSyncCount = kNumPages + 1;                   // settings mirrored by the EDIT page: 11 pages + Out
+constexpr int kMaxBlock  = 1024;                            // largest block routed to buses (hosts use 32..512)
 inline int pidx(Page p, int inst) { return kPageBase + (int)p * kInst + inst; }
+inline int eidx(Page p) { return kEditBase + 1 + (int)p; }  // editor proxy of a setting
+
+
+inline int realIdx(int j, int inst) { return j < kNumPages ? pidx((Page)j, inst) : kOutBase + inst; }
+inline int proxyIdx(int j) { return j < kNumPages ? eidx((Page)j) : kEOut; }
 
 const char* const kPageShort[kNumPages] = { "Sample", "Level", "Pitch", "Start", "End", "Attack", "Decay",
                                             "Sustain", "Release", "Reverse", "Mode" };
@@ -69,6 +90,7 @@ struct Voice
     Sample* smp = nullptr;
     double  pos = 0, inc = 1, regStart = 0, regEnd = 0;
     bool    reverse = false, gate = false;
+    int     bus = 0;                  // 0 = main output, 1..8 = shared-memory bus
     float   gain = 0;
     uint32_t age = 0;
     mpc::dsp::ADSR env;
@@ -108,6 +130,27 @@ public:
                 addParam(makePageParam((Page)pg, id, nm, i));
             }
 
+        {
+            addParam(mpc::intParam("curInst", "Cur Inst", 1, kInst, 1));
+            for (int pg = 0; pg < kNumPages; ++pg)
+            {
+                char id[24]; std::snprintf(id, sizeof id, "e_%s", kPageId[pg]);
+                addParam(makePageParam((Page)pg, id, kPageShort[pg], 0));
+            }
+            addParam(mpc::choiceParam("sync", "Sync", {"Off", "Automate", "Display", "Both", "Timer"}, 0));
+            addParam(mpc::choiceParam("follow", "Follow", {"Always", "Stopped", "Locked"}, 1));
+            addParam(mpc::intParam("hold", "Hold (s)", 0, 10, 4));
+            const std::vector<std::string> outNames = {"Main", "Bus 1", "Bus 2", "Bus 3", "Bus 4", "Bus 5", "Bus 6", "Bus 7", "Bus 8"};
+            for (int i = 0; i < kInst; ++i)
+            {
+                char id[24], nm[24]; std::snprintf(id, sizeof id, "out%02d", i + 1); std::snprintf(nm, sizeof nm, "Out %02d", i + 1);
+                addParam(mpc::choiceParam(id, nm, outNames, 0));
+            }
+            addParam(mpc::choiceParam("e_out", "Out", outNames, 0));
+            addParam(mpc::choiceParam("align", "Align", {"Auto", "Off"}, 0));
+        }
+
+        bus_ = tktbus::open();
         scanSamples();
         {   // built-in preset = defaults (instrument k plays file k+1 when it exists)
             std::vector<float> d; for (int i = 0; i < kNumParams; ++i) d.push_back(param(i).def);
@@ -123,6 +166,7 @@ public:
         running_.store(false);
         if (worker_.joinable()) worker_.join();
         for (int i = 0; i < kInst; ++i) { delete published_[i].load(); }
+        tktbus::close(bus_);
         for (auto& r : retired_) delete r.first;
     }
 
@@ -132,6 +176,9 @@ public:
         sampleRate_.store((float)sampleRate);
         for (int i = 0; i < kInst; ++i) for (int v = 0; v < kVoicesPerInst; ++v) voices_[i][v].env.setSampleRate(sampleRate);
         set(gSamples, (float)files_.size());
+        // Wait (bounded, NOT on the audio thread) for the first load pass, so that notes played right after the
+        // project opens are not silent. Later sample changes are always loaded in the background.
+        for (int i = 0; i < 400 && !initialLoadDone_.load(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(5));
         reset();
     }
 
@@ -139,12 +186,42 @@ public:
     {
         for (int i = 0; i < kInst; ++i)
             for (int v = 0; v < kVoicesPerInst; ++v) killVoice(voices_[i][v]);
+        std::memset(delayL_, 0, sizeof delayL_); std::memset(delayR_, 0, sizeof delayR_); delayN_ = 0;
     }
 
     // Custom value text (read by the MPC once when the page is opened).
     bool formatValue(int index, float plain, std::string& out) override
     {
-        if (index < kPageBase || index >= kNumParams) return false;
+        if (index == kCurInst)
+        {
+            const int ci = std::min(std::max((int)std::lround(plain) - 1, 0), kInst - 1);
+            const int k = (int)std::lround(get(pidx(pSample, ci)));
+            char b[32];
+            if (k >= 1 && k <= (int)names_.size()) std::snprintf(b, sizeof b, "%02d %.5s", ci + 1, stripNumber(names_[(size_t)k - 1]).c_str());
+            else                                   std::snprintf(b, sizeof b, "%02d -", ci + 1);
+            out = b; return true;
+        }
+        if (index > kEditBase && index < kSync)
+        {
+            const Page pg = (Page)(index - kEditBase - 1);
+            const int ci = std::min(std::max(curInst_.load(), 0), kInst - 1);
+            char b[32];
+            if (pg == pSample)
+            {
+                const int k = (int)std::lround(plain);
+                out = (k >= 1 && k <= (int)names_.size()) ? names_[(size_t)k - 1].substr(0, 8) : std::string("-");
+                return true;
+            }
+            if (pg == pStart || pg == pEnd)
+            {
+                const double ms = (double)plain * (double)lenFrames_[ci].load() * 1000.0 / 44100.0;
+                if (ms >= 10000.0) std::snprintf(b, sizeof b, "%.1f s", ms / 1000.0);
+                else               std::snprintf(b, sizeof b, "%d ms", (int)std::lround(ms));
+                out = b; return true;
+            }
+            return false;
+        }
+        if (index < kPageBase || index >= kEditBase) return false;
         const int rel = index - kPageBase;
         const Page pg = (Page)(rel / kInst);
         const int inst = rel % kInst;
@@ -170,8 +247,18 @@ public:
         const int n = ctx.numFrames;
         float* outL = ctx.outputs[0];
         float* outR = ctx.numOutputs > 1 ? ctx.outputs[1] : ctx.outputs[0];
+        playing_.store(ctx.transport.valid && ctx.transport.playing, std::memory_order_relaxed);
         base_ = (int)std::lround(get(gBase));
         const float masterTarget = get(gMaster);
+
+        // Buses: always stamp the block so that Out plugins know the instrument is alive, even without routing.
+        busOk_ = bus_ != nullptr && n <= kMaxBlock;
+        uint64_t busPos = 0;
+        if (busOk_)
+        {
+            busPos = tktbus::begin(bus_, n, tktbus::nowNs());
+            for (int b = 0; b < tktbus::kBuses; ++b) { std::memset(busL_[b], 0, sizeof(float) * (size_t)n); std::memset(busR_[b], 0, sizeof(float) * (size_t)n); }
+        }
 
         int cursor = 0;
         for (int e = 0; e < ctx.numMidiEvents; ++e)
@@ -183,33 +270,60 @@ public:
         }
         if (cursor < n) render(outL, outR, cursor, n);
 
-        // master gain (smoothed) and activity decay
+        // master gain (smoothed) + safety clip on the direct output and on every bus
         float m = master_;
-        const float decay = std::exp(-(float)n / (0.15f * sampleRate_.load()));
         for (int i = 0; i < n; ++i)
         {
             m += (masterTarget - m) * 0.002f;
-            outL[i] *= m;
-            if (outR != outL) outR[i] *= m;
+            outL[i] = softClip(outL[i] * m);
+            if (outR != outL) outR[i] = softClip(outR[i] * m);
+            if (busOk_)
+                for (int b = 0; b < tktbus::kBuses; ++b) { busL_[b][i] = softClip(busL_[b][i] * m); busR_[b][i] = softClip(busR_[b][i] * m); }
         }
         master_ = m;
-        for (int k = 0; k < kInst; ++k)
+
+        if (busOk_)
         {
-            act_[k] *= decay; if (act_[k] < 0.02f) act_[k] = 0.0f;
-            if (std::fabs(act_[k] - shownAct_[k]) > 0.03f || (act_[k] == 0.0f && shownAct_[k] != 0.0f))
-            { shownAct_[k] = act_[k]; set(kActBase + k, act_[k]); }
+            for (int b = 0; b < tktbus::kBuses; ++b) tktbus::put(bus_, b, busPos, busL_[b], busR_[b], n);
+            tktbus::commit(bus_, busPos, n);
+
+            // Align: the Out plugins play the instrument's audio one block late, so the direct output is delayed by one
+            // block too whenever at least one instrument is routed to a bus. Then every instrument has the same latency.
+            bool anyBus = false;
+            for (int k = 0; k < kInst; ++k) if (get(kOutBase + k) >= 0.5f) { anyBus = true; break; }
+            const bool align = anyBus && get(kAlign) < 0.5f && n <= kMaxBlock;
+            if (align)
+            {
+                for (int i = 0; i < n; ++i)
+                {
+                    const float l = outL[i], r = outR[i];
+                    outL[i] = (delayN_ == n) ? delayL_[i] : 0.0f;
+                    if (outR != outL) outR[i] = (delayN_ == n) ? delayR_[i] : 0.0f;
+                    delayL_[i] = l; delayR_[i] = r;
+                }
+                delayN_ = n;
+            }
+            else delayN_ = 0;
         }
-        if (outR == outL) return;
     }
 
 private:
+    // Transparent below 0.9, smoothly limited to +-1.0 above (no digital overs when many pads play together).
+    static float softClip(float x)
+    {
+        const float a = std::fabs(x);
+        if (a <= 0.9f) return x;
+        const float y = 0.9f + 0.1f * std::tanh((a - 0.9f) * 10.0f);
+        return x < 0.0f ? -y : y;
+    }
+
     // ---- construction helpers ----------------------------------------------------------------
     static mpc::PluginInfo makeInfo()
     {
         mpc::PluginInfo info;
         info.name = "MPCtakt"; info.vendor = "transistor2441";
         info.uniqueId = MPC_FOURCC(kUid[0], kUid[1], kUid[2], kUid[3]);
-        info.version = 2000; info.isInstrument = true;
+        info.version = 5000; info.isInstrument = true;
         info.numInputs = 0; info.numOutputs = 2; info.tailSamples = 0;
         return info;
     }
@@ -282,6 +396,10 @@ private:
     {
         int loadedIdx[kInst]; for (int& v : loadedIdx) v = -1;
         auto lastRefresh = std::chrono::steady_clock::now();
+        auto lastDisplay = lastRefresh;
+        float lastProxy[kSyncCount];
+        for (int j = 0; j < kSyncCount; ++j) lastProxy[j] = getNormalised(proxyIdx(j));
+        bool displayPending = false;
         while (running_.load())
         {
             for (int i = 0; i < kInst; ++i)
@@ -296,6 +414,7 @@ private:
                     if (old) retired_.push_back({old, std::chrono::steady_clock::now()});
                 }
             }
+            initialLoadDone_.store(true);
             const auto now = std::chrono::steady_clock::now();
             for (size_t k = 0; k < retired_.size();)
             {
@@ -303,10 +422,72 @@ private:
                 if (old && retired_[k].first->refs.load() == 0) { delete retired_[k].first; retired_.erase(retired_.begin() + (long)k); }
                 else ++k;
             }
-            if (get(gRefresh) >= 0.5f && now - lastRefresh > std::chrono::milliseconds(500))
-            { lastRefresh = now; requestDisplayUpdate(); }
+            syncEditor(now, lastRefresh, lastDisplay, lastProxy, displayPending);
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
         }
+    }
+
+    // "03 Clap" -> "Clap" (file names often start with their number)
+    static std::string stripNumber(const std::string& n)
+    {
+        size_t i = 0; while (i < n.size() && std::isdigit((unsigned char)n[i])) ++i;
+        while (i < n.size() && (n[i] == ' ' || n[i] == '_' || n[i] == '-')) ++i;
+        return i < n.size() ? n.substr(i) : n;
+    }
+
+    // Keeps the EDIT page proxies and the real parameters of the current instrument identical.
+    // Runs on the worker thread only (never on the audio thread); the audio thread only posts pendingPad_.
+    void syncEditor(std::chrono::steady_clock::time_point now, std::chrono::steady_clock::time_point& lastTimer,
+                    std::chrono::steady_clock::time_point& lastDisplay, float* lastProxy, bool& displayPending)
+    {
+        const int mode = (int)std::lround(get(kSync));      // 0 Off, 1 Automate, 2 Display, 3 Both, 4 Timer
+        int ci = curInst_.load();
+        bool switched = false, realChanged = false;
+
+        // Does the EDIT page follow the pads / the sequencer right now?
+        //   Follow: 0 Always, 1 only while the transport is stopped, 2 Locked (only the Cur Inst knob changes it).
+        //   After you touch an EDIT knob it also stays put for "Hold (s)" seconds, so a running sequence
+        //   cannot pull the page away from what you are editing.
+        const int follow = (int)std::lround(get(kFollow));
+        const bool held = now < holdUntil_;
+        const bool mayFollow = !held && (follow == 0 || (follow == 1 && !playing_.load(std::memory_order_relaxed)));
+        const int pad = pendingPad_.exchange(-1, std::memory_order_acq_rel);
+        const auto holdFor = std::chrono::milliseconds(1000 * (int)std::lround(get(kHold)));
+        if (pad >= 0 && pad != ci && mayFollow) { ci = pad; switched = true; set(kCurInst, (float)(ci + 1)); }
+        else
+        {
+            const int user = (int)std::lround(get(kCurInst)) - 1;
+            if (user >= 0 && user < kInst && user != ci) { ci = user; switched = true; holdUntil_ = now + holdFor; }
+        }
+        if (switched)
+        {
+            curInst_.store(ci);
+            for (int j = 0; j < kSyncCount; ++j)
+            {
+                const float v = getNormalised(realIdx(j, ci));
+                setNormalised(proxyIdx(j), v); lastProxy[j] = v;
+            }
+        }
+        else
+        {
+            for (int j = 0; j < kSyncCount; ++j)
+            {
+                const float proxy = getNormalised(proxyIdx(j));
+                const float real  = getNormalised(realIdx(j, ci));
+                if (proxy != lastProxy[j])      { setNormalised(realIdx(j, ci), proxy); lastProxy[j] = proxy; holdUntil_ = now + holdFor; }   // user turned a Q-Link on EDIT
+                else if (real != lastProxy[j])  { setNormalised(proxyIdx(j), real);     lastProxy[j] = real; realChanged = true; } // changed elsewhere
+            }
+        }
+
+        if ((switched || realChanged) && (mode == 1 || mode == 3))
+        {
+            notifyHostParameterChanged(kCurInst);
+            for (int j = 0; j < kSyncCount; ++j) notifyHostParameterChanged(proxyIdx(j));
+        }
+        if ((switched || realChanged) && (mode == 2 || mode == 3)) displayPending = true;
+        if (displayPending && now - lastDisplay > std::chrono::milliseconds(300))
+        { requestDisplayUpdate(); lastDisplay = now; displayPending = false; }
+        if (mode == 4 && now - lastTimer > std::chrono::milliseconds(500)) { requestDisplayUpdate(); lastTimer = now; }
     }
 
     Sample* loadFile(const std::string& file)
@@ -379,6 +560,7 @@ private:
         s->refs.fetch_add(1);
         vo.smp = s; vo.active = true; vo.age = ++ageCounter_;
         vo.regStart = a; vo.regEnd = b;
+        vo.bus = busOk_ ? std::min(std::max((int)std::lround(get(kOutBase + k)), 0), tktbus::kBuses) : 0;
         vo.reverse = get(pidx(pReverse, k)) >= 0.5f;
         vo.gate = get(pidx(pMode, k)) >= 0.5f;
         vo.pos = vo.reverse ? b - 1.0 : a;
@@ -387,7 +569,7 @@ private:
         vo.gain = lvl * lvl * ((float)velocity / 127.0f);
         vo.env.set(get(pidx(pAttack, k)), get(pidx(pDecay, k)), get(pidx(pSustain, k)), get(pidx(pRelease, k)));
         vo.env.reset(); vo.env.noteOn();
-        act_[k] = std::max(act_[k], 0.3f + 0.7f * (float)velocity / 127.0f);
+        pendingPad_.store(k, std::memory_order_release);
     }
 
     void render(float* outL, float* outR, int from, int to)
@@ -401,6 +583,8 @@ private:
                 const float* L = s->l.data();
                 const float* R = s->r.empty() ? L : s->r.data();
                 const int last = s->frames - 1;
+                float* tl = (vo.bus > 0 && busOk_) ? busL_[vo.bus - 1] : outL;
+                float* tr = (vo.bus > 0 && busOk_) ? busR_[vo.bus - 1] : outR;
                 for (int i = from; i < to; ++i)
                 {
                     const double remaining = vo.reverse ? (vo.pos - vo.regStart) : (vo.regEnd - vo.pos);
@@ -414,7 +598,7 @@ private:
                     const float sr = R[i0] + (R[i1] - R[i0]) * f;
                     const float fade = remaining < (double)kFadeFrames ? (float)(remaining / kFadeFrames) : 1.0f;
                     const float g = env * fade * vo.gain;
-                    outL[i] += sl * g; if (outR != outL) outR[i] += sr * g;
+                    tl[i] += sl * g; if (tr != tl) tr[i] += sr * g;
                     vo.pos += vo.reverse ? -vo.inc : vo.inc;
                 }
             }
@@ -425,7 +609,14 @@ private:
     uint32_t ageCounter_ = 0;
     int   base_ = 0;
     float master_ = 0.8f;
-    float act_[kInst] = {}, shownAct_[kInst] = {};
+    std::atomic<int> curInst_{0}, pendingPad_{-1};
+    std::atomic<bool> playing_{false}, initialLoadDone_{false};
+    tktbus::Segment* bus_ = nullptr;
+    bool  busOk_ = false;
+    float busL_[tktbus::kBuses][kMaxBlock] = {}, busR_[tktbus::kBuses][kMaxBlock] = {};
+    float delayL_[kMaxBlock] = {}, delayR_[kMaxBlock] = {};
+    int   delayN_ = 0;
+    std::chrono::steady_clock::time_point holdUntil_{};   // worker thread only
     std::atomic<Sample*> published_[kInst] = {};
     std::atomic<int>     lenFrames_[kInst] = {};
     std::atomic<float>   sampleRate_{44100.0f};
@@ -436,4 +627,6 @@ private:
     std::vector<std::string> files_, names_;
 };
 
+#ifndef MPCTAKT_NO_ENTRY
 MPC_PLUGIN_ENTRY(MPCtakt)
+#endif

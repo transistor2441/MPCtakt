@@ -10,7 +10,7 @@
   "category": "Synth",
   "file32": "VST/mpctakt-arm32.so",
   "file64": "VST/mpctakt-arm64.so",
-  "description": "MPCtakt prototype 0.2: 16-instrument drum sampler (WAV from Content/Samples), Start/End, Reverse, ADSR, Gate/One Shot.",
+  "description": "MPCtakt prototype 0.5: 16-instrument drum sampler (WAV from Content/Samples), Start/End, Reverse, ADSR, Gate/One Shot.",
   "author": "transistor2441",
   "url": "",
   "license": "MIT"

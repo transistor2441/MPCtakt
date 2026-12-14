@@ -1,0 +1,17 @@
+{
+  "name": "MPCtakt Out",
+  "manufacturer": "transistor2441",
+  "version": "1.0.0",
+  "format": "vst2",
+  "kind": "instrument",
+  "uid": "Tzdo",
+  "numInputs": 0,
+  "numOutputs": 2,
+  "category": "Synth",
+  "file32": "VST/mpctakt-out-arm32.so",
+  "file64": "VST/mpctakt-out-arm64.so",
+  "description": "Plays one audio bus of MPCtakt on its own track (insert effects, sidechain, sends).",
+  "author": "transistor2441",
+  "url": "",
+  "license": "MIT"
+}

@@ -1,6 +1,65 @@
 {
   "kit": "mpc-red",
+  "qlinkGroups": "rows",
   "pages": [
+    {
+      "name": "EDIT",
+      "controls": [
+        {
+          "param": "Cur Inst",
+          "widget": "knob"
+        },
+        {
+          "param": "Sample",
+          "widget": "knob"
+        },
+        {
+          "param": "Level",
+          "widget": "knob"
+        },
+        {
+          "param": "Pitch",
+          "widget": "knob"
+        },
+        {
+          "param": "Start",
+          "widget": "knob"
+        },
+        {
+          "param": "End",
+          "widget": "knob"
+        },
+        {
+          "param": "Reverse",
+          "widget": "switch"
+        },
+        {
+          "param": "Mode",
+          "widget": "switch"
+        },
+        {
+          "param": "Attack",
+          "widget": "knob"
+        },
+        {
+          "param": "Decay",
+          "widget": "knob"
+        },
+        {
+          "param": "Sustain",
+          "widget": "knob"
+        },
+        {
+          "param": "Release",
+          "widget": "knob"
+        },
+        {
+          "param": "Out",
+          "widget": "knob",
+          "overlay": "menu"
+        }
+      ]
+    },
     {
       "name": "MAIN",
       "controls": [
@@ -21,81 +80,25 @@
           "widget": "knob"
         },
         {
-          "param": "Refresh",
-          "widget": "switch"
+          "param": "Sync",
+          "widget": "knob",
+          "overlay": "menu"
         },
         {
           "param": "Samples",
           "widget": "knob"
-        }
-      ]
-    },
-    {
-      "name": "ACT",
-      "controls": [
+        },
         {
-          "param": "Act 01",
+          "param": "Follow",
+          "widget": "switch"
+        },
+        {
+          "param": "Hold (s)",
           "widget": "knob"
         },
         {
-          "param": "Act 02",
-          "widget": "knob"
-        },
-        {
-          "param": "Act 03",
-          "widget": "knob"
-        },
-        {
-          "param": "Act 04",
-          "widget": "knob"
-        },
-        {
-          "param": "Act 05",
-          "widget": "knob"
-        },
-        {
-          "param": "Act 06",
-          "widget": "knob"
-        },
-        {
-          "param": "Act 07",
-          "widget": "knob"
-        },
-        {
-          "param": "Act 08",
-          "widget": "knob"
-        },
-        {
-          "param": "Act 09",
-          "widget": "knob"
-        },
-        {
-          "param": "Act 10",
-          "widget": "knob"
-        },
-        {
-          "param": "Act 11",
-          "widget": "knob"
-        },
-        {
-          "param": "Act 12",
-          "widget": "knob"
-        },
-        {
-          "param": "Act 13",
-          "widget": "knob"
-        },
-        {
-          "param": "Act 14",
-          "widget": "knob"
-        },
-        {
-          "param": "Act 15",
-          "widget": "knob"
-        },
-        {
-          "param": "Act 16",
-          "widget": "knob"
+          "param": "Align",
+          "widget": "switch"
         }
       ]
     },
@@ -855,6 +858,91 @@
         {
           "param": "Mode 16",
           "widget": "switch"
+        }
+      ]
+    },
+    {
+      "name": "OUT",
+      "controls": [
+        {
+          "param": "Out 01",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 02",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 03",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 04",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 05",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 06",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 07",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 08",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 09",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 10",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 11",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 12",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 13",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 14",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 15",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 16",
+          "widget": "knob",
+          "overlay": "menu"
         }
       ]
     }
