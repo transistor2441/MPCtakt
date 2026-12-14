@@ -1,4 +1,4 @@
-// MPCtakt - PROTOTYPE 0.10: 16-instrument sample player with a "current instrument" editor page.
+// MPCtakt - PROTOTYPE 0.11: 16-instrument sample player with a "current instrument" editor page.
 //
 // Goals of this prototype (see docs/phase0.md):
 //   * validate the audio engine design on the MPC: 16 instruments, polyphony, velocity,
@@ -14,7 +14,7 @@
 //             Sample, Level, Pitch, Start, End, Attack, Decay, Sustain, Release, Reverse, Mode
 //   [208..220] EDIT page: Cur Inst + one proxy per setting. The proxies always show/edit the instrument
 //             that was played last (or chosen with Cur Inst); a worker thread copies values both ways.
-//   [223..238] Out 01..16: where each instrument goes (Main = this plugin's own output, Bus 1..8 = shared-memory bus
+//   [223..238] Out 01..16: where each instrument goes (Main = this plugin's own output, Bus 1..16 = shared-memory bus
 //             read by a "MPCtakt Out" plugin on another track), [239] EDIT proxy of Out, [240] Align.
 //   [221]     Sync: how the plugin tells the MPC that the proxies changed (Off / Automate / Display / Both / Timer).
 //
@@ -61,7 +61,7 @@ constexpr int kCurInst   = kEditBase;                       // 1..16: instrument
 constexpr int kSync      = kEditBase + 1 + kNumPages;       // how the plugin tells the MPC that values changed
 constexpr int kFollow    = kSync + 1;                       // does the EDIT page follow the played pads? (Always / Stopped / Locked)
 constexpr int kHold      = kSync + 2;                       // seconds the EDIT page stays on an instrument after you touched it
-constexpr int kOutBase   = kHold + 1;                       // 223..238: Out 01..16 (0 = Main, 1..8 = Bus 1..8)
+constexpr int kOutBase   = kHold + 1;                       // 223..238: Out 01..16 (0 = Main, 1..16 = Bus 1..16)
 constexpr int kEOut      = kOutBase + kInst;                // 239: EDIT proxy of the Out setting
 constexpr int kAlign     = kEOut + 1;                       // 240: delay the direct output by one block when buses are used (Auto / Off)
 constexpr int kLiveCnt   = kAlign + 1;                      // 241: note-ons flagged "played live" by the host (diagnostic)
@@ -76,15 +76,22 @@ constexpr int kPadRule   = kAlign + 9;                      // 249: Fast = selec
 constexpr int kTickDist  = kAlign + 10;                     // 250: distance of the last offset-0 note to a 960 PPQN tick, 1/10 sample (9999 = no ppq)
 constexpr int kOffZero   = kAlign + 11;                     // 251: note-offs at offset 0 while playing (diagnostic)
 constexpr int kOffOther  = kAlign + 12;                     // 252: note-offs at another offset while playing (diagnostic)
-constexpr int kNumParams = kAlign + 13;
-constexpr int kSyncCount = kNumPages + 1;                   // settings mirrored by the EDIT page: 11 pages + Out
+// 0.11: per-instrument Mute, Solo, Pan, Choke group, Mono (16 each), then their EDIT proxies
+enum Extra { xMute = 0, xSolo, xPan, xChoke, xMono, kNumExtras };
+constexpr int kExtraBase = kAlign + 13;                     // 253..332
+inline int xidx(Extra x, int inst) { return kExtraBase + (int)x * 16 + inst; }
+constexpr int kEExtra    = kExtraBase + kNumExtras * 16;    // 333..337: EDIT proxies of the extras
+constexpr int kNumParams = kEExtra + kNumExtras;
+constexpr int kSyncCount = 11 + 1 + 5;                      // settings mirrored by the EDIT page: 11 pages + Out + 5 extras
 constexpr int kMaxBlock  = 1024;                            // largest block routed to buses (hosts use 32..512)
 inline int pidx(Page p, int inst) { return kPageBase + (int)p * kInst + inst; }
 inline int eidx(Page p) { return kEditBase + 1 + (int)p; }  // editor proxy of a setting
 
 
-inline int realIdx(int j, int inst) { return j < kNumPages ? pidx((Page)j, inst) : kOutBase + inst; }
-inline int proxyIdx(int j) { return j < kNumPages ? eidx((Page)j) : kEOut; }
+inline int realIdx(int j, int inst)
+{ return j < kNumPages ? pidx((Page)j, inst) : j == kNumPages ? kOutBase + inst : kAlign + 13 + (j - kNumPages - 1) * 16 + inst; }
+inline int proxyIdx(int j)
+{ return j < kNumPages ? eidx((Page)j) : j == kNumPages ? kEOut : kAlign + 13 + 5 * 16 + (j - kNumPages - 1); }
 
 const char* const kPageShort[kNumPages] = { "Sample", "Level", "Pitch", "Start", "End", "Attack", "Decay",
                                             "Sustain", "Release", "Reverse", "Mode" };
@@ -155,7 +162,8 @@ public:
             addParam(mpc::choiceParam("sync", "Sync", {"Off", "Automate", "Display", "Both", "Timer"}, 0));
             addParam(mpc::choiceParam("follow", "Follow", {"Always", "Stopped", "Locked", "Pads"}, 3));
             addParam(mpc::intParam("hold", "Hold (s)", 0, 10, 4));
-            const std::vector<std::string> outNames = {"Main", "Bus 1", "Bus 2", "Bus 3", "Bus 4", "Bus 5", "Bus 6", "Bus 7", "Bus 8"};
+            std::vector<std::string> outNames = {"Main"};
+            for (int b = 1; b <= tktbus::kBuses; ++b) outNames.push_back("Bus " + std::to_string(b));
             for (int i = 0; i < kInst; ++i)
             {
                 char id[24], nm[24]; std::snprintf(id, sizeof id, "out%02d", i + 1); std::snprintf(nm, sizeof nm, "Out %02d", i + 1);
@@ -175,6 +183,31 @@ public:
             { mpc::Param q = mpc::intParam("tickDist", "Tick Dist", 0, 9999, 9999); q.automatable = false; addParam(q); }
             { mpc::Param q = mpc::intParam("offZero",  "Off0 Play", 0, 9999, 0); q.automatable = false; addParam(q); }
             { mpc::Param q = mpc::intParam("offOther", "OffX Play", 0, 9999, 0); q.automatable = false; addParam(q); }
+            const char* xid[kNumExtras] = {"mute", "solo", "pan", "choke", "mono"};
+            const char* xnm[kNumExtras] = {"Mute", "Solo", "Pan", "Choke", "Mono"};
+            std::vector<std::string> chokes = {"Off"};
+            for (int g = 1; g <= 8; ++g) chokes.push_back("Grp " + std::to_string(g));
+            auto makeExtra = [&](int x, const char* id, const char* nm) -> mpc::Param {
+                switch (x)
+                {
+                    case xMute:  return mpc::choiceParam(id, nm, {"Off", "Muted"}, 0);
+                    case xSolo:  return mpc::choiceParam(id, nm, {"Off", "Solo"}, 0);
+                    case xPan:   return mpc::floatParam(id, nm, -1.0f, 1.0f, 0.0f, "", 2);
+                    case xChoke: return mpc::choiceParam(id, nm, chokes, 0);
+                    default:     return mpc::choiceParam(id, nm, {"Stereo", "Mono"}, 0);
+                }
+            };
+            for (int x = 0; x < kNumExtras; ++x)
+                for (int i = 0; i < kInst; ++i)
+                {
+                    char id[24], nm[24]; std::snprintf(id, sizeof id, "%s%02d", xid[x], i + 1); std::snprintf(nm, sizeof nm, "%s %02d", xnm[x], i + 1);
+                    addParam(makeExtra(x, id, nm));
+                }
+            for (int x = 0; x < kNumExtras; ++x)
+            {
+                char id[24]; std::snprintf(id, sizeof id, "e_%s", xid[x]);
+                addParam(makeExtra(x, id, xnm[x]));
+            }
         }
 
         bus_ = tktbus::open();
@@ -213,12 +246,19 @@ public:
     {
         for (int i = 0; i < kInst; ++i)
             for (int v = 0; v < kVoicesPerInst; ++v) killVoice(voices_[i][v]);
+        snapRamps_ = true;
         std::memset(delayL_, 0, sizeof delayL_); std::memset(delayR_, 0, sizeof delayR_); delayN_ = 0;
     }
 
     // Custom value text (read by the MPC once when the page is opened).
     bool formatValue(int index, float plain, std::string& out) override
     {
+        if ((index >= xidx(xPan, 0) && index < xidx(xPan, 0) + kInst) || index == kEExtra + xPan)
+        {
+            char b[16]; const int v = (int)std::lround(plain * 50.0f);
+            if (v == 0) std::snprintf(b, sizeof b, "C"); else std::snprintf(b, sizeof b, "%s%d", v < 0 ? "L" : "R", std::abs(v));
+            out = b; return true;
+        }
         if (index == kCurInst)
         {
             const int ci = std::min(std::max((int)std::lround(plain) - 1, 0), kInst - 1);
@@ -289,6 +329,25 @@ public:
             for (int b = 0; b < tktbus::kBuses; ++b) { std::memset(busL_[b], 0, sizeof(float) * (size_t)n); std::memset(busR_[b], 0, sizeof(float) * (size_t)n); }
         }
 
+        // Per-instrument gain (mute / solo, smoothed) and pan, as per-frame ramps used by render().
+        {
+            bool anySolo = false;
+            for (int k = 0; k < kInst; ++k) if (get(xidx(xSolo, k)) >= 0.5f) { anySolo = true; break; }
+            const int m = std::min(n, kMaxBlock);
+            for (int k = 0; k < kInst; ++k)
+            {
+                const bool on = get(xidx(xMute, k)) < 0.5f && (!anySolo || get(xidx(xSolo, k)) >= 0.5f);
+                const float pan = std::min(std::max(get(xidx(xPan, k)), -1.0f), 1.0f);
+                const float tl = (on ? 1.0f : 0.0f) * std::min(1.0f, 1.0f - pan), tr = (on ? 1.0f : 0.0f) * std::min(1.0f, 1.0f + pan);
+                float gl = instL_[k], gr = instR_[k];
+                const float a = snapRamps_ ? 1.0f : 0.005f;   // ~5 ms; jumps straight to the target after a reset
+                for (int i = 0; i < m; ++i) { gl += (tl - gl) * a; gr += (tr - gr) * a; rampL_[k][i] = gl; rampR_[k][i] = gr; }
+                instL_[k] = gl; instR_[k] = gr;
+                mono_[k] = get(xidx(xMono, k)) >= 0.5f;
+            }
+            snapRamps_ = false;
+        }
+
         int cursor = 0;
         for (int e = 0; e < ctx.numMidiEvents; ++e)
         {
@@ -354,7 +413,7 @@ private:
         mpc::PluginInfo info;
         info.name = "MPCtakt"; info.vendor = "transistor2441";
         info.uniqueId = MPC_FOURCC(kUid[0], kUid[1], kUid[2], kUid[3]);
-        info.version = 10000; info.isInstrument = true;
+        info.version = 11000; info.isInstrument = true;
         info.numInputs = 0; info.numOutputs = 2; info.tailSamples = 0;
         return info;
     }
@@ -700,6 +759,13 @@ private:
         Voice& vo = voices_[k][slot];
         killVoice(vo);
         vo.stealLeft = 0;
+        // Choke group: a new hit fades out (2 ms) the other instruments of the same group (open / closed hat).
+        const int grp = (int)std::lround(get(xidx(xChoke, k)));
+        if (grp > 0)
+            for (int j = 0; j < kInst; ++j)
+                if (j != k && (int)std::lround(get(xidx(xChoke, j))) == grp)
+                    for (int v = 0; v < kVoicesPerInst; ++v)
+                        if (voices_[j][v].active && voices_[j][v].stealLeft == 0) voices_[j][v].stealLeft = kStealFrames;
 
         double st = (double)get(pidx(pStart, k)), en = (double)get(pidx(pEnd, k));
         st = std::min(std::max(st, 0.0), 1.0); en = std::min(std::max(en, 0.0), 1.0);
@@ -748,7 +814,10 @@ private:
                     float steal = 1.0f;
                     if (vo.stealLeft > 0) { steal = (float)vo.stealLeft / (float)kStealFrames; if (--vo.stealLeft == 0) { killVoice(vo); break; } }
                     const float g = env * fade * vo.gain * steal;
-                    tl[i] += sl * g; if (tr != tl) tr[i] += sr * g;
+                    const int ri = i < kMaxBlock ? i : kMaxBlock - 1;
+                    float xl = sl, xr = sr;
+                    if (mono_[k]) xl = xr = 0.5f * (sl + sr);
+                    tl[i] += xl * g * rampL_[k][ri]; if (tr != tl) tr[i] += xr * g * rampR_[k][ri];
                     vo.pos += vo.reverse ? -vo.inc : vo.inc;
                 }
             }
@@ -779,6 +848,10 @@ private:
     tktbus::Segment* bus_ = nullptr;
     bool  busOk_ = false;
     float busL_[tktbus::kBuses][kMaxBlock] = {}, busR_[tktbus::kBuses][kMaxBlock] = {};
+    float rampL_[kInst][kMaxBlock] = {}, rampR_[kInst][kMaxBlock] = {};
+    float instL_[kInst] = {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}, instR_[kInst] = {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1};
+    bool  mono_[kInst] = {};
+    bool  snapRamps_ = true;
     float delayL_[kMaxBlock] = {}, delayR_[kMaxBlock] = {};
     int   delayN_ = 0;
     std::chrono::steady_clock::time_point holdUntil_{};   // worker thread only

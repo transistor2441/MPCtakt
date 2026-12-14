@@ -39,7 +39,7 @@ debounced 300 ms) / `Both` / `Timer` (requestDisplayUpdate twice a second). Save
 
 ## Multi-output (0.5)
 Two plugins: **MPCtakt** (the sampler) and **MPCtakt Out** (one per mixer track). Each instrument can be routed to Main or to
-one of 8 buses; an Out plugin on another track plays one bus, so that track gets its own inserts, sends and sidechain.
+one of 16 buses; an Out plugin on another track plays one bus, so that track gets its own inserts, sends and sidechain.
 Full description and hardware test table: `docs/multiout.md`. The Out plugin lives in `out/` (build it with
 `python3 tools/build.py plugins/MPCtakt/out`).
 

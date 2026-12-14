@@ -138,6 +138,13 @@ int main()
         CHECK(maxDiffShifted(s.mainL, dry1, N) < 1e-6f, "[%s order] direct output stays aligned", mode == 1 ? "random" : "alternating");
     }
 
+    {   // the 16th bus
+        Session s(1, true, "/mpctakt-test-16");
+        setP(*s.main, "out01", 16.0f); setP(*s.out[0], "bus", 15.0f);
+        for (int k = 0; k < cycles; ++k) { std::vector<mpc::MidiEvent> ev; if (k == noteCycle) ev.push_back(noteOn(0, 110, 17)); s.cycle(k, ev); }
+        CHECK(maxDiffShifted(s.outL[0], dry0, N) < 2e-4f, "Bus 16 reaches an Out set to Bus 16");
+    }
+
     {   // Align Off and no routing
         Session s(1, true, "/mpctakt-test-d");
         for (int k = 0; k < cycles; ++k) { std::vector<mpc::MidiEvent> ev; if (k == noteCycle) ev.push_back(noteOn(0, 110, 17)); s.cycle(k, ev); }

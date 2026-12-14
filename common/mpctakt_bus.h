@@ -1,4 +1,4 @@
-// MPCtakt audio bus: 8 stereo buses carried from the MPCtakt instrument to "MPCtakt Out" plugins on other tracks.
+// MPCtakt audio bus: 16 stereo buses carried from the MPCtakt instrument to "MPCtakt Out" plugins on other tracks.
 //
 // WHY: on the MPC (standalone, OS 3.10.x) a plugin's outputs 3..N are discarded (SDK issue #48), so one plugin
 // instance can only feed one mixer track. Several plugins in the same MPC process can exchange audio through POSIX
@@ -33,8 +33,8 @@
 namespace tktbus {
 
 constexpr uint32_t kMagic    = 0x53424B54u;   // 'TKBS'
-constexpr uint32_t kVersion  = 2;   // 2: curStart, readers' latency check
-constexpr int      kBuses    = 8;
+constexpr uint32_t kVersion  = 3;   // 3: 16 buses
+constexpr int      kBuses    = 16;
 constexpr uint32_t kCapacity = 16384;         // frames per bus (power of two): 0.37 s at 44.1 kHz
 constexpr uint32_t kMask     = kCapacity - 1;
 
@@ -64,7 +64,7 @@ inline int64_t systemNowNs()
 inline int64_t (*clockFn)() = &systemNowNs;
 inline int64_t nowNs() { return clockFn(); }
 
-inline const char*& segmentName() { static const char* n = "/mpctakt-bus2"; return n; }   // tests may change it
+inline const char*& segmentName() { static const char* n = "/mpctakt-bus3"; return n; }   // tests may change it
 
 #if !defined(_WIN32)
 // Create (first caller) or attach (later callers). nullptr on failure.

@@ -45,7 +45,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 253, "253 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 338, "338 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -255,6 +255,49 @@ int main()
       Rig q; settle(); q.run(4096, { noteOn(14, 127) });
       float ref = 0; for (size_t i = 1; i < q.L.size(); ++i) ref = std::max(ref, std::fabs(q.L[i] - q.L[i - 1]));
       CHECK(jump < ref * 4.0f + 0.02f, "hammering pad 15: largest step %.3f (a single hit: %.3f)", jump, ref); }
+
+    { Rig r; settle();   // Mute / Solo
+      r.setP("mute01", 1.0f); r.run(2048); r.clear(); r.run(2048, { noteOn(0, 127) });
+      CHECK(r.peak(0, r.L.size()) == 0.0f, "Mute 01 silences instrument 1");
+      Rig q; settle(); q.setP("solo02", 1.0f); q.run(2048); q.clear(); q.run(2048, { noteOn(0, 127), noteOn(1, 127) });
+      Rig q2; settle(); q2.run(2048, { noteOn(1, 127) });
+      float d = 0; for (size_t i = 0; i < q.L.size(); ++i) d = std::max(d, std::fabs(q.L[i] - q2.L[i]));
+      CHECK(d < 1e-6f, "Solo 02: only instrument 2 is heard (diff %.6f)", d);
+      Rig q3; settle(); q3.run(1024, { noteOn(14, 127) }); q3.clear(); q3.setP("mute15", 1.0f); q3.run(4096);
+      CHECK(q3.peak(2048, 4096) < 1e-4f, "muting a sounding instrument fades it out"); }
+
+    { Rig r; settle();   // a saved Mute is effective from the first frame after a reset (project load)
+      r.setP("mute01", 1.0f); r.p.reset(); r.run(2048, { noteOn(0, 127) });
+      CHECK(r.peak(0, r.L.size()) == 0.0f, "Mute restored with a project: no blip at load"); }
+
+    { Rig r; settle();   // Pan and Mono
+      r.setP("pan01", -1.0f); r.run(2048); r.clear(); r.run(2048, { noteOn(0, 127) });
+      float pl = 0, pr = 0; for (size_t i = 0; i < r.L.size(); ++i) { pl = std::max(pl, std::fabs(r.L[i])); pr = std::max(pr, std::fabs(r.R[i])); }
+      CHECK(pl > 0.05f && pr < 1e-6f, "Pan L100: left only (L %.3f R %.3f)", pl, pr);
+      Rig m; settle(); m.setP("mono15", 1.0f); m.run(44100, { noteOn(14, 127) });
+      float dm = 0; for (size_t i = 0; i < m.L.size(); ++i) dm = std::max(dm, std::fabs(m.L[i] - m.R[i]));
+      Rig st; settle(); st.run(44100, { noteOn(14, 127) });
+      float ds = 0; for (size_t i = 0; i < st.L.size(); ++i) ds = std::max(ds, std::fabs(st.L[i] - st.R[i]));
+      CHECK(dm < 1e-6f && ds > 0.01f, "Mono sums the stereo pad (L-R: mono %.6f, stereo %.3f)", dm, ds);
+      std::string txt; r.p.formatValue(r.idx("pan01"), -0.5f, txt);
+      CHECK(txt == "L25", "Pan text '%s'", txt.c_str()); }
+
+    { Rig r; settle();   // Choke group: open hat (5) cut by closed hat (4)
+      r.setP("choke04", 1.0f); r.setP("choke05", 1.0f);
+      r.run(1024, { noteOn(4, 127) }); r.clear(); r.run(4096, { noteOn(3, 127) });
+      Rig ref; settle(); ref.run(1024); ref.run(4096, { noteOn(3, 127) });   // closed hat alone
+      float d = 0; for (size_t i = 512; i < 4096; ++i) d = std::max(d, std::fabs(r.L[i] - ref.L[1024 + i]));
+      CHECK(d < 1e-4f, "closed hat chokes the open hat within 512 frames (residual %.6f)", d);
+      Rig nc; settle(); nc.run(1024, { noteOn(4, 127) }); nc.clear(); nc.run(4096, { noteOn(3, 127) });
+      float d2 = 0; for (size_t i = 512; i < 4096; ++i) d2 = std::max(d2, std::fabs(nc.L[i] - ref.L[1024 + i]));
+      CHECK(d2 > 1e-3f, "without choke the open hat keeps ringing (%.4f)", d2); }
+
+    { Rig r; settle();   // EDIT page mirrors the extras
+      r.setP("hold", 0.0f); r.run(128, { noteOn(6, 100) }); std::this_thread::sleep_for(std::chrono::milliseconds(80));
+      r.setP("e_pan", 0.6f); r.setP("e_choke", 3.0f); std::this_thread::sleep_for(std::chrono::milliseconds(80));
+      CHECK(std::fabs(r.p.get(r.idx("pan07")) - 0.6f) < 0.01f && (int)std::lround(r.p.get(r.idx("choke07"))) == 3, "EDIT Pan / Choke edit instrument 7");
+      r.setP("mute03", 1.0f); r.run(128, { noteOn(2, 100) }); std::this_thread::sleep_for(std::chrono::milliseconds(80));
+      CHECK(r.p.get(r.idx("e_mute")) > 0.5f, "EDIT shows Mute of instrument 3"); }
 
     { Rig r; settle();   // every Sync mode runs without crashing (host callbacks are no-ops in the test)
       for (int m = 0; m < 5; ++m) { r.setP("sync", (float)m); r.run(128, { noteOn(m, 100) }); std::this_thread::sleep_for(std::chrono::milliseconds(400)); }

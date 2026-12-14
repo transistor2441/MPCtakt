@@ -59,6 +59,39 @@
           "param": "Out",
           "widget": "knob",
           "overlay": "menu"
+        },
+        {
+          "param": "Pan",
+          "widget": "knob"
+        },
+        {
+          "param": "Mute",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Solo",
+          "widget": "knob",
+          "overlay": "menu"
+        }
+      ]
+    },
+    {
+      "name": "EDIT 2",
+      "controls": [
+        {
+          "param": "Cur Inst",
+          "widget": "knob"
+        },
+        {
+          "param": "Choke",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mono",
+          "widget": "knob",
+          "overlay": "menu"
         }
       ]
     },
@@ -1034,6 +1067,415 @@
         },
         {
           "param": "Out 16",
+          "widget": "knob",
+          "overlay": "menu"
+        }
+      ]
+    },
+    {
+      "name": "PAN",
+      "controls": [
+        {
+          "param": "Pan 01",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 02",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 03",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 04",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 05",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 06",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 07",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 08",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 09",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 10",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 11",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 12",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 13",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 14",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 15",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 16",
+          "widget": "knob"
+        }
+      ]
+    },
+    {
+      "name": "MUTE",
+      "controls": [
+        {
+          "param": "Mute 01",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mute 02",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mute 03",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mute 04",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mute 05",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mute 06",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mute 07",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mute 08",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mute 09",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mute 10",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mute 11",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mute 12",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mute 13",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mute 14",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mute 15",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mute 16",
+          "widget": "knob",
+          "overlay": "menu"
+        }
+      ]
+    },
+    {
+      "name": "SOLO",
+      "controls": [
+        {
+          "param": "Solo 01",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Solo 02",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Solo 03",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Solo 04",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Solo 05",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Solo 06",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Solo 07",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Solo 08",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Solo 09",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Solo 10",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Solo 11",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Solo 12",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Solo 13",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Solo 14",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Solo 15",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Solo 16",
+          "widget": "knob",
+          "overlay": "menu"
+        }
+      ]
+    },
+    {
+      "name": "CHOKE",
+      "controls": [
+        {
+          "param": "Choke 01",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Choke 02",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Choke 03",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Choke 04",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Choke 05",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Choke 06",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Choke 07",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Choke 08",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Choke 09",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Choke 10",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Choke 11",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Choke 12",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Choke 13",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Choke 14",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Choke 15",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Choke 16",
+          "widget": "knob",
+          "overlay": "menu"
+        }
+      ]
+    },
+    {
+      "name": "MONO",
+      "controls": [
+        {
+          "param": "Mono 01",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mono 02",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mono 03",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mono 04",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mono 05",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mono 06",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mono 07",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mono 08",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mono 09",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mono 10",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mono 11",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mono 12",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mono 13",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mono 14",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mono 15",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mono 16",
           "widget": "knob",
           "overlay": "menu"
         }

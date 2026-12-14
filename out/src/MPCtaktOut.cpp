@@ -1,6 +1,6 @@
 // MPCtakt Out - plays one audio bus of the MPCtakt instrument on its own MPC track.
 //
-// Put MPCtakt on a plugin track, route instruments to "Bus 1..8" (pages OUT / EDIT of MPCtakt), then create one more
+// Put MPCtakt on a plugin track, route instruments to "Bus 1..16" (pages OUT / EDIT of MPCtakt), then create one more
 // plugin track per bus and load "MPCtakt Out" on it, with the same Bus number. Everything that the MPC offers on a
 // track now works on that bus: insert effects, sends, Mother Ducker (sidechain), volume, output.
 // Note: the MPC's track mute must be in "Audio" mode for these tracks (they receive no MIDI events, so "Event" mute
@@ -29,7 +29,8 @@ public:
     MPCtaktOut() : mpc::Plugin(makeInfo())
     {
         addParam(mpc::intParam   ("proto", "Proto",  0, 9, 1));                        // parameter 0 must be harmless (the MPC nudges it)
-        addParam(mpc::choiceParam("bus",   "Bus",    {"Bus 1", "Bus 2", "Bus 3", "Bus 4", "Bus 5", "Bus 6", "Bus 7", "Bus 8"}, 0));
+        { std::vector<std::string> b; for (int i = 1; i <= tktbus::kBuses; ++i) b.push_back("Bus " + std::to_string(i));
+          addParam(mpc::choiceParam("bus", "Bus", b, 0)); }
         addParam(mpc::floatParam ("level", "Level",  0.0f, 1.0f, 0.8f, "", 2));
         addParam(mpc::boolParam  ("mute",  "Mute",   false));
         addParam(mpc::choiceParam("order", "Order",  {"Auto", "After", "Before"}, 0));
@@ -127,7 +128,7 @@ private:
         mpc::PluginInfo info;
         info.name = "MPCtakt Out"; info.vendor = "transistor2441";
         info.uniqueId = MPC_FOURCC(kUid[0], kUid[1], kUid[2], kUid[3]);
-        info.version = 2000; info.isInstrument = true;
+        info.version = 3000; info.isInstrument = true;
         info.numInputs = 0; info.numOutputs = 2; info.tailSamples = 0;
         return info;
     }

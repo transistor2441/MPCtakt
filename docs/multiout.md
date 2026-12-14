@@ -1,7 +1,7 @@
 # Multi-output: one MPC track per instrument (or group)
 
 The MPC (standalone, OS 3.10.x) only sends the first stereo pair of a plugin to its track; outputs 3..N are discarded
-(SDK issue #48, confirmed on Live III). MPCtakt therefore carries up to **8 stereo buses** to other tracks:
+(SDK issue #48, confirmed on Live III). MPCtakt therefore carries up to **16 stereo buses** to other tracks:
 
 ```
  track 1: MPCtakt  ──shared memory──►  track 2: MPCtakt Out (Bus 1) ─► inserts, sends, Mother Ducker, volume, output
@@ -12,7 +12,7 @@ The MPC (standalone, OS 3.10.x) only sends the first stereo pair of a plugin to 
 ## Set up
 1. Install both plugins: folders `transistor2441 - VST - MPCtakt` and `transistor2441 - VST - MPCtakt Out` in `VST2 Plugins`.
 2. Track 1: a plugin track with **MPCtakt**. Choose the track number so that the Out tracks come **after** it (see "Order").
-3. Choose where each instrument goes: page **OUT** (16 knobs, Main / Bus 1..8) or the knob **Out** of the page EDIT (the
+3. Choose where each instrument goes: page **OUT** (16 knobs, Main / Bus 1..16) or the knob **Out** of the page EDIT (the
    instrument that was played last). Several instruments can share a bus (= a group).
 4. Add a plugin track per bus with **MPCtakt Out**, and set its **Bus**. No notes or sequence are needed on that track.
 5. Use the track like any other: insert effects, sends, volume, mute/solo, output.
@@ -52,4 +52,4 @@ The MPC (standalone, OS 3.10.x) only sends the first stereo pair of a plugin to 
 | 5 | Mother Ducker Input on the kick Out track, Mother Ducker on the bass/other Out track | the other track ducks with the kick |
 | 6 | Kick on Bus 1 and snare on Main, play both together | no audible flam |
 | 7 | Save, close, reload the project | routing restored, Out tracks play without touching anything |
-| 8 | 8 buses, 16 instruments at the same time | stable, no dropouts |
+| 8 | 16 buses, 16 instruments at the same time | stable, no dropouts |
