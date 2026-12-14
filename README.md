@@ -2,7 +2,7 @@
 
 Drum sampler plugin for Akai MPC standalone (target: MPC Live III), by transistor2441.
 
-**Status: PROTOTYPE 0.14** - 16 sample instruments, played by MIDI notes. Not the final product.
+**Status: PROTOTYPE 0.15** - 16 sample instruments, played by MIDI notes. Not the final product.
 
 ## What it does now
 - 16 instruments, 4 voices each, velocity, sample-accurate note-on.
@@ -41,13 +41,19 @@ debounced 300 ms) / `Both` / `Timer` (requestDisplayUpdate twice a second). Save
 Mute, Solo, Pan (L50..C..R50, balance), Choke group (Off, Grp 1..8: a hit fades the other members out in 2 ms),
 Mono (sums a stereo sample). Pages MUTE / SOLO / PAN / CHOKE / MONO, and on EDIT (Pan, Mute, Solo) / EDIT 2 (Choke, Mono).
 
-## Page WAVE handles and zoom (0.14)
-Handle rows, one handle per row: **S** (Start, above the waveform), **E** (End), **A** (end of the attack) and **D** (end of
-the decay), plus the vertical **Sus** strip right of the waveform (sustain level). A and D sit where the attack and the
-decay end in the sound (pitch and reverse included); dragging them sets Attack / Decay in ms.
-**Zoom** 1x..32x, centred on Start or End (**Zoom On**); the view follows that marker when it leaves the view. A marker
-outside the view is drawn at the edge. The page keeps one knob row: Cur Inst, Zoom, Zoom On, Release (the release depends
-on the note length in Gate mode and is not drawn; see page ENV). Default Attack is now 0 ms.
+## Pages WAVE and ENV (0.15)
+- **WAVE**: the file (red = played region), the volume envelope over it (view only), the Start / End lines.
+  Handles **S** and **E** below the picture. Knobs: Cur Inst, Start, End, Pitch, Gain, Level, Mode, Reverse.
+- **ENV**: the sound as it is played, on a time axis (backwards with Reverse), and the whole envelope with its release.
+  The release is drawn from a nominal note-off: after the decay, a plateau of 20 % of A + D (at least 50 ms); in One Shot
+  there is no release (the voice stops at the end of the region). Handles **A**, **D**, **R** below the picture; strips
+  **Sus**, **A~**, **D~**, **R~** (curves, middle = linear) on the right. Knobs: Cur Inst, A, D, S, R, A / D / R Curve.
+- Touch: each handle row / strip has its own touch surface. A handle moves only if the finger lands on it, then it follows
+  the finger. Zoom strip above each picture: finger down on the point to keep, slide right = zoom in, left = zoom out
+  (x1..x64). Strip right of the picture: slide up = taller waveform (x1..x16). The views are saved with the project.
+  Two-finger pinch is not used: on the MPC, two fingers in one touch area arrive mixed (measured by biomassa's touchProbe
+  on an MPC One G2).
+- **Gain** per instrument (-24..+24 dB, before Level and the pan); page GAIN and EDIT 2.
 
 ## Envelope (0.13)
 Own envelope (`src/tk_env.h`): exact stage times from **0 ms** (Attack 0 = full level at once), Attack / Decay / Release

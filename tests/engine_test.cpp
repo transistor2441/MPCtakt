@@ -45,7 +45,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 781, "781 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 1215, "1215 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -358,32 +358,61 @@ int main()
       r.run(4096, { noteOn(2, 127) });
       CHECK(r.peak(0, 4096) > 0.01f, "plays normally after the swaps"); }
 
-    { Rig r; settle();   // WAVE zoom and handles (0.14)
-      auto wait = [&] { std::this_thread::sleep_for(std::chrono::milliseconds(120)); };
-      auto col = [&](int c) { char id[16]; std::snprintf(id, sizeof id, "wc%03d", c); return (int)std::lround(r.p.get(r.idx(id))); };
-      r.setP("hold", 0.0f); r.setP("curInst", 15.0f); wait();                       // 3 s pad
-      r.setP("sta15", 0.5f); r.setP("end15", 1.0f); wait(); wait();
-      CHECK(std::fabs(r.p.get(r.idx("hs")) - 0.5f) < 1e-3f && std::fabs(r.p.get(r.idx("he")) - 1.0f) < 1e-3f, "handles S / E at 1x");
-      r.setP("zoom", 2.0f); wait(); wait();                                           // 4x on Start: view 0.375..0.625
-      CHECK(std::fabs(r.p.get(r.idx("hs")) - 0.5f) < 1e-3f && r.p.get(r.idx("he")) > 0.999f, "4x centred on Start: S in the middle, E pinned right (%.3f)", r.p.get(r.idx("he")));
-      int inside = 0; for (int c = 0; c < 192; ++c) if (col(c) >= 28) ++inside;
-      CHECK(inside >= 95 && inside <= 97, "4x: the right half of the view is the played region (%d columns)", inside);
-      r.setP("hs", 0.25f); wait(); wait();                                            // drag S to a quarter of the view
-      CHECK(std::fabs(r.p.get(r.idx("sta15")) - 0.4375f) < 2e-3f, "drag S in the 4x view: Start = 0.4375 (%.4f)", r.p.get(r.idx("sta15")));
-      // attack handle: Attack 300 ms on a 3 s file at 4x = 0.1 of the file = 0.4 of the view, after Start
-      r.setP("atk15", 300.0f); wait(); wait();
-      const float ha = r.p.get(r.idx("ha")), hs = r.p.get(r.idx("hs"));
-      CHECK(std::fabs((ha - hs) - 0.4f) < 0.01f, "handle A sits 300 ms after S (%.3f)", ha - hs);
-      r.setP("ha", hs + 0.2f); wait(); wait();
-      CHECK(std::fabs(r.p.get(r.idx("atk15")) - 150.0f) < 3.0f, "drag A half-way: Attack 150 ms (%.1f)", r.p.get(r.idx("atk15")));
-      r.setP("dec15", 150.0f); wait(); wait();
-      CHECK(std::fabs(r.p.get(r.idx("hd")) - (hs + 0.4f)) < 0.01f, "handle D = end of attack + decay (%.3f)", r.p.get(r.idx("hd")));
-      r.setP("hd", hs + 0.6f); wait(); wait();
-      CHECK(std::fabs(r.p.get(r.idx("dec15")) - 300.0f) < 4.0f, "drag D: Decay 300 ms (%.1f)", r.p.get(r.idx("dec15")));
-      r.setP("pit15", 12.0f); wait(); wait();
-      CHECK(std::fabs((r.p.get(r.idx("ha")) - r.p.get(r.idx("hs"))) - 0.4f) < 0.01f, "Pitch +12: the same 150 ms covers twice the file (%.3f)", r.p.get(r.idx("ha")) - r.p.get(r.idx("hs")));
-      r.setP("zoom", 0.0f); r.setP("pit15", 0.0f); wait(); wait();
-      CHECK(std::fabs(r.p.get(r.idx("hs")) - 0.4375f) < 2e-3f, "back to 1x: S at Start (%.4f)", r.p.get(r.idx("hs"))); }
+    { Rig r; settle();   // 0.15: views, touch surfaces (grab a handle to move it), page ENV, Gain
+      auto w = [&] { std::this_thread::sleep_for(std::chrono::milliseconds(40)); };
+      auto G = [&](const char* id) { return r.p.get(r.idx(id)); };
+      auto touch = [&](int pad, float x, float y) { char a[8], b[8]; std::snprintf(a, 8, "t%02dx", pad); std::snprintf(b, 8, "t%02dy", pad); r.setP(a, x); r.setP(b, y); w(); };
+      auto lift = [&](int pad) { touch(pad, 0.0f, 0.0f); };
+      r.setP("hold", 0.0f); r.setP("curInst", 15.0f); w(); w();          // 3 s stereo pad
+      r.setP("sta15", 0.5f); r.setP("end15", 1.0f); r.setP("wzoom", 4.0f); r.setP("wpos", 0.5f); w(); w();
+      CHECK(std::fabs(G("hs") - 0.5f) < 1e-3f && G("he") > 0.999f, "WAVE 4x around 0.5: S in the middle, E at the edge");
+      touch(2, 0.9f, 0.5f); touch(2, 0.7f, 0.5f); lift(2);
+      CHECK(std::fabs(G("sta15") - 0.5f) < 1e-4f, "a touch far from the S handle does not move it");
+      touch(2, 0.51f, 0.5f); touch(2, 0.26f, 0.5f); lift(2);
+      CHECK(std::fabs(G("sta15") - 0.4375f) < 2e-3f, "grab S and slide a quarter of the view: Start 0.4375 (%.4f)", G("sta15"));
+      touch(0, 0.5f, 0.5f); touch(0, 0.5f + 1.0f / 6.0f, 0.5f); lift(0);
+      CHECK(std::fabs(G("wzoom") - 8.0f) < 0.1f && std::fabs(G("wpos") - 0.5f) < 0.01f, "top strip: slide right = zoom x2 around the touched point (%.2f, %.3f)", G("wzoom"), G("wpos"));
+      touch(1, 0.3f, 0.3f); touch(1, 0.3f, 0.55f); lift(1);
+      CHECK(std::fabs(G("wyzoom") - 2.0f) < 0.05f, "right strip: slide up = waveform height x2 (%.2f)", G("wyzoom"));
+      // page ENV: region 0.4375..1 of 3 s = 1687.5 ms; A 0, D 300, R 30 -> release starts at 0 + 300 + 60 = 360 ms
+      r.setP("atk15", 300.0f); w(); w();
+      const double T = 1.05 * 1687.5;
+      CHECK(std::fabs(G("ha") - 300.0 / T) < 0.003, "handle A at 300 ms on the time axis (%.3f vs %.3f)", G("ha"), 300.0 / T);
+      CHECK(std::fabs(G("hd") - 600.0 / T) < 0.003, "handle D at A + D = 600 ms (%.3f)", G("hd"));
+      CHECK(std::fabs(G("hr") - (600.0 + 120.0 + 30.0) / T) < 0.003, "handle R at note-off + R (%.3f)", G("hr"));
+      touch(6, G("ha"), 0.5f); touch(6, G("ha") + (float)(100.0 / T), 0.5f); lift(6);
+      CHECK(std::fabs(G("atk15") - 400.0f) < 3.0f, "grab A and slide 100 ms: Attack 400 ms (%.1f)", G("atk15"));
+      CHECK(std::fabs(G("hd") - 700.0 / T) < 0.004, "D follows A (%.3f)", G("hd"));
+      touch(9, 0.5f, 1.0f); touch(9, 0.5f, 0.6f); lift(9);
+      CHECK(std::fabs(G("sus15") - 0.6f) < 0.01f, "grab Sus and slide down: Sustain 0.6 (%.2f)", G("sus15"));
+      touch(10, 0.5f, 0.5f); touch(10, 0.5f, 0.75f); lift(10);
+      CHECK(std::fabs(G("acrv15") - 0.5f) < 0.01f, "grab the A curve strip and slide up: +50 (%.2f)", G("acrv15"));
+      touch(11, 0.5f, 0.95f); touch(11, 0.5f, 0.5f); lift(11);
+      CHECK(std::fabs(G("dcrv15") - 0.5f) < 0.01f, "a touch away from the D curve handle does nothing (%.2f)", G("dcrv15"));
+      // ENV picture: Gate draws the release then nothing; One Shot holds to the end of the region
+      auto ge = [&](int c) { char id[16]; std::snprintf(id, sizeof id, "ge%03d", c); return (int)std::lround(G(id)); };
+      auto gw = [&](int c) { char id[16]; std::snprintf(id, sizeof id, "gw%03d", c); return (int)std::lround(G(id)); };
+      r.setP("mode15", 1.0f); w(); w();
+      int lastEnv = -1; for (int c = 0; c < 192; ++c) if (ge(c) > 0) lastEnv = c;
+      CHECK(std::fabs(lastEnv - (400.0 + 300.0 + 140.0 + 30.0) / T * 192.0) < 3.0, "Gate: the curve ends with the release (column %d)", lastEnv);
+      r.setP("mode15", 0.0f); w(); w();
+      lastEnv = -1; for (int c = 0; c < 192; ++c) if (ge(c) > 0) lastEnv = c;
+      CHECK(lastEnv >= 180, "One Shot: the curve holds to the end of the region (column %d)", lastEnv);
+      int playedCols = 0; for (int c = 0; c < 192; ++c) if (gw(c) >= 28) ++playedCols;
+      CHECK(std::fabs(playedCols - 192.0 / 1.05) < 3.0, "ENV waveform: the region fills the axis up to its end (%d columns)", playedCols); }
+
+    { Rig r; settle();   // Reverse on page ENV: the sound as played (the kick's attack is at the right of the file)
+      auto w = [&] { std::this_thread::sleep_for(std::chrono::milliseconds(60)); };
+      auto gw = [&](int c) { char id[16]; std::snprintf(id, sizeof id, "gw%03d", c); return (int)std::lround(r.p.get(r.idx(id))) % 28; };
+      r.setP("hold", 0.0f); r.setP("curInst", 1.0f); w(); w();
+      int f0 = 0, f1 = 0; for (int c = 0; c < 20; ++c) f0 += gw(c); for (int c = 160; c < 180; ++c) f1 += gw(c);
+      r.setP("rev01", 1.0f); w(); w();
+      int r0 = 0, r1 = 0; for (int c = 0; c < 20; ++c) r0 += gw(c); for (int c = 160; c < 180; ++c) r1 += gw(c);
+      CHECK(f0 > f1 && r1 > r0, "Reverse mirrors the ENV waveform (fwd %d>%d, rev %d<%d)", f0, f1, r0, r1); }
+
+    { Rig a; settle(); a.run(2048, { noteOn(0, 100) });
+      Rig b; settle(); b.setP("gain01", 6.0f); b.run(2048, { noteOn(0, 100) });
+      CHECK(std::fabs(b.peak(0, 2048) / a.peak(0, 2048) - 1.995f) < 0.05f, "Gain +6 dB doubles the level (x%.2f)", b.peak(0, 2048) / a.peak(0, 2048)); }
 
     { Rig r; settle();   // every Sync mode runs without crashing (host callbacks are no-ops in the test)
       for (int m = 0; m < 5; ++m) { r.setP("sync", (float)m); r.run(128, { noteOn(m, 100) }); std::this_thread::sleep_for(std::chrono::milliseconds(400)); }

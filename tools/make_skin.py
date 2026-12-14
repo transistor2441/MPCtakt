@@ -1,20 +1,18 @@
 #!/usr/bin/env python3
-"""make_skin.py - builds MPCtakt's "skins/" folder: the SDK's generated UI (from ui.json) plus the WAVE page graphics.
+"""make_skin.py - builds MPCtakt's "skins/" folder: the SDK's generated UI (from ui.json) plus the WAVE and ENV pictures.
 
 Why: the SDK's gen_ui.py makes the knob pages, but it cannot draw a waveform. This script runs gen_ui.py, then adds to
-the tab named WAVE (whose two top rows are left empty in ui.json):
-  * 192 film-strip columns: the waveform of the current instrument (bright = played region, grey = outside),
-  * 192 transparent film-strip columns on top: the volume envelope over the played region,
-  * the Start and End lines on the waveform (XYPad pucks bound to the EDIT-page Start / End parameters, not touchable),
-  * handle rows, one handle per row so a touch is never ambiguous: "S" above the waveform (Start), "E" below it (End),
-    then "A" (end of the attack) and "D" (end of the decay), and a vertical "Sus" strip right of the waveform (sustain),
-  * the handles are bound to view positions ("H Start" ...) that the plugin converts, so they follow the zoom,
-  * a header with the current instrument and its sample.
-It also fills the tab named ENV (top two rows left empty in ui.json) with the SDK's Envelope widget (ADSR), bound to
-the EDIT-page Attack / Decay / Sustain / Release and A / D / R Curve parameters: drag its handles to edit the envelope of
-the current instrument, release included.
+the tabs WAVE and ENV (their two top knob rows are left empty in ui.json):
+  * WAVE: the current instrument's file (red = played region, grey = outside), its volume envelope (amber, A/D/S),
+    the Start / End lines, handles S and E below the picture;
+  * ENV: the sound as it is played (time axis, backwards with Reverse) and the whole envelope with its release,
+    handles A / D / R below, and on the right the strips Sus and A / D / R curve;
+  * on both: a zoom strip above the picture (finger down on the point to keep, slide right to zoom in, left to zoom
+    out) and a strip right of the picture (slide up: taller waveform).
+Each handle row and strip has its own touch surface (ResetOnGestureEnd), so a touch is never ambiguous. The plugin moves
+a handle only when the finger lands on it, then the handle follows the finger.
 The picture data comes from display parameters that the plugin updates (src/MPCtakt.cpp, updateWave()).
-Technique (film-strip columns, XYPad markers, ResetOnGestureEnd touch surface) as in biomassa's driftLoop (MIT);
+Technique (film-strip columns, XYPad pucks, ResetOnGestureEnd touch surfaces) as in biomassa's driftLoop (MIT);
 this file is a new implementation.
 
 Usage (from the SDK root), whenever ui.json or the parameter list changes:
@@ -30,28 +28,32 @@ import subprocess
 import sys
 import tempfile
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
-# geometry of the WAVE page (tab area 1280 x 628; the knob rows of gen_ui start at y = 346)
-COLS, COLW = 192, 6
-WX = 64
-HY, HH = 50, 32                      # Start handle row (above the waveform)
-WY = HY + HH + 2                     # waveform
-WW, WH = COLS * COLW, 250            # 1152 x 250
-EY = WY + WH + 2                     # End handle row
-AY = EY + HH + 2                     # Attack handle row
-DY = AY + HH + 2                     # Decay handle row (ends at y 438; the WAVE page keeps only the bottom knob row)
-SX, SW = WX + WW + 14, 44            # sustain strip, right of the waveform
+# geometry of both pages (tab area 1280 x 628; the knob rows of gen_ui start at y = 346, Q-Link frames at y = 336)
+COLS, COLW = 192, 5
+GX, GW = 64, COLS * COLW             # picture: x 64..1024
+ZY, ZH = 42, 26                      # zoom strip above the picture
+GY, GH = 70, 170                     # picture
+RH = 28                              # handle rows below the picture
+ROWS_Y = [GY + GH + 2, GY + GH + 32, GY + GH + 62]   # 242, 272, 302
+YZX, YZW = GX + GW + 8, 34           # waveform-height strip right of the picture
+VX = [1078, 1128, 1178, 1228]        # ENV: y strips Sus, A curve, D curve, R curve
+VW = 40
+HW = 28                              # x handle width (and height)
+VH = 12                              # y handle height
 WLEVELS, ELEVELS = 28, 24            # must match kWLevels / kELevels in src/MPCtakt.cpp
 EFRAMES = 1 + ELEVELS * (ELEVELS + 1) // 2
-EFH = 72                             # envelope frame height in the PNG (scaled to WH on screen)
-HW = 30                              # handle width
+EFH = 72                             # envelope frame height in the PNG (scaled on screen)
 
 BG = "ff141414"
+ROWBG = "ff1a1a1a"
+STRIPBG = "ff232326"
 BRIGHT = (0xd3, 0x11, 0x45, 0xff)    # played region (MPC red)
 DIM = (0x55, 0x55, 0x5a, 0xff)       # outside the region
 ENVC = (0xff, 0xd3, 0x4a, 0xff)      # envelope (amber)
 MARK = (0xff, 0xff, 0xff, 0xff)
+CURVEC = (0x7f, 0xd4, 0xff, 0xff)    # curve handles (light blue)
 GUARD = ("Fixed/displayRange 0 1 valueRange 0 1 fineIncrement 0 coarseIncrement 0 defaultValue 0 "
          "displayString '' name '' value 0")
 FIXED_MID = ("Fixed/displayRange 0 1 valueRange 0 1 fineIncrement 0 coarseIncrement 0 defaultValue 0.5 "
@@ -139,21 +141,27 @@ def label(name, kind, handle, rect, height, colour):
 
 
 # ---- pictures -----------------------------------------------------------------------------------------------------
+def font(size):
+    try:
+        return ImageFont.load_default(size=size)
+    except Exception:
+        return None
+
+
 def make_pngs(out):
-    wave = Image.new("RGBA", (COLW, WH * 2 * WLEVELS), (0, 0, 0, 0))
+    wave = Image.new("RGBA", (COLW, GH * 2 * WLEVELS), (0, 0, 0, 0))
     d = ImageDraw.Draw(wave)
-    mid = WH // 2
+    mid = GH // 2
     for f in range(2 * WLEVELS):
         col = BRIGHT if f >= WLEVELS else DIM
         h = f % WLEVELS
         if h == 0:
             continue
         half = max(1, int(round(h / (WLEVELS - 1) * (mid - 3))))
-        y0 = f * WH
+        y0 = f * GH
         d.rectangle([0, y0 + mid - half, COLW - 2, y0 + mid + half], fill=col)
     wave.save(os.path.join(out, "tk_wave.png"))
 
-    # envelope: frame 0 empty, then one frame per segment lo..hi (a column joins its neighbours: continuous curve)
     env = Image.new("RGBA", (COLW, EFH * EFRAMES), (0, 0, 0, 0))
     d = ImageDraw.Draw(env)
     ypos = lambda lv: int(round((EFH - 2) * (1.0 - lv / (ELEVELS - 1))))
@@ -161,39 +169,116 @@ def make_pngs(out):
     for hi in range(ELEVELS):
         for lo in range(hi + 1):
             y0 = f * EFH
-            d.rectangle([1, y0 + ypos(hi), COLW - 2, y0 + ypos(lo) + 1], fill=ENVC)
+            d.rectangle([0, y0 + ypos(hi), COLW - 1, y0 + ypos(lo) + 1], fill=ENVC)
             f += 1
     env.save(os.path.join(out, "tk_env.png"))
 
-    # handles: "S" points down at the waveform, "E" points up at it
-    for name, txt, down, col in (("tk_hs.png", "S", True, MARK), ("tk_he.png", "E", False, MARK),
-                                 ("tk_ha.png", "A", False, ENVC), ("tk_hd.png", "D", False, ENVC)):
-        im = Image.new("RGBA", (HW, HH), (0, 0, 0, 0))
-        d = ImageDraw.Draw(im)
-        if down:
-            d.polygon([(0, 0), (HW - 1, 0), (HW - 1, HH - 10), (HW // 2, HH - 1), (0, HH - 10)], fill=col)
-            ty = 2
-        else:
-            d.polygon([(HW // 2, 0), (HW - 1, 9), (HW - 1, HH - 1), (0, HH - 1), (0, 9)], fill=col)
-            ty = 10
-        try:
-            from PIL import ImageFont
-            font = ImageFont.load_default(size=20)
-        except Exception:
-            font = None
-        tw = d.textlength(txt, font=font) if font else 8
-        d.text(((HW - tw) / 2, ty - 2), txt, fill=(0x14, 0x14, 0x14, 0xff), font=font)
-        im.save(os.path.join(out, name))
-    sus = Image.new("RGBA", (SW, 10), (0, 0, 0, 0))
-    ImageDraw.Draw(sus).rectangle([0, 3, SW - 1, 6], fill=ENVC)
-    ImageDraw.Draw(sus).polygon([(0, 0), (8, 5), (0, 9)], fill=ENVC)
-    sus.save(os.path.join(out, "tk_sus.png"))
-
-    Image.new("RGBA", (3, WH), MARK).save(os.path.join(out, "tk_mark.png"))
+    Image.new("RGBA", (3, GH), MARK).save(os.path.join(out, "tk_mark.png"))
     Image.new("RGBA", (2, 2), (0, 0, 0, 0)).save(os.path.join(out, "tk_none.png"))
 
+    # x handles below the picture: a tab pointing up at it, with its letter
+    for name, txt, col in (("tk_hs.png", "S", MARK), ("tk_he.png", "E", MARK), ("tk_ha.png", "A", ENVC),
+                           ("tk_hd.png", "D", ENVC), ("tk_hr.png", "R", ENVC)):
+        im = Image.new("RGBA", (HW, HW), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.polygon([(HW // 2, 0), (HW - 1, 8), (HW - 1, HW - 1), (0, HW - 1), (0, 8)], fill=col)
+        fn = font(18)
+        tw = d.textlength(txt, font=fn) if fn else 8
+        d.text(((HW - tw) / 2, 7), txt, fill=(0x14, 0x14, 0x14, 0xff), font=fn)
+        im.save(os.path.join(out, name))
+    # y handles on the right: a bar with a notch pointing left at the picture
+    for name, col in (("tk_vs.png", ENVC), ("tk_vc.png", CURVEC)):
+        im = Image.new("RGBA", (VW, VH), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.rectangle([6, 2, VW - 1, VH - 3], fill=col)
+        d.polygon([(0, VH // 2), (6, 0), (6, VH - 1)], fill=col)
+        im.save(os.path.join(out, name))
+    # zoom strips: a faint gradient with arrows, so they read as controls
+    zx = Image.new("RGBA", (GW, ZH), (0x23, 0x23, 0x26, 0xff))
+    d = ImageDraw.Draw(zx)
+    fn = font(16)
+    d.text((8, 4), "< zoom -", fill=(0x9a, 0x9a, 0x9e, 0xff), font=fn)
+    d.text((GW - 78, 4), "zoom + >", fill=(0x9a, 0x9a, 0x9e, 0xff), font=fn)
+    zx.save(os.path.join(out, "tk_zx.png"))
+    zy = Image.new("RGBA", (YZW, GH), (0x23, 0x23, 0x26, 0xff))
+    d = ImageDraw.Draw(zy)
+    d.polygon([(YZW // 2, 6), (YZW - 8, 20), (8, 20)], fill=(0x9a, 0x9a, 0x9e, 0xff))
+    d.polygon([(YZW // 2, GH - 6), (YZW - 8, GH - 20), (8, GH - 20)], fill=(0x9a, 0x9a, 0x9e, 0xff))
+    zy.save(os.path.join(out, "tk_zy.png"))
 
-# ---- main ---------------------------------------------------------------------------------------------------------
+
+# ---- the two pages -----------------------------------------------------------------------------------------------
+def rect(x, y, w, h):
+    return "%d %d %d %d" % (x, y, w, h)
+
+
+def touch_pad(prm, pad, r):
+    return xypad("touch %02d" % pad, "ResetOnGestureEnd/" + prm("T%02d X" % pad), "ResetOnGestureEnd/" + prm("T%02d Y" % pad),
+                 "tk_none.png", r)
+
+
+def picture(prm, wave_names, env_names, extra_lines):
+    """the picture, its zoom strips and the guard; extra_lines = [(handle name)] for marker lines"""
+    c = [image("zoom strip", "0", rect(GX, ZY, GW, ZH), "tk_zx.png"),
+         image("picture bg", BG, rect(GX, GY, GW, GH)),
+         image("height strip", "0", rect(YZX, GY, YZW, GH), "tk_zy.png")]
+    for k in range(COLS):
+        c.append(strip("w%03d" % k, "tk_wave.png", 2 * WLEVELS, prm(wave_names % k), rect(GX + k * COLW, GY, COLW, GH)))
+    for k in range(COLS):
+        c.append(strip("e%03d" % k, "tk_env.png", EFRAMES, prm(env_names % k), rect(GX + k * COLW, GY, COLW, GH)))
+    for i, h in enumerate(extra_lines):   # 3 px line: a pad 3 px wider than the picture puts its left edge at value * width
+        c.append(xypad("line %d" % i, prm(h), FIXED_MID, "tk_mark.png", rect(GX - 1 - i % 2, GY, GW + 3, GH)))
+    c.append(xypad("picture guard", GUARD, GUARD, "tk_none.png", rect(GX - 2, GY, GW + 4, GH)))   # the picture takes no touch
+    return c
+
+
+def x_rows(prm, rows, first_pad):
+    """rows = [(letter, handle param, image)] below the picture"""
+    c = []
+    for i, (txt, h, img) in enumerate(rows):
+        y = ROWS_Y[i]
+        c.append(image("row bg %s" % txt, ROWBG, rect(GX - HW // 2, y, GW + HW, RH)))
+        c.append(text_label("row %s" % txt, txt, rect(8, y, 50, RH)))
+        c.append(xypad("handle %s" % txt, prm(h), FIXED_MID, img, rect(GX - HW // 2, y, GW + HW, RH)))
+    for i in range(len(rows)):
+        c.append(touch_pad(prm, first_pad + i, rect(GX, ROWS_Y[i], GW, RH)))
+    return c
+
+
+def page_common(prm, first_pad):
+    return [label("inst", "Value", prm("Cur Inst"), rect(GX, 2, 600, 38), 30.0, "ffffffff"),
+            text_label("zoom label", "zoom", rect(8, ZY, 54, ZH), 20.0),
+            text_label("height label", "Y", rect(YZX + 10, ROWS_Y[0], 30, RH), 20.0)]
+
+
+def page_wave(prm):
+    c = page_common(prm, 0)
+    c += picture(prm, "WC%03d", "EC%03d", ["H Start", "H End"])
+    c += x_rows(prm, [("S", "H Start", "tk_hs.png"), ("E", "H End", "tk_he.png")], 2)
+    c.append(touch_pad(prm, 0, rect(GX, ZY, GW, ZH)))
+    c.append(touch_pad(prm, 1, rect(YZX, GY, YZW, GH)))
+    return c
+
+
+def page_env(prm):
+    c = page_common(prm, 4)
+    c += picture(prm, "GW%03d", "GE%03d", [])
+    c += x_rows(prm, [("A", "H Attack", "tk_ha.png"), ("D", "H Decay", "tk_hd.png"), ("R", "H Release", "tk_hr.png")], 6)
+    c.append(touch_pad(prm, 4, rect(GX, ZY, GW, ZH)))
+    c.append(touch_pad(prm, 5, rect(YZX, GY, YZW, GH)))
+    for i, (txt, h, img) in enumerate((("Sus", "Sustain", "tk_vs.png"), ("A~", "A Curve", "tk_vc.png"),
+                                       ("D~", "D Curve", "tk_vc.png"), ("R~", "R Curve", "tk_vc.png"))):
+        x = VX[i]
+        c.append(image("strip bg %d" % i, STRIPBG, rect(x, GY, VW, GH)))
+        if i > 0:   # the middle of a curve strip = linear
+            c.append(image("strip mid %d" % i, "ff4a4a4e", rect(x, GY + GH // 2, VW, 1)))
+        c.append(text_label("strip label %d" % i, txt, rect(x + 2, ROWS_Y[0], VW + 8, RH), 20.0))
+        # puck pad VH taller than the strip, so the puck's centre sits on value * height (1 = top)
+        c.append(xypad("strip handle %d" % i, FIXED_MID, prm(h), img, rect(x, GY - VH // 2, VW, GH + VH)))
+        c.append(touch_pad(prm, 9 + i, rect(x, GY, VW, GH)))
+    return c
+
+
 def main():
     sdk = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else ".")
     project = os.path.join(sdk, "plugins", "MPCtakt")
@@ -214,71 +299,24 @@ def main():
         tui_path = os.path.join(tmp, "TUI.json")
         tui = load_pairs(tui_path)
         tabs = get(get(tui, "pageData"), "tabs")
-        wave_tab = None
+        done = []
         for t in tabs:
-            if get(t, "tabName") == "WAVE":
-                wave_tab = t
-        if wave_tab is None:
-            sys.exit("ui.json has no page named WAVE")
-        comps = get(get(wave_tab, "componentDefinition"), "componentsData")
-
-        add = [image("wave bg", BG, "%d %d %d %d" % (WX, WY, WW, WH))]
-        add.append(label("wave inst", "Value", prm("Cur Inst"), "%d 2 600 46" % WX, 32.0, "ffffffff"))
-        for i, y in enumerate((HY, EY, AY, DY)):
-            add.append(image("handle row %d" % i, "ff1a1a1a", "%d %d %d %d" % (WX - HW // 2, y, WW + HW, HH)))
-        add.append(image("sus strip", "ff1a1a1a", "%d %d %d %d" % (SX, WY, SW, WH)))
-        for txt, y in (("S", HY), ("E", EY), ("A", AY), ("D", DY)):
-            add.append(text_label("row " + txt, txt, "4 %d 36 %d" % (y, HH)))
-        add.append(text_label("sus label", "Sus", "%d %d %d 30" % (SX - 2, WY + WH + 2, SW + 10)))
-        for c in range(COLS):
-            add.append(strip("wc%03d" % c, "tk_wave.png", 2 * WLEVELS, prm("WC%03d" % c), "%d %d %d %d" % (WX + c * COLW, WY, COLW, WH)))
-        for c in range(COLS):
-            add.append(strip("ec%03d" % c, "tk_env.png", EFRAMES, prm("EC%03d" % c), "%d %d %d %d" % (WX + c * COLW, WY, COLW, WH)))
-        # markers: a 3 px puck in a pad 3 px wider than the waveform puts the line's left edge at value * width
-        add.append(xypad("mark start", prm("H Start"), FIXED_MID, "tk_mark.png", "%d %d %d %d" % (WX - 1, WY, WW + 3, WH)))
-        add.append(xypad("mark end", prm("H End"), FIXED_MID, "tk_mark.png", "%d %d %d %d" % (WX - 2, WY, WW + 3, WH)))
-        # the waveform itself does not react to touch (a pad bound to fixed values takes the touches)
-        add.append(xypad("wave guard", GUARD, GUARD, "tk_none.png", "%d %d %d %d" % (WX - 2, WY, WW + 4, WH)))
-        # handles: a pad as wide as the waveform plus the handle, so the handle's centre sits on value * width
-        for nm, h, img, y in (("start", "H Start", "tk_hs.png", HY), ("end", "H End", "tk_he.png", EY),
-                              ("attack", "H Attack", "tk_ha.png", AY), ("decay", "H Decay", "tk_hd.png", DY)):
-            add.append(xypad("handle " + nm, prm(h), FIXED_MID, img, "%d %d %d %d" % (WX - HW // 2, y, WW + HW, HH)))
-        # sustain: a pad as tall as the waveform plus the puck, so the puck's centre sits on the curve's sustain level
-        add.append(xypad("handle sustain", FIXED_MID, prm("Sustain"), "tk_sus.png", "%d %d %d %d" % (SX, WY - 5, SW, WH + 10)))
-        comps.extend(add)
-
-        env_tab = None
-        for t in tabs:
-            if get(t, "tabName") == "ENV":
-                env_tab = t
-        if env_tab is not None:
-            ec = get(get(env_tab, "componentDefinition"), "componentsData")
-            env = Pairs([
-                ("version", 1), ("envelopeType", "ADSR"), ("envelopeStyle", "WithHeader"), ("envelopeName", "AMP ENV"),
-                ("backgroundColour", "ff141414"), ("scaleColour", "ff3a3a3a"), ("lineColour", "ffffd34a"),
-                ("fillColour", "40ffd34a"), ("highlightColour", "ffffffff"), ("lineWidth", 3), ("handleWidth", 26),
-                ("handleHeight", 26), ("handleShape", "Circle"), ("handleLineWidth", 2), ("handleLineColour", "ffffffff"),
-                ("handleFillColour", "ff1e1d1e"), ("handleTextColour", "ffffffff"), ("handleLineWidthOnPressed", 3),
-                ("handleLineColourOnPressed", "ffffffff"), ("handleFillColourOnPressed", "ffd31145"),
-                ("handleTextColourOnPressed", "ffffffff"), ("handleArrowLineColourOnPressed", "ffffffff"),
-                ("handleArrowFillColourOnPressed", "ffd31145"),
-                ("attackHandle", prm("Attack")), ("decayHandle", prm("Decay")), ("sustainHandle", prm("Sustain")),
-                ("releaseHandle", prm("Release")),
-                ("attackShapeHandle", prm("A Curve")), ("decayShapeHandle", prm("D Curve")), ("releaseShapeHandle", prm("R Curve")),
-                ("forceHideShapeHandles", False), ("forceCurveShape", 0.5), ("curveType", "Quadratic")])
-            ec.append(label("env inst", "Value", prm("Cur Inst"), "%d 2 600 46" % WX, 32.0, "ffffffff"))
-            ec.append(entry("amp env", "Envelope", env, "%d 50 %d 282" % (WX, WW)))
-            print("ENV tab: Envelope widget added")
-
+            name = get(t, "tabName")
+            if name in ("WAVE", "ENV"):
+                comps = get(get(t, "componentDefinition"), "componentsData")
+                add = page_wave(prm) if name == "WAVE" else page_env(prm)
+                comps.extend(P(add))
+                done.append("%s +%d" % (name, len(add)))
+        if len(done) != 2:
+            sys.exit("ui.json needs pages named WAVE and ENV")
         with open(tui_path, "w", encoding="utf-8") as f:
             f.write(dump(tui) + "\n")
         make_pngs(tmp)
-
         skins = os.path.join(project, "skins")
         if os.path.isdir(skins):
             shutil.rmtree(skins)
         shutil.copytree(tmp, skins)
-        print("skins/ written: %d components added to the WAVE tab" % len(add))
+        print("skins/ written: " + ", ".join(done))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

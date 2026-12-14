@@ -104,34 +104,38 @@
           "widget": "empty"
         },
         {
-          "widget": "empty"
-        },
-        {
-          "widget": "empty"
-        },
-        {
-          "widget": "empty"
-        },
-        {
-          "widget": "empty"
-        },
-        {
           "param": "Cur Inst",
           "widget": "knob"
         },
         {
-          "param": "Zoom",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Zoom On",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Release",
+          "param": "Start",
           "widget": "knob"
+        },
+        {
+          "param": "End",
+          "widget": "knob"
+        },
+        {
+          "param": "Pitch",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain",
+          "widget": "knob"
+        },
+        {
+          "param": "Level",
+          "widget": "knob"
+        },
+        {
+          "param": "Mode",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Reverse",
+          "widget": "knob",
+          "overlay": "menu"
         }
       ]
     },
@@ -163,6 +167,10 @@
           "widget": "empty"
         },
         {
+          "param": "Cur Inst",
+          "widget": "knob"
+        },
+        {
           "param": "Attack",
           "widget": "knob"
         },
@@ -189,10 +197,6 @@
         {
           "param": "R Curve",
           "widget": "knob"
-        },
-        {
-          "param": "Cur Inst",
-          "widget": "knob"
         }
       ]
     },
@@ -214,7 +218,8 @@
           "overlay": "menu"
         },
         {
-          "widget": "empty"
+          "param": "Gain",
+          "widget": "knob"
         },
         {
           "param": "A Curve",
@@ -1613,6 +1618,75 @@
           "param": "Mono 16",
           "widget": "knob",
           "overlay": "menu"
+        }
+      ]
+    },
+    {
+      "name": "GAIN",
+      "controls": [
+        {
+          "param": "Gain 01",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 02",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 03",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 04",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 05",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 06",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 07",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 08",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 09",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 10",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 11",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 12",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 13",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 14",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 15",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 16",
+          "widget": "knob"
         }
       ]
     }

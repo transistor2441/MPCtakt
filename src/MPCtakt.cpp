@@ -1,4 +1,4 @@
-// MPCtakt - PROTOTYPE 0.14: 16-instrument sample player with a "current instrument" editor page.
+// MPCtakt - PROTOTYPE 0.15: 16-instrument sample player with a "current instrument" editor page.
 //
 // Goals of this prototype (see docs/phase0.md):
 //   * validate the audio engine design on the MPC: 16 instruments, polyphony, velocity,
@@ -98,13 +98,28 @@ inline int cidx(Curve c, int inst) { return kCurveBase + (int)c * 16 + inst; }
 constexpr int kECurve    = kCurveBase + kNumCurves * 16;   // 772..774: EDIT mirrors
 // 0.14: page WAVE zoom and handles (the handles are view positions 0..1 that the worker converts both ways)
 constexpr int kZoom      = kECurve + kNumCurves;            // 775: 1x .. 32x
-constexpr int kZoomOn    = kZoom + 1;                       // 776: zoom centred on Start / End
+[[maybe_unused]] constexpr int kZoomOn = kZoom + 1;                       // 776: zoom centred on Start / End
 constexpr int kHS        = kZoom + 2;                       // 777: handle S (Start), view position
 [[maybe_unused]] constexpr int kHE = kZoom + 3;                       // 778: handle E (End)
 [[maybe_unused]] constexpr int kHA = kZoom + 4;                       // 779: handle A (end of the attack)
 [[maybe_unused]] constexpr int kHD = kZoom + 5;                       // 780: handle D (end of the decay)
-constexpr int kNumParams = kZoom + 6;
-constexpr int kSyncCount = 11 + 1 + 5 + 3;                  // settings mirrored by the EDIT page: 11 pages + Out + 5 extras + 3 curves
+// 0.15: Gain per instrument, two pictures (WAVE: file, ENV: time) with their views, touch surfaces, ENV columns.
+// (kZoom / kZoomOn of 0.14 are kept for saved projects but no longer used.)
+constexpr int kGainBase  = kZoom + 6;                       // 781..796: Gain 01..16 (dB, before Level)
+constexpr int kEGain     = kGainBase + kInst;               // 797: EDIT mirror of Gain
+constexpr int kWZoom     = kEGain + 1;                      // 798: WAVE zoom x (1..64)
+constexpr int kWPos      = kWZoom + 1;                      // 799: WAVE view centre (fraction of the file)
+constexpr int kWYZoom    = kWPos + 1;                       // 800: WAVE zoom y (1..16)
+constexpr int kEZoom     = kWYZoom + 1;                     // 801: ENV zoom x
+constexpr int kEPos      = kEZoom + 1;                      // 802: ENV view centre (fraction of the time span)
+constexpr int kEYZoom    = kEPos + 1;                       // 803: ENV zoom y (waveform only)
+constexpr int kHR        = kEYZoom + 1;                     // 804: handle R (end of the release), ENV view position
+constexpr int kTouchPads = 13;                              // WAVE: zoom x, zoom y, S, E; ENV: zoom x, zoom y, A, D, R, Sus, A/D/R curve
+constexpr int kTouch0    = kHR + 1;                         // 805..830: touch X / Y per surface (ResetOnGestureEnd)
+constexpr int kEGWave0   = kTouch0 + 2 * kTouchPads;        // 831..1022: ENV page waveform columns
+constexpr int kEGEnv0    = kEGWave0 + kWCols;               // 1023..1214: ENV page envelope columns
+constexpr int kNumParams = kEGEnv0 + kWCols;
+constexpr int kSyncCount = 11 + 1 + 5 + 3 + 1;              // settings mirrored by the EDIT page: 11 pages + Out + 5 extras + 3 curves + Gain
 constexpr int kMaxBlock  = 1024;                            // largest block routed to buses (hosts use 32..512)
 inline int pidx(Page p, int inst) { return kPageBase + (int)p * kInst + inst; }
 inline int eidx(Page p) { return kEditBase + 1 + (int)p; }  // editor proxy of a setting
@@ -115,14 +130,16 @@ inline int realIdx(int j, int inst)
     if (j < kNumPages) return pidx((Page)j, inst);
     if (j == kNumPages) return kOutBase + inst;
     if (j < kNumPages + 6) return kAlign + 13 + (j - kNumPages - 1) * 16 + inst;            // extras
-    return kCurveBase + (j - kNumPages - 6) * 16 + inst;                                       // curves
+    if (j < kNumPages + 9) return kCurveBase + (j - kNumPages - 6) * 16 + inst;              // curves
+    return kGainBase + inst;                                                                   // gain
 }
 inline int proxyIdx(int j)
 {
     if (j < kNumPages) return eidx((Page)j);
     if (j == kNumPages) return kEOut;
     if (j < kNumPages + 6) return kAlign + 13 + 5 * 16 + (j - kNumPages - 1);
-    return kECurve + (j - kNumPages - 6);                                                      // curve mirrors
+    if (j < kNumPages + 9) return kECurve + (j - kNumPages - 6);                             // curve mirrors
+    return kEGain;
 }
 
 const char* const kPageShort[kNumPages] = { "Sample", "Level", "Pitch", "Start", "End", "Attack", "Decay",
@@ -265,6 +282,27 @@ public:
             disp(mpc::floatParam("he", "H End", 0.0f, 1.0f, 1.0f, "", 4));
             disp(mpc::floatParam("ha", "H Attack", 0.0f, 1.0f, 0.0f, "", 4));
             disp(mpc::floatParam("hd", "H Decay", 0.0f, 1.0f, 0.0f, "", 4));
+            for (int i = 0; i < kInst; ++i)
+            {
+                char id[24], nm[24]; std::snprintf(id, sizeof id, "gain%02d", i + 1); std::snprintf(nm, sizeof nm, "Gain %02d", i + 1);
+                addParam(mpc::floatParam(id, nm, -24.0f, 24.0f, 0.0f, "dB", 1));
+            }
+            addParam(mpc::floatParam("e_gain", "Gain", -24.0f, 24.0f, 0.0f, "dB", 1));
+            { mpc::Param q = mpc::logParam("wzoom", "W Zoom", 1.0f, 64.0f, 1.0f, "x", 1); q.automatable = false; addParam(q); }
+            { mpc::Param q = mpc::floatParam("wpos", "W Pos", 0.0f, 1.0f, 0.5f, "", 4); q.automatable = false; addParam(q); }
+            { mpc::Param q = mpc::logParam("wyzoom", "W Y Zoom", 1.0f, 16.0f, 1.0f, "x", 1); q.automatable = false; addParam(q); }
+            { mpc::Param q = mpc::logParam("ezoom", "E Zoom", 1.0f, 64.0f, 1.0f, "x", 1); q.automatable = false; addParam(q); }
+            { mpc::Param q = mpc::floatParam("epos", "E Pos", 0.0f, 1.0f, 0.5f, "", 4); q.automatable = false; addParam(q); }
+            { mpc::Param q = mpc::logParam("eyzoom", "E Y Zoom", 1.0f, 16.0f, 1.0f, "x", 1); q.automatable = false; addParam(q); }
+            disp(mpc::floatParam("hr", "H Release", 0.0f, 1.0f, 0.0f, "", 4));
+            for (int t = 0; t < kTouchPads; ++t)
+            {
+                char id[16], nm[16];
+                std::snprintf(id, sizeof id, "t%02dx", t); std::snprintf(nm, sizeof nm, "T%02d X", t); disp(mpc::floatParam(id, nm, 0.0f, 1.0f, 0.0f, "", 4));
+                std::snprintf(id, sizeof id, "t%02dy", t); std::snprintf(nm, sizeof nm, "T%02d Y", t); disp(mpc::floatParam(id, nm, 0.0f, 1.0f, 0.0f, "", 4));
+            }
+            for (int c = 0; c < kWCols; ++c) { char id[16], nm[16]; std::snprintf(id, sizeof id, "gw%03d", c); std::snprintf(nm, sizeof nm, "GW%03d", c); disp(mpc::intParam(id, nm, 0, 2 * kWLevels - 1, 0)); }
+            for (int c = 0; c < kWCols; ++c) { char id[16], nm[16]; std::snprintf(id, sizeof id, "ge%03d", c); std::snprintf(nm, sizeof nm, "GE%03d", c); disp(mpc::intParam(id, nm, 0, kEFrames - 1, 0)); }
         }
 
         bus_ = tktbus::open();
@@ -318,6 +356,14 @@ public:
     // Custom value text (read by the MPC once when the page is opened).
     bool formatValue(int index, float plain, std::string& out) override
     {
+        if ((index >= kGainBase && index < kGainBase + kInst) || index == kEGain)
+        {
+            char b[16]; std::snprintf(b, sizeof b, "%+.1f dB", plain); out = b; return true;
+        }
+        if (index == kWZoom || index == kWYZoom || index == kEZoom || index == kEYZoom)
+        {
+            char b[16]; std::snprintf(b, sizeof b, "x%.1f", plain); out = b; return true;
+        }
         if ((index >= kCurveBase && index < kECurve + kNumCurves))
         {
             const int v = (int)std::lround(plain * 100.0f);
@@ -504,7 +550,7 @@ private:
         mpc::PluginInfo info;
         info.name = "MPCtakt"; info.vendor = "transistor2441";
         info.uniqueId = MPC_FOURCC(kUid[0], kUid[1], kUid[2], kUid[3]);
-        info.version = 14000; info.isInstrument = true;
+        info.version = 15000; info.isInstrument = true;
         info.numInputs = 0; info.numOutputs = 2; info.tailSamples = 0;
         return info;
     }
@@ -601,7 +647,7 @@ private:
             for (size_t k = 0; k < retired_.size();)
             {
                 const bool old = now - retired_[k].second > std::chrono::seconds(2);
-                if (old && retired_[k].first->refs.load() == 0) { if (retired_[k].first == peakSample_) peakSample_ = nullptr; if (retired_[k].first == waveSample_) waveSample_ = reinterpret_cast<const Sample*>(1); delete retired_[k].first; retired_.erase(retired_.begin() + (long)k); }
+                if (old && retired_[k].first->refs.load() == 0) { if (retired_[k].first == peakSample_) peakSample_ = nullptr; if (retired_[k].first == pwSample_) pwSample_ = nullptr; if (retired_[k].first == peSample_) peSample_ = nullptr; if (retired_[k].first == graphSample_) graphSample_ = reinterpret_cast<const Sample*>(1); if (retired_[k].first == waveSample_) waveSample_ = reinterpret_cast<const Sample*>(1); delete retired_[k].first; retired_.erase(retired_.begin() + (long)k); }
                 else ++k;
             }
             {
@@ -636,8 +682,7 @@ private:
             for (int j = 0; j < kSyncCount; ++j) lastProxy[j] = getNormalised(proxyIdx(j));
             pendingPad_.store(-1, std::memory_order_release);
             for (int k = 0; k < kInst; ++k) lastRev_[k] = get(pidx(pReverse, k)) >= 0.5f;
-            for (int h = 0; h < 4; ++h) hLast_[h] = get(kHS + h);
-            handlesFromLoad_ = true;
+            for (int t = 0; t < kTouchPads; ++t) { touchArmed_[t] = false; touch_[t] = Touch(); }
             waveFromLoad_ = true;
             return;
         }
@@ -727,191 +772,253 @@ private:
     }
 
     // ---- page WAVE (worker thread) ------------------------------------------------------------
-    // ---- page WAVE (worker thread, under stateMutex_) ------------------------------------------
-    // The view is a part of the file (zoom), [v0, v1) in fractions of the file. The handles S / E / A / D are view
-    // positions 0..1: when the user drags one, it is converted into Start / End / Attack / Decay of the current instrument;
-    // when those change elsewhere, the handles are moved to match.
+    // ---- pages WAVE and ENV (worker thread, under stateMutex_) ---------------------------------
+    //
+    // WAVE: x = position in the file (fraction 0..1); the played region in red, the envelope (A/D/S) in amber.
+    //       Handles S / E below the graph. ENV: x = time since the note started (ms); the region as it is played
+    //       (backwards with Reverse), the whole envelope with its release; handles A / D / R below, Sus and the three
+    //       curves on the right. Release is drawn from a nominal note-off point (see relStartMs).
+    // Every view is set by parameters (zoom x, centre, zoom y), so a saved project shows the same picture.
+    // Touch: every handle row / strip has its own touch surface (ResetOnGestureEnd). A handle moves only when the finger
+    // goes down ON it; then it follows the finger (relative move). Zoom strips: finger down = the point to keep, slide
+    // right (top strip) or up (right strip) to zoom in.
+
+    struct EnvShape { double a, d, s, r, ac, dc, rc, relStart, regionMs; bool oneShot; };
+
+    static double envLevelAt(const EnvShape& e, double t)
+    {
+        auto lvlHeld = [&](double u) {
+            if (u < e.a) return (double)tk::Env::shape((float)(u / e.a), (float)e.ac);
+            if (u < e.a + e.d) return 1.0 - (1.0 - e.s) * tk::Env::shape((float)((u - e.a) / e.d), (float)e.dc);
+            return e.s; };
+        if (t < 0.0) return 0.0;
+        if (e.oneShot || t < e.relStart) return lvlHeld(t);
+        const double l0 = lvlHeld(e.relStart);
+        if (e.r <= 0.0) return 0.0;
+        if (t >= e.relStart + e.r) return 0.0;
+        return l0 * (1.0 - tk::Env::shape((float)((t - e.relStart) / e.r), (float)e.rc));
+    }
+
+    EnvShape envOf(int ci, double regionMs) const
+    {
+        EnvShape e;
+        e.a = get(pidx(pAttack, ci)); e.d = get(pidx(pDecay, ci)); e.s = get(pidx(pSustain, ci)); e.r = get(pidx(pRelease, ci));
+        e.ac = get(cidx(cAttack, ci)); e.dc = get(cidx(cDecay, ci)); e.rc = get(cidx(cRelease, ci));
+        e.oneShot = get(pidx(pMode, ci)) < 0.5f;
+        e.relStart = relStartMs(e.a, e.d);
+        e.regionMs = regionMs;
+        return e;
+    }
+    // Nominal note-off on page ENV: after the decay, a sustain plateau of 20 % of A + D (at least 50 ms).
+    static double relStartMs(double a, double d) { return a + d + std::max(50.0, 0.2 * (a + d)); }
+
+    struct Region { double a, b, playStart, dir, inc, F, outMs; };
+    Region regionOf(int ci, const Sample* sm) const
+    {
+        Region g;
+        g.F = sm && sm->frames > 1 ? (double)sm->frames : 1.0;
+        const double st = std::min(std::max((double)get(pidx(pStart, ci)), 0.0), 1.0), en = std::min(std::max((double)get(pidx(pEnd, ci)), 0.0), 1.0);
+        g.a = std::min(st, en); g.b = std::max(st, en);
+        const bool rev = get(pidx(pReverse, ci)) >= 0.5f;
+        g.dir = rev ? -1.0 : 1.0;
+        g.playStart = rev ? g.b : g.a;
+        g.inc = std::pow(2.0, (double)get(pidx(pPitch, ci)) / 12.0);
+        g.outMs = (g.b - g.a) * g.F / g.inc / 44.1;
+        return g;
+    }
+    // ENV time axis length: the region and the whole envelope, plus 5 %; frozen while a handle is held.
+    double envSpanMs(const EnvShape& e, double regionMs) const
+    {
+        return 1.05 * std::max({ regionMs, e.oneShot ? e.a + e.d : e.relStart + e.r, 20.0 });
+    }
+
+    void viewOf(int zoomP, int posP, double& v0, double& vw) const
+    {
+        const double z = std::min(64.0, std::max(1.0, (double)get(zoomP)));
+        vw = 1.0 / z;
+        v0 = std::min(std::max((double)get(posP) - vw / 2.0, 0.0), 1.0 - vw);
+    }
+    void setView(int zoomP, int posP, double z, double v0)
+    {
+        z = std::min(64.0, std::max(1.0, z));
+        const double vw = 1.0 / z;
+        v0 = std::min(std::max(v0, 0.0), 1.0 - vw);
+        setPlain(zoomP, (float)z); setPlain(posP, (float)(v0 + vw / 2.0));
+        notifyHostParameterChanged(zoomP); notifyHostParameterChanged(posP);
+    }
+
+    // touch surfaces: returns true while a finger is down; t.x / t.y = finger, t.pressed on the first pass
+    struct Touch { bool down = false, pressed = false, grabbed = false; float x = 0, y = 0, x0 = 0, y0 = 0, h0 = 0; double z0 = 0, v00 = 0, p0 = 0; };
+    void readTouch(int pad, Touch& t)
+    {
+        const float x = get(kTouch0 + 2 * pad), y = get(kTouch0 + 2 * pad + 1);
+        const bool down = (x > 0.0f || y > 0.0f) && touchArmed_[pad];
+        if (!(x > 0.0f || y > 0.0f)) touchArmed_[pad] = true;   // a value restored by a load is not a finger
+        t.pressed = down && !t.down;
+        if (!down) t.grabbed = false;
+        t.down = down; t.x = x; t.y = y;
+        if (t.pressed) { t.x0 = x; t.y0 = y; }
+    }
+    static constexpr float kGrabX = 0.03f, kGrabY = 0.12f;   // how close (fraction of the row / strip) a finger must land
+
+    // x handle row: handle at view position hx (0..1); returns the new view position while dragged, else -1
+    double dragX(Touch& t, double hx)
+    {
+        if (t.pressed) { t.grabbed = std::fabs(t.x - hx) <= kGrabX; t.h0 = (float)hx; }
+        if (!t.down || !t.grabbed) return -1.0;
+        return std::min(1.0, std::max(0.0, (double)t.h0 + (t.x - t.x0)));
+    }
+    // y strip: handle at value hy (0..1, 1 = top); returns the new value while dragged, else -1
+    double dragY(Touch& t, double hy)
+    {
+        if (t.pressed) { t.grabbed = std::fabs(t.y - hy) <= kGrabY; t.h0 = (float)hy; }
+        if (!t.down || !t.grabbed) return -1.0;
+        return std::min(1.0, std::max(0.0, (double)t.h0 + (t.y - t.y0)));
+    }
+    // zoom strip x: keeps the point under the first touch where it was; slide right = zoom in
+    void zoomX(Touch& t, int zoomP, int posP)
+    {
+        double v0, vw; viewOf(zoomP, posP, v0, vw);
+        if (t.pressed) { t.z0 = 1.0 / vw; t.p0 = v0 + t.x * vw; t.grabbed = true; }
+        if (!t.down || !t.grabbed) return;
+        const double z = t.z0 * std::pow(2.0, (t.x - t.x0) * 6.0);
+        const double nz = std::min(64.0, std::max(1.0, z));
+        setView(zoomP, posP, nz, t.p0 - t.x0 / nz);
+    }
+    void zoomY(Touch& t, int yzP)
+    {
+        if (t.pressed) { t.z0 = get(yzP); t.grabbed = true; }
+        if (!t.down || !t.grabbed) return;
+        setPlain(yzP, (float)std::min(16.0, std::max(1.0, t.z0 * std::pow(2.0, (t.y - t.y0) * 4.0))));
+        notifyHostParameterChanged(yzP);
+    }
+
+    void setHandle(int index, double x)
+    {
+        const float v = (float)std::min(1.0, std::max(0.0, x));
+        if (std::fabs(get(index) - v) > 1e-5f) { set(index, v); notifyHostParameterChanged(index); }
+    }
+
     void updateWave(std::chrono::steady_clock::time_point now)
     {
         const int ci = std::min(std::max(curInst_.load(), 0), kInst - 1);
         const Sample* sm = published_[ci].load(std::memory_order_acquire);
-        const double F = sm && sm->frames > 1 ? (double)sm->frames : 1.0;
-        const bool rev = get(pidx(pReverse, ci)) >= 0.5f;
-        const double inc = std::pow(2.0, (double)get(pidx(pPitch, ci)) / 12.0);
-        const double dir = rev ? -1.0 : 1.0;
-        const double fracPerMs = 44.1 * inc / F;                               // file fraction per millisecond of output
-        auto playStartOf = [&](double s, double e) { return rev ? std::max(s, e) : std::min(s, e); };   // where playing begins
-
-        // 1. handles dragged by the user -> parameters
-        bool dragged = false;
-        if (!handlesFromLoad_)
-        {
-            const double w = v1_ - v0_;
-            for (int h = 0; h < 4; ++h)
-            {
-                const float x = get(kHS + h);
-                if (x == hLast_[h]) continue;
-                hLast_[h] = x; dragged = true; lastDrag_ = now;
-                const double pos = v0_ + (double)x * w;
-                const double ps = playStartOf(get(pidx(pStart, ci)), get(pidx(pEnd, ci)));
-                if (h == 0) setPlain(pidx(pStart, ci), (float)pos);
-                else if (h == 1) setPlain(pidx(pEnd, ci), (float)pos);
-                else if (h == 2) setPlain(pidx(pAttack, ci), (float)std::max(0.0, dir * (pos - ps) / fracPerMs));
-                else
-                {
-                    const double aEnd = ps + dir * get(pidx(pAttack, ci)) * fracPerMs;
-                    setPlain(pidx(pDecay, ci), (float)std::max(0.0, dir * (pos - aEnd) / fracPerMs));
-                }
-            }
-        }
 
         if (waveFromLoad_)
         {
-            // After a state load: take the view, the picture and the handles as they are (nothing is rewritten),
-            // unless the sample itself changes (then everything is recomputed as usual).
+            // After a state load: take the picture and the handles as they are; recompute only when something changes.
             waveFromLoad_ = false;
-            viewZoom_ = std::min(std::max((int)std::lround(get(kZoom)), 0), 5); viewOn_ = (int)std::lround(get(kZoomOn));
-            viewInst_ = ci; viewSample_ = sm; waveSample_ = sm;
-            float k2[15] = { (float)ci, get(pidx(pStart, ci)), get(pidx(pEnd, ci)), get(pidx(pReverse, ci)), get(pidx(pPitch, ci)),
-                             get(pidx(pAttack, ci)), get(pidx(pDecay, ci)), get(pidx(pSustain, ci)), get(pidx(pRelease, ci)), get(pidx(pMode, ci)),
-                             get(cidx(cAttack, ci)), get(cidx(cDecay, ci)), get(cidx(cRelease, ci)), (float)v0_, (float)v1_ };
-            for (int i = 0; i < 15; ++i) waveKey_[i] = k2[i];
+            for (int g = 0; g < 2; ++g) { graphKey_[g].clear(); graphKey_[g].push_back(-1.0); }
             for (int c = 0; c < kWCols; ++c)
             {
-                shownCol_[c] = wantWave_[c] = (int)std::lround(get(kWaveCol0 + c));
-                shownCol_[kWCols + c] = wantEnv_[c] = (int)std::lround(get(kEnvCol0 + c));
+                shownCol_[c] = (int)std::lround(get(kWaveCol0 + c)); shownCol_[kWCols + c] = (int)std::lround(get(kEnvCol0 + c));
+                shownEnvG_[c] = (int)std::lround(get(kEGWave0 + c)); shownEnvG_[kWCols + c] = (int)std::lround(get(kEGEnv0 + c));
             }
-            lastDrag_ = now;
+            loadKeyPending_ = true;
             return;
         }
 
-        // 2. the view: whole file at 1x, else centred on Start or End, moved only when that marker leaves it
-        const int zi = std::min(std::max((int)std::lround(get(kZoom)), 0), 5);
-        const int on = (int)std::lround(get(kZoomOn));
-        const double nw = 1.0 / (double)(1 << zi);
-        const double focus = on == 0 ? (double)get(pidx(pStart, ci)) : (double)get(pidx(pEnd, ci));
-        const bool viewInputs = zi != viewZoom_ || on != viewOn_ || ci != viewInst_ || sm != viewSample_;
-        const bool outside = focus < v0_ + 0.05 * nw || focus > v0_ + 0.95 * nw;
-        if (viewInputs || (outside && !dragged && now - lastDrag_ > std::chrono::milliseconds(400)))
-        {
-            v0_ = std::min(std::max(focus - nw / 2.0, 0.0), 1.0 - nw); v1_ = v0_ + nw;
-            viewZoom_ = zi; viewOn_ = on; viewInst_ = ci; viewSample_ = sm;
-        }
+        Region g = regionOf(ci, sm);
+        EnvShape e = envOf(ci, g.outMs);
+        const double fracPerMs = 44.1 * g.inc / g.F;
 
-        // 3. parameters -> handles (only when something they depend on changed, so a loaded state is left alone)
+        // ---- touches, page WAVE ----
+        for (int p = 0; p < kTouchPads; ++p) readTouch(p, touch_[p]);
+        zoomX(touch_[0], kWZoom, kWPos);
+        zoomY(touch_[1], kWYZoom);
         {
-            const double vw = v1_ - v0_;
-            const double s2 = (double)get(pidx(pStart, ci)), e2 = (double)get(pidx(pEnd, ci));
-            const double ps2 = playStartOf(s2, e2);
-            const double aEnd = ps2 + dir * get(pidx(pAttack, ci)) * fracPerMs;
-            const double dEnd = aEnd + dir * get(pidx(pDecay, ci)) * fracPerMs;
-            const double pos[4] = { s2, e2, aEnd, dEnd };
-            const float hkey[8] = { (float)ci, (float)v0_, (float)v1_, (float)s2, (float)e2, (float)aEnd, (float)dEnd, (float)F };
-            bool same = true; for (int i = 0; i < 8; ++i) same = same && hkey[i] == handleKey_[i];
-            if (handlesFromLoad_) { for (int i = 0; i < 8; ++i) handleKey_[i] = hkey[i]; handlesFromLoad_ = false; same = true; }
-            if (!same)
+            double v0, vw; viewOf(kWZoom, kWPos, v0, vw);
+            const double hs = (get(pidx(pStart, ci)) - v0) / vw, he = (get(pidx(pEnd, ci)) - v0) / vw;
+            const double ns = dragX(touch_[2], hs), ne = dragX(touch_[3], he);
+            if (ns >= 0.0) setPlain(pidx(pStart, ci), (float)(v0 + ns * vw));
+            if (ne >= 0.0) setPlain(pidx(pEnd, ci), (float)(v0 + ne * vw));
+        }
+        // ---- touches, page ENV (time axis frozen while an x handle is held) ----
+        zoomY(touch_[5], kEYZoom);
+        g = regionOf(ci, sm); e = envOf(ci, g.outMs);
+        const bool holding = touch_[6].grabbed || touch_[7].grabbed || touch_[8].grabbed || touch_[4].grabbed;
+        if (!holding || envSpan_ <= 0.0) envSpan_ = envSpanMs(e, g.outMs);
+        zoomX(touch_[4], kEZoom, kEPos);
+        {
+            double v0, vw; viewOf(kEZoom, kEPos, v0, vw);
+            const double T = envSpan_;
+            auto toX = [&](double ms) { return (ms / T - v0) / vw; };
+            auto toMs = [&](double x) { return (v0 + x * vw) * T; };
+            const double na = dragX(touch_[6], toX(e.a));
+            if (na >= 0.0) { setPlain(pidx(pAttack, ci), (float)std::max(0.0, toMs(na))); e = envOf(ci, g.outMs); }
+            const double nd = dragX(touch_[7], toX(e.a + e.d));
+            if (nd >= 0.0) { setPlain(pidx(pDecay, ci), (float)std::max(0.0, toMs(nd) - e.a)); e = envOf(ci, g.outMs); }
+            const double nr = dragX(touch_[8], toX(e.relStart + e.r));
+            if (nr >= 0.0) { setPlain(pidx(pRelease, ci), (float)std::max(0.0, toMs(nr) - e.relStart)); e = envOf(ci, g.outMs); }
+            const double ns = dragY(touch_[9], e.s);
+            if (ns >= 0.0) setPlain(pidx(pSustain, ci), (float)ns);
+            const int cp[3] = { cidx(cAttack, ci), cidx(cDecay, ci), cidx(cRelease, ci) };
+            for (int k = 0; k < 3; ++k)
             {
-                for (int i = 0; i < 8; ++i) handleKey_[i] = hkey[i];
-                for (int h = 0; h < 4; ++h)
-                {
-                    const float x = (float)std::min(1.0, std::max(0.0, (pos[h] - v0_) / vw));
-                    if (std::fabs(x - hLast_[h]) > 1e-5f) { hLast_[h] = x; set(kHS + h, x); notifyHostParameterChanged(kHS + h); }
-                }
+                const double nc = dragY(touch_[10 + k], (get(cp[k]) + 1.0) * 0.5);
+                if (nc >= 0.0) setPlain(cp[k], (float)(nc * 2.0 - 1.0));
             }
         }
+        (void)fracPerMs; (void)now;
 
-        // 4. waveform and envelope columns
-        float key[15] = { (float)ci, get(pidx(pStart, ci)), get(pidx(pEnd, ci)), get(pidx(pReverse, ci)), get(pidx(pPitch, ci)),
-                          get(pidx(pAttack, ci)), get(pidx(pDecay, ci)), get(pidx(pSustain, ci)), get(pidx(pRelease, ci)), get(pidx(pMode, ci)),
-                          get(cidx(cAttack, ci)), get(cidx(cDecay, ci)), get(cidx(cRelease, ci)), (float)v0_, (float)v1_ };
-        bool same = sm == waveSample_;
-        for (int i = 0; i < 15; ++i) same = same && key[i] == waveKey_[i];
-        if (!same && now - lastWaveCalc_ > std::chrono::milliseconds(12))
+        // ---- handle positions (display) ----
+        g = regionOf(ci, sm); e = envOf(ci, g.outMs);
         {
-            lastWaveCalc_ = now; waveSample_ = sm;
-            for (int i = 0; i < 15; ++i) waveKey_[i] = key[i];
-            computeWave(sm, ci);
+            double v0, vw; viewOf(kWZoom, kWPos, v0, vw);
+            setHandle(kHS, (get(pidx(pStart, ci)) - v0) / vw);
+            setHandle(kHE, (get(pidx(pEnd, ci)) - v0) / vw);
+            double w0, ww; viewOf(kEZoom, kEPos, w0, ww);
+            const double T = envSpan_;
+            setHandle(kHA, (e.a / T - w0) / ww);
+            setHandle(kHD, ((e.a + e.d) / T - w0) / ww);
+            setHandle(kHR, ((e.relStart + e.r) / T - w0) / ww);
         }
-        int budget = 2 * kWCols;   // everything that changed, at once
-        for (int i = 0; i < 2 * kWCols && budget > 0; ++i)
+
+        // ---- the two pictures ----
+        const float yzW = get(kWYZoom), yzE = get(kEYZoom);
+        double v0, vw; viewOf(kWZoom, kWPos, v0, vw);
+        double w0, ww; viewOf(kEZoom, kEPos, w0, ww);
+        std::vector<double> kw = { (double)ci, g.a, g.b, g.dir, g.inc, e.a, e.d, e.s, e.ac, e.dc, (double)e.oneShot, v0, vw, yzW };
+        std::vector<double> ke = { (double)ci, g.a, g.b, g.dir, g.inc, e.a, e.d, e.s, e.r, e.ac, e.dc, e.rc, (double)e.oneShot, w0, ww, yzE, envSpan_ };
+        if (loadKeyPending_) { graphKey_[0] = kw; graphKey_[1] = ke; graphSample_ = sm; loadKeyPending_ = false; }
+        const bool sampleChanged = sm != graphSample_;
+        if ((sampleChanged || kw != graphKey_[0]) && now - lastWaveCalc_ > std::chrono::milliseconds(12))
         {
-            const int c = (waveCursor_ + i) % (2 * kWCols);
-            const int idx = c < kWCols ? kWaveCol0 + c : kEnvCol0 + (c - kWCols);
-            const int want = c < kWCols ? wantWave_[c] : wantEnv_[c - kWCols];
-            if (want != shownCol_[c]) { shownCol_[c] = want; set(idx, (float)want); notifyHostParameterChanged(idx); --budget; waveCursor_ = (c + 1) % (2 * kWCols); }
+            graphKey_[0] = kw; computeWavePage(sm, g, e, v0, vw, yzW);
+            lastWaveCalc_ = now;
         }
+        if ((sampleChanged || ke != graphKey_[1]) && now - lastEnvCalc_ > std::chrono::milliseconds(12))
+        {
+            graphKey_[1] = ke; computeEnvPage(sm, g, e, w0, ww, yzE, envSpan_);
+            lastEnvCalc_ = now;
+        }
+        if (sampleChanged && graphKey_[0] == kw && graphKey_[1] == ke) graphSample_ = sm;
+
+        // ---- report the columns that changed ----
+        auto push = [&](int base, int n, const int* want, int* shown) {
+            for (int c = 0; c < n; ++c)
+                if (want[c] != shown[c]) { shown[c] = want[c]; set(base + c, (float)want[c]); notifyHostParameterChanged(base + c); }
+        };
+        push(kWaveCol0, kWCols, wantWave_, shownCol_);
+        push(kEnvCol0, kWCols, wantEnv_, shownCol_ + kWCols);
+        push(kEGWave0, kWCols, wantEGWave_, shownEnvG_);
+        push(kEGEnv0, kWCols, wantEGEnv_, shownEnvG_ + kWCols);
     }
 
     void setPlain(int index, float plain) { set(index, std::min(param(index).max, std::max(param(index).min, plain))); }
 
-    void computeWave(const Sample* sm, int ci)
+    static int waveFrame(float peak, bool inside)
     {
-        if (!sm || sm->frames < 2) { for (int c = 0; c < kWCols; ++c) { wantWave_[c] = 0; wantEnv_[c] = 0; } return; }
-        const int F = sm->frames;
-        const double v0 = v0_, vw = v1_ - v0_;
-        auto colMid = [&](int c) { return (v0 + ((double)c + 0.5) / kWCols * vw) * F; };   // file frame at the column centre
-        if (sm != peakSample_ || v0 != peakV0_ || vw != peakW_)   // peaks of the view: only when the file or the view changes
-        {
-            if (sm != peakSample_)
-            {
-                float mx = 1e-6f;
-                for (int i = 0; i < F; ++i)
-                {
-                    mx = std::max(mx, std::fabs(sm->l[(size_t)i]));
-                    if (!sm->r.empty()) mx = std::max(mx, std::fabs(sm->r[(size_t)i]));
-                }
-                filePeak_ = mx;   // the loudest point of the file fills the height, at every zoom
-            }
-            peakSample_ = sm; peakV0_ = v0; peakW_ = vw;
-            for (int c = 0; c < kWCols; ++c)
-            {
-                const int a = (int)((v0 + (double)c / kWCols * vw) * F), b = std::max(a + 1, (int)((v0 + (double)(c + 1) / kWCols * vw) * F));
-                float pk = 0.0f;
-                for (int i = std::max(0, a); i < b && i < F; ++i)
-                {
-                    pk = std::max(pk, std::fabs(sm->l[(size_t)i]));
-                    if (!sm->r.empty()) pk = std::max(pk, std::fabs(sm->r[(size_t)i]));
-                }
-                peaks_[c] = pk / filePeak_;
-            }
-        }
-        double st = std::min(std::max((double)get(pidx(pStart, ci)), 0.0), 1.0), en = std::min(std::max((double)get(pidx(pEnd, ci)), 0.0), 1.0);
-        if (en < st) std::swap(st, en);
-        const double a = st * F, b = en * F;
-        const bool rev = get(pidx(pReverse, ci)) >= 0.5f;
-        const double inc = std::pow(2.0, (double)get(pidx(pPitch, ci)) / 12.0);
+        int h = (int)std::lround(std::min(1.0f, peak) * (kWLevels - 1));
+        if (peak > 0.001f) h = std::max(h, 1);
+        return (inside ? kWLevels : 0) + h;
+    }
+    // continuous curve: each column draws a segment from its level towards half-way to each neighbour
+    static void envFrames(const int* lv, int* out)
+    {
         for (int c = 0; c < kWCols; ++c)
         {
-            const double mid = colMid(c);
-            const bool inside = mid >= a && mid < b;
-            int h = (int)std::lround(std::min(1.0f, peaks_[c]) * (kWLevels - 1));
-            if (peaks_[c] > 0.001f) h = std::max(h, 1);
-            wantWave_[c] = (inside ? kWLevels : 0) + h;
-        }
-        // Envelope: the engine's own envelope over the played region (pitch changes its duration; reverse plays it from
-        // the right). One Shot never releases; in Gate mode the release depends on the note length: not drawn.
-        tk::Env env; env.setSampleRate(44100.0);
-        env.set(get(pidx(pAttack, ci)), get(pidx(pDecay, ci)), get(pidx(pSustain, ci)), get(pidx(pRelease, ci)),
-                get(cidx(cAttack, ci)), get(cidx(cDecay, ci)), get(cidx(cRelease, ci)));
-        env.reset(); env.noteOn();
-        const double outFrames = (b - a) / inc;
-        float level = 0.0f; double t = 0.0;
-        int lv[kWCols]; for (int& v : lv) v = -1;
-        for (int c = 0; c < kWCols; ++c) wantEnv_[c] = 0;
-        std::vector<int> order; order.reserve(kWCols);
-        for (int c = 0; c < kWCols; ++c) { const double mid = colMid(c); if (mid >= a && mid < b) order.push_back(c); }
-        if (rev) std::reverse(order.begin(), order.end());
-        for (int c : order)
-        {
-            const double mid = colMid(c);
-            const double target = (rev ? (b - mid) : (mid - a)) / inc;   // output frames since the note started
-            const double lim = std::min(target, outFrames);
-            while (t < lim) { level = env.process(); t += 1.0; }
-            lv[c] = (int)std::lround(std::min(1.0f, std::max(0.0f, level)) * (kELevels - 1));
-        }
-        // Continuous curve: each column draws a vertical segment from its level towards half-way to each neighbour.
-        for (int c = 0; c < kWCols; ++c)
-        {
+            out[c] = 0;
             if (lv[c] < 0) continue;
             int lo = lv[c], hi = lv[c];
             for (int d : {-1, 1})
@@ -921,8 +1028,91 @@ private:
                 const int half = (lv[c] + lv[n] + (lv[n] > lv[c] ? 1 : 0)) / 2;
                 lo = std::min(lo, half); hi = std::max(hi, half);
             }
-            wantEnv_[c] = 1 + hi * (hi + 1) / 2 + lo;
+            out[c] = 1 + hi * (hi + 1) / 2 + lo;
         }
+    }
+    static int envLevelIndex(double l) { return (int)std::lround(std::min(1.0, std::max(0.0, l)) * (kELevels - 1)); }
+
+    float peakOf(const Sample* sm, double fa, double fb)   // max |x| between two file fractions, over the file's peak
+    {
+        if (fb < fa) std::swap(fa, fb);
+        const int F = sm->frames;
+        const int a = std::max(0, (int)(fa * F)), b = std::min(F, std::max(a + 1, (int)(fb * F)));
+        float pk = 0.0f;
+        for (int i = a; i < b; ++i)
+        {
+            pk = std::max(pk, std::fabs(sm->l[(size_t)i]));
+            if (!sm->r.empty()) pk = std::max(pk, std::fabs(sm->r[(size_t)i]));
+        }
+        return pk / filePeak_;
+    }
+    void filePeakOf(const Sample* sm)
+    {
+        if (sm == peakSample_) return;
+        peakSample_ = sm; float mx = 1e-6f;
+        for (int i = 0; i < sm->frames; ++i)
+        {
+            mx = std::max(mx, std::fabs(sm->l[(size_t)i]));
+            if (!sm->r.empty()) mx = std::max(mx, std::fabs(sm->r[(size_t)i]));
+        }
+        filePeak_ = mx;
+    }
+
+    // WAVE: the file from v0 to v0 + vw; the envelope over the played region (A, D, S; no release on this page)
+    void computeWavePage(const Sample* sm, const Region& g, const EnvShape& e, double v0, double vw, float yz)
+    {
+        if (!sm || sm->frames < 2) { for (int c = 0; c < kWCols; ++c) { wantWave_[c] = 0; wantEnv_[c] = 0; } return; }
+        filePeakOf(sm);
+        if (sm != pwSample_ || v0 != pwV0_ || vw != pwW_)   // peaks: only when the file or the view changes
+        {
+            pwSample_ = sm; pwV0_ = v0; pwW_ = vw;
+            for (int c = 0; c < kWCols; ++c) peaksW_[c] = peakOf(sm, v0 + (double)c / kWCols * vw, v0 + (double)(c + 1) / kWCols * vw);
+        }
+        int lv[kWCols];
+        EnvShape held = e; held.oneShot = true;
+        for (int c = 0; c < kWCols; ++c)
+        {
+            const double fa = v0 + (double)c / kWCols * vw, fb = v0 + (double)(c + 1) / kWCols * vw, mid = 0.5 * (fa + fb);
+            const bool inside = mid >= g.a && mid < g.b;
+            wantWave_[c] = waveFrame(peaksW_[c] * yz, inside);
+            lv[c] = inside ? envLevelIndex(envLevelAt(held, g.dir * (mid - g.playStart) * g.F / g.inc / 44.1)) : -1;
+        }
+        envFrames(lv, wantEnv_);
+    }
+
+    // ENV: time 0..T ms (view w0..w0 + ww of it); the sound as it is played (reverse = from the right of the region),
+    // and the whole envelope. One Shot: the voice stops at the end of the region, so there is no release.
+    void computeEnvPage(const Sample* sm, const Region& g, const EnvShape& e, double w0, double ww, float yz, double T)
+    {
+        const double pkey[8] = { g.playStart, g.dir, g.inc, g.outMs, w0, ww, T, g.F };
+        bool samePk = sm == peSample_;
+        for (int i = 0; i < 8; ++i) samePk = samePk && pkey[i] == peKey_[i];
+        if (!samePk)   // peaks of the sound as played: only when the region, the pitch or the view changes
+        {
+            peSample_ = sm; for (int i = 0; i < 8; ++i) peKey_[i] = pkey[i];
+            for (int c = 0; c < kWCols; ++c)
+            {
+                const double ta = (w0 + (double)c / kWCols * ww) * T, tb = (w0 + (double)(c + 1) / kWCols * ww) * T;
+                float pk = 0.0f;
+                if (sm && sm->frames >= 2 && ta < g.outMs)
+                {
+                    filePeakOf(sm);
+                    const double fa = g.playStart + g.dir * ta * 44.1 * g.inc / g.F;
+                    const double fb = g.playStart + g.dir * std::min(tb, g.outMs) * 44.1 * g.inc / g.F;
+                    pk = peakOf(sm, std::max(0.0, std::min(fa, fb)), std::min(1.0, std::max(fa, fb)));
+                }
+                peaksE_[c] = pk;
+            }
+        }
+        int lv[kWCols];
+        for (int c = 0; c < kWCols; ++c)
+        {
+            const double ta = (w0 + (double)c / kWCols * ww) * T, tb = (w0 + (double)(c + 1) / kWCols * ww) * T, tm = 0.5 * (ta + tb);
+            wantEGWave_[c] = waveFrame(peaksE_[c] * yz, tm < g.outMs);
+            const bool sounding = e.oneShot ? tm < g.outMs : tm < e.relStart + e.r || tm < e.a + e.d;
+            lv[c] = sounding ? envLevelIndex(envLevelAt(e, tm)) : -1;
+        }
+        envFrames(lv, wantEGEnv_);
     }
 
     Sample* loadFile(const std::string& file)
@@ -1100,7 +1290,7 @@ private:
         vo.pos = vo.reverse ? b - 1.0 : a;
         vo.inc = std::pow(2.0, (double)get(pidx(pPitch, k)) / 12.0);
         const float lvl = get(pidx(pLevel, k));
-        vo.gain = lvl * lvl * ((float)velocity / 127.0f);
+        vo.gain = lvl * lvl * ((float)velocity / 127.0f) * std::pow(10.0f, get(kGainBase + k) / 20.0f);   // Gain (dB) then Level
         vo.env.set(get(pidx(pAttack, k)), get(pidx(pDecay, k)), get(pidx(pSustain, k)), get(pidx(pRelease, k)),
                    get(cidx(cAttack, k)), get(cidx(cDecay, k)), get(cidx(cRelease, k)));
         vo.env.reset(); vo.env.noteOn();
@@ -1150,22 +1340,25 @@ private:
     float master_ = 0.8f;
     std::atomic<int> curInst_{0}, pendingPad_{-1};
     // page WAVE (worker thread only)
-    int   waveCursor_ = 0;
     int   diagLast_[9] = {0, 0, 0, 0, 0, 0, 9999, 0, 0};
     std::atomic<bool> stateLoaded_{false};
     std::mutex stateMutex_;
     const Sample* waveSample_ = reinterpret_cast<const Sample*>(1);   // forces a first computation
     const Sample* peakSample_ = nullptr;
-    float waveKey_[15] = {};
     bool  lastRev_[kInst] = {};
-    double v0_ = 0.0, v1_ = 1.0, peakV0_ = -1.0, peakW_ = -1.0;
     float  filePeak_ = 1.0f;
-    int    viewZoom_ = -1, viewOn_ = -1, viewInst_ = -1;
-    const Sample* viewSample_ = nullptr;
-    float  hLast_[4] = {0.0f, 1.0f, 0.0f, 0.0f}, handleKey_[8] = {};
-    bool   handlesFromLoad_ = false, waveFromLoad_ = false;
-    std::chrono::steady_clock::time_point lastDrag_{};
-    float peaks_[kWCols] = {};
+    bool   waveFromLoad_ = false, loadKeyPending_ = false;
+    Touch  touch_[kTouchPads];
+    bool   touchArmed_[kTouchPads] = {true, true, true, true, true, true, true, true, true, true, true, true, true};
+    double envSpan_ = 0.0;
+    std::vector<double> graphKey_[2];
+    const Sample* graphSample_ = reinterpret_cast<const Sample*>(1);
+    const Sample* pwSample_ = nullptr;
+    const Sample* peSample_ = nullptr;
+    double pwV0_ = -1.0, pwW_ = -1.0, peKey_[8] = {};
+    float  peaksW_[kWCols] = {}, peaksE_[kWCols] = {};
+    int    wantEGWave_[kWCols] = {}, wantEGEnv_[kWCols] = {}, shownEnvG_[2 * kWCols] = {};
+    std::chrono::steady_clock::time_point lastEnvCalc_{};
     int   wantWave_[kWCols] = {}, wantEnv_[kWCols] = {}, shownCol_[2 * kWCols] = {};
     std::chrono::steady_clock::time_point lastWaveCalc_{};
     static constexpr int kLiveBit = 0x100, kSelBit = 0x200, kMaxLive = 64;
