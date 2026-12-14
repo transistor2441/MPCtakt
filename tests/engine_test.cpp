@@ -45,7 +45,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 1229, "1229 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 1250, "1250 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -431,6 +431,59 @@ int main()
       int sh = 0; for (int c = 0; c < 192; ++c) sh += wc(c);
       r.setP("probew", 0.0f); std::string tx; r.p.formatValue(r.idx("probew"), 0.0f, tx); w();
       CHECK(tx == " ", "page probe answers and asks for a full resend"); }
+
+    { Rig r; settle();   // 0.17: Sus Time, WAVE in time (Pitch), one row of handles, Start Pos, forced resend
+      auto w = [&] { std::this_thread::sleep_for(std::chrono::milliseconds(60)); };
+      auto G = [&](const char* id) { return r.p.get(r.idx(id)); };
+      auto touch = [&](int pad, float x, float y) { char a[8], b[8]; std::snprintf(a, 8, "t%02dx", pad); std::snprintf(b, 8, "t%02dy", pad); r.setP(a, x); r.setP(b, y); w(); };
+      auto lift = [&](int pad) { touch(pad, 0.0f, 0.0f); };
+      auto wc = [&](int c) { char id[16]; std::snprintf(id, sizeof id, "wc%03d", c); return (int)std::lround(G(id)); };
+      // engine: Sus Time ends the sustain by itself (Gate, key held)
+      { tk::Env e; e.setSampleRate(1000.0); e.set(0, 10, 0.5f, 10, 0, 0, 0, 20); e.noteOn();
+        int n = 0; while (e.isActive() && n < 1000) { e.process(); ++n; }
+        CHECK(n >= 39 && n <= 42, "envelope: D 10 + Sus Time 20 + R 10 = %d ms without a note-off", n); }
+      r.setP("hold", 0.0f); r.setP("curInst", 15.0f); w(); w();
+      CHECK(G("sust15") >= 9999.0f, "Sus Time defaults to Inf");
+      std::string tx; r.p.formatValue(r.idx("sust15"), 10000.0f, tx);
+      CHECK(tx == "Inf", "Sus Time at the top reads Inf (%s)", tx.c_str());
+      // audio: Gate, held note, Sus Time 100 ms, Release 10 ms -> silent after ~ 0 + 300 + 100 + 10 ms
+      r.setP("mode15", 1.0f); r.setP("sust15", 100.0f); r.setP("rel15", 10.0f); w();
+      r.run(44100 / 2, { noteOn(14, 127) });
+      CHECK(r.peak(4410 * 2, 4410 * 3) > 0.01f && r.peak((size_t)(44100 * 0.43), 44100 / 2) == 0.0f, "Gate + Sus Time 100 ms: the note stops by itself (%.3f / %.4f)", r.peak(4410 * 2, 4410 * 3), r.peak((size_t)(44100 * 0.43), 44100 / 2));
+      r.clear();
+      r.setP("mode15", 0.0f); w(); w();
+      // VOL ENV row: A 0, D 300, S at 400, R at 410 (region 3000 ms, T = 3150)
+      const double T = 1.05 * 3000.0;
+      CHECK(std::fabs(G("hsus") - 400.0 / T) < 0.003 && std::fabs(G("hr") - 410.0 / T) < 0.003, "handles S (%.4f) and R (%.4f) at the end of the sustain and of the release", G("hsus"), G("hr"));
+      touch(6, G("hsus"), 0.5f); touch(6, G("hsus") + (float)(200.0 / T), 0.5f); lift(6);
+      CHECK(std::fabs(G("sust15") - 300.0f) < 6.0f && std::fabs(G("dec15") - 300.0f) < 1.0f, "grab S on the shared row: Sus Time 300 ms, D untouched (%.1f)", G("sust15"));
+      // A and D together (Attack 0 and Decay 0): moving right takes D, moving left takes A
+      r.setP("dec15", 0.0f); w(); w();
+      touch(6, G("ha") + 0.01f, 0.5f); touch(6, G("ha") + 0.01f + (float)(100.0 / T), 0.5f); lift(6);
+      CHECK(G("atk15") < 0.5f && std::fabs(G("dec15") - 100.0f) < 4.0f, "A and D on top of each other: sliding right pulls D out (A %.1f, D %.1f)", G("atk15"), G("dec15"));
+      CHECK(G("ha") <= G("hd") && G("hd") <= G("hsus") && G("hsus") <= G("hr"), "handles stay in order A <= D <= S <= R");
+      // WAVE in time: Pitch +12 squeezes the file into half the width at zoom 1
+      r.setP("sta15", 0.0f); r.setP("end15", 1.0f); r.setP("wzoom", 1.0f); r.setP("wpos", 0.5f); w(); w();
+      int n0 = 0; for (int c = 0; c < 192; ++c) if (wc(c) > 0) ++n0;
+      r.setP("pit15", 12.0f); w(); w();
+      int n1 = 0; for (int c = 0; c < 192; ++c) if (wc(c) > 0) ++n1;
+      CHECK(n0 > 180 && std::abs(n1 - 96) <= 3, "Pitch +12: the waveform shrinks to half the width (%d -> %d columns)", n0, n1);
+      CHECK(std::fabs(G("he") - 0.5f) < 0.003f, "E handle follows (%.3f)", G("he"));
+      r.setP("pit15", -12.0f); r.setP("wzoom", 0.5f); w(); w();
+      CHECK(std::fabs(G("he") - 1.0f) < 0.003f, "Pitch -12, zoom 0.5: the whole stretched file fits (E %.3f)", G("he"));
+      r.setP("pit15", 0.0f); w(); w();
+      // Start Pos: Start as a position in the view
+      r.setP("wzoom", 8.0f); r.setP("wpos", 0.5f); r.setP("sta15", 0.5f); w(); w();
+      CHECK(std::fabs(G("spos") - 0.5f) < 1e-3f, "Start Pos follows Start (%.4f)", G("spos"));
+      r.setP("spos", 0.5f + 0.001f); w(); w();
+      CHECK(std::fabs(G("sta15") - (0.5f + 0.001f / 8.0f)) < 2e-5f, "Start Pos +0.001 at zoom 8 moves Start by 1/8000 of the file (%.6f)", G("sta15"));
+      r.p.formatValue(r.idx("spos"), 0.0f, tx);
+      CHECK(tx.find("1.500") == 0, "Start Pos reads the position in the file (%s)", tx.c_str());
+      // forced resend: the value moves by a hair, the frame does not
+      const float n0c = r.p.getNormalised(r.idx("wc100")); const int f0 = wc(100);
+      r.setP("probew", 0.0f); r.p.formatValue(r.idx("probew"), 0.0f, tx); w();
+      const float n1c = r.p.getNormalised(r.idx("wc100"));
+      CHECK(n1c != n0c && std::fabs(n1c - n0c) < 1e-4f && wc(100) == f0, "page opened: columns resent with a hair of change (%g -> %g), same frame", n0c, n1c); }
 
     { Rig r; settle();   // Reverse on page ENV: the sound as played (the kick's attack is at the right of the file)
       auto w = [&] { std::this_thread::sleep_for(std::chrono::milliseconds(60)); };

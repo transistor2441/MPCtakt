@@ -3,14 +3,18 @@
 
 Why: the SDK's gen_ui.py makes the knob pages, but it cannot draw a waveform. This script runs gen_ui.py, then adds to
 the tabs WAVE and VOL ENV (their two top knob rows are left empty in ui.json):
-  * WAVE: the current instrument's file (red = played region, grey = outside), its volume envelope (amber, A/D/S),
-    the Start / End lines, handles S and E below the picture;
+  * WAVE: the current instrument's file on a time axis (Pitch stretches / squeezes it; red = played region, grey =
+    outside), its volume envelope (amber), the Start / End lines, the end of the sustain (amber line), handles S and E
+    on one row below the picture;
   * VOL ENV: the sound as it is played (time axis, backwards with Reverse) and the whole envelope with its release,
-    handles A / D / R below, and on the right the strips Sus and A / D / R curve;
+    handles A / D / S (end of the sustain) / R on one row below, and on the right the strips S (sustain level) and
+    A / D / R curve;
   * on both: a zoom strip above the picture (finger down on the point to keep, slide right to zoom in, left to zoom
     out) and a strip right of the picture (slide up: taller waveform).
-Each handle row and strip has its own touch surface (ResetOnGestureEnd), so a touch is never ambiguous. The plugin moves
-a handle only when the finger lands on it, then the handle follows the finger.
+Each handle row and strip has its own touch surface (ResetOnGestureEnd). The plugin moves the handle nearest to where
+the finger lands (if it lands near one), then the handle follows the finger.
+The MPC does not draw static Text labels, so every fixed text (letters, "zoom", strip names, scales) is drawn into the
+PNG images; only values (dB, instrument) are Value labels.
 The picture data comes from display parameters that the plugin updates (src/MPCtakt.cpp, updateWave()).
 Technique (film-strip columns, XYPad pucks, ResetOnGestureEnd touch surfaces) as in biomassa's driftLoop (MIT);
 this file is a new implementation.
@@ -34,14 +38,14 @@ from PIL import Image, ImageDraw, ImageFont
 COLS, COLW = 192, 5
 GX, GW = 64, COLS * COLW             # picture: x 64..1024
 ZY, ZH = 42, 26                      # zoom strip above the picture
-GY, GH = 70, 170                     # picture
-RH = 28                              # handle rows below the picture
-ROWS_Y = [GY + GH + 2, GY + GH + 32, GY + GH + 62]   # 242, 272, 302
+GY, GH = 70, 228                     # picture: y 70..298
+RH = 34                              # the handle row below the picture (0.17: one row per page)
+ROW_Y = GY + GH + 2                  # 300..334
 YZX, YZW = GX + GW + 8, 34           # waveform-height strip right of the picture
 VX = [1076, 1127, 1178, 1229]        # VOL ENV: y strips Sustain, A curve, D curve, R curve
 VW = 46
-HW = 28                              # x handle width (and height)
-VH = 12                              # y handle height
+HW = 34                              # x handle width (and height)
+VH = 20                              # y handle height
 WLEVELS, ELEVELS = 28, 24            # must match kWLevels / kELevels in src/MPCtakt.cpp
 EFRAMES = 1 + ELEVELS * (ELEVELS + 1) // 2
 EFH = 72                             # envelope frame height in the PNG (scaled on screen)
@@ -53,6 +57,8 @@ BRIGHT = (0xd3, 0x11, 0x45, 0xff)    # played region (MPC red)
 DIM = (0x55, 0x55, 0x5a, 0xff)       # outside the region
 ENVC = (0xff, 0xd3, 0x4a, 0xff)      # envelope (amber)
 MARK = (0xff, 0xff, 0xff, 0xff)
+TXT = (0xc8, 0xc8, 0xcc, 0xff)       # fixed texts drawn into images
+DARK = (0x14, 0x14, 0x14, 0xff)
 CURVEC = (0x7f, 0xd4, 0xff, 0xff)    # curve handles (light blue)
 GUARD = ("Fixed/displayRange 0 1 valueRange 0 1 fineIncrement 0 coarseIncrement 0 defaultValue 0 "
          "displayString '' name '' value 0")
@@ -141,11 +147,29 @@ def label(name, kind, handle, rect, height, colour):
 
 
 # ---- pictures -----------------------------------------------------------------------------------------------------
-def font(size):
+def font(size, bold=True):
+    for f in (("DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"), "/usr/share/fonts/truetype/dejavu/" +
+              ("DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf")):
+        try:
+            return ImageFont.truetype(f, size)
+        except Exception:
+            pass
     try:
         return ImageFont.load_default(size=size)
     except Exception:
         return None
+
+
+def text_png(out, name, text, w, h, size, colour=TXT, bg=(0, 0, 0, 0), align="left"):
+    """a fixed text as a PNG (the MPC does not draw static Text labels)"""
+    im = Image.new("RGBA", (w, h), bg)
+    d = ImageDraw.Draw(im)
+    fn = font(size)
+    tw = d.textlength(text, font=fn)
+    bb = d.textbbox((0, 0), text, font=fn)
+    x = {"left": 2, "centre": (w - tw) / 2, "right": w - tw - 2}[align]
+    d.text((x, (h - (bb[3] + bb[1])) / 2), text, fill=colour, font=fn)
+    im.save(os.path.join(out, name))
 
 
 def make_pngs(out):
@@ -174,30 +198,55 @@ def make_pngs(out):
     env.save(os.path.join(out, "tk_env.png"))
 
     Image.new("RGBA", (3, GH), MARK).save(os.path.join(out, "tk_mark.png"))
+    Image.new("RGBA", (3, GH), ENVC).save(os.path.join(out, "tk_marka.png"))   # end of the sustain
     Image.new("RGBA", (2, 2), (0, 0, 0, 0)).save(os.path.join(out, "tk_none.png"))
 
     # x handles below the picture: a tab pointing up at it, with its letter
     for name, txt, col in (("tk_hs.png", "S", MARK), ("tk_he.png", "E", MARK), ("tk_ha.png", "A", ENVC),
-                           ("tk_hd.png", "D", ENVC), ("tk_hr.png", "R", ENVC)):
+                           ("tk_hd.png", "D", ENVC), ("tk_hsu.png", "S", ENVC), ("tk_hr.png", "R", ENVC)):
         im = Image.new("RGBA", (HW, HW), (0, 0, 0, 0))
         d = ImageDraw.Draw(im)
-        d.polygon([(HW // 2, 0), (HW - 1, 8), (HW - 1, HW - 1), (0, HW - 1), (0, 8)], fill=col)
-        fn = font(18)
-        tw = d.textlength(txt, font=fn) if fn else 8
-        d.text(((HW - tw) / 2, 7), txt, fill=(0x14, 0x14, 0x14, 0xff), font=fn)
+        d.polygon([(HW // 2, 0), (HW - 1, 9), (HW - 1, HW - 1), (0, HW - 1), (0, 9)], fill=col)
+        fn = font(20)
+        tw = d.textlength(txt, font=fn)
+        d.text(((HW - tw) / 2, 9), txt, fill=DARK, font=fn)
         im.save(os.path.join(out, name))
-    # y handles on the right: a bar with a notch pointing left at the picture
-    for name, col in (("tk_vs.png", ENVC), ("tk_vc.png", CURVEC)):
+    # y handles on the right: a bar with a notch pointing left at the picture, and its letter
+    for name, txt, col in (("tk_vs.png", "S", ENVC), ("tk_va.png", "A", CURVEC), ("tk_vd.png", "D", CURVEC),
+                           ("tk_vr.png", "R", CURVEC)):
         im = Image.new("RGBA", (VW, VH), (0, 0, 0, 0))
         d = ImageDraw.Draw(im)
-        d.rectangle([6, 2, VW - 1, VH - 3], fill=col)
-        d.polygon([(0, VH // 2), (6, 0), (6, VH - 1)], fill=col)
+        d.rectangle([8, 1, VW - 1, VH - 2], fill=col)
+        d.polygon([(0, VH // 2), (8, 0), (8, VH - 1)], fill=col)
+        fn = font(15)
+        tw = d.textlength(txt, font=fn)
+        d.text((8 + (VW - 8 - tw) / 2, 1), txt, fill=DARK, font=fn)
         im.save(os.path.join(out, name))
+    # fixed texts
+    text_png(out, "tk_t_zoom.png", "zoom", GX - 4, ZH, 15)
+    text_png(out, "tk_t_db.png", "dB", GX - 4, 24, 16, align="right")
+    text_png(out, "tk_t_zoomy.png", "zoom", YZW + 8, RH, 11, align="centre")
+    for i, t in enumerate(("level", "curve", "curve", "curve")):
+        text_png(out, "tk_t_strip%d.png" % i, t, VW + 4, RH, 13, align="centre")
+    # strip backgrounds with their scales
+    for i in range(4):
+        im = Image.new("RGBA", (VW, GH), (0x23, 0x23, 0x26, 0xff))
+        d = ImageDraw.Draw(im)
+        fn = font(12, bold=False)
+        dim = (0x8a, 0x8a, 0x8e, 0xff)
+        if i == 0:
+            d.text((VW / 2 - d.textlength("100%", font=fn) / 2, 3), "100%", fill=dim, font=fn)
+            d.text((VW / 2 - d.textlength("0%", font=fn) / 2, GH - 17), "0%", fill=dim, font=fn)
+        else:
+            d.line([(0, GH // 2), (VW, GH // 2)], fill=(0x5a, 0x5a, 0x5e, 0xff))
+            for t, y in (("fast", 3), ("lin", GH // 2 + 2), ("slow", GH - 17)):
+                d.text((VW / 2 - d.textlength(t, font=fn) / 2, y), t, fill=dim, font=fn)
+        im.save(os.path.join(out, "tk_strip%d.png" % i))
     # zoom strips: white arrows and "zoom -" / "zoom +", the same on both strips
-    grey = (0x23, 0x23, 0x26, 0xff); white = (0xff, 0xff, 0xff, 0xff); txt = (0xc8, 0xc8, 0xcc, 0xff)
+    grey = (0x23, 0x23, 0x26, 0xff); white = (0xff, 0xff, 0xff, 0xff); txt = TXT
     zx = Image.new("RGBA", (GW, ZH), grey)
     d = ImageDraw.Draw(zx)
-    fn = font(16)
+    fn = font(15)
     d.polygon([(6, ZH // 2), (20, 5), (20, ZH - 6)], fill=white)
     d.text((26, 3), "zoom -", fill=txt, font=fn)
     d.polygon([(GW - 6, ZH // 2), (GW - 20, 5), (GW - 20, ZH - 6)], fill=white)
@@ -206,7 +255,7 @@ def make_pngs(out):
     zx.save(os.path.join(out, "tk_zx.png"))
     zy = Image.new("RGBA", (YZW, GH), grey)
     d = ImageDraw.Draw(zy)
-    fs = font(14)
+    fs = font(16)
     d.polygon([(YZW // 2, 5), (YZW - 7, 19), (7, 19)], fill=white)
     d.text((YZW // 2 - 4, 21), "+", fill=txt, font=fs)
     d.polygon([(YZW // 2, GH - 5), (YZW - 7, GH - 19), (7, GH - 19)], fill=white)
@@ -234,52 +283,53 @@ def touch_pad(prm, pad, r):
 
 
 def db_labels(prm, first):
-    """dB at the top edge, half and quarter height of the waveform (left of the picture)"""
-    ys = [GY - 4, GY + GH // 4 - 10, GY + GH // 2 - GH // 8 - 10]
-    return [label("db %d" % k, "Value", prm(first[k]), rect(0, ys[k], GX - 4, 22), 16.0, "ff9a9a9e") for k in range(3)]
+    """dB at the top edge, half and quarter height of the waveform (left of the picture), big enough to read"""
+    mid = GH // 2
+    ys = [GY + 2, int(round(GY + mid - 0.5 * (mid - 3))), int(round(GY + mid - 0.25 * (mid - 3)))]
+    c = [label("db %d" % k, "Value", prm(first[k]), rect(0, ys[k] - 15 if k else ys[k] - 4, GX - 4, 30), 24.0, "ffc8c8cc")
+         for k in range(3)]
+    c.append(image("db unit", "0", rect(0, GY + GH - 28, GX - 4, 24), "tk_t_db.png"))
+    return c
 
 
-def picture(prm, wave_names, env_names, extra_lines):
-    """the picture, its zoom strips and the guard; extra_lines = [(handle name)] for marker lines"""
+def picture(prm, wave_names, env_names, lines):
+    """the picture, its zoom strips; lines = [(handle name, image)] marker lines over it"""
     c = [image("zoom strip", "0", rect(GX, ZY, GW, ZH), "tk_zx.png"),
+         image("zoom label", "0", rect(0, ZY, GX - 4, ZH), "tk_t_zoom.png"),
          image("picture bg", BG, rect(GX, GY, GW, GH)),
          image("guides", "0", rect(GX, GY, GW, GH), "tk_guides.png"),
-         image("height strip", "0", rect(YZX, GY, YZW, GH), "tk_zy.png")]
+         image("height strip", "0", rect(YZX, GY, YZW, GH), "tk_zy.png"),
+         image("height label", "0", rect(YZX - 4, ROW_Y, YZW + 8, RH), "tk_t_zoomy.png")]
     for k in range(COLS):
         c.append(strip("w%03d" % k, "tk_wave.png", 2 * WLEVELS, prm(wave_names % k), rect(GX + k * COLW, GY, COLW, GH)))
     for k in range(COLS):
         c.append(strip("e%03d" % k, "tk_env.png", EFRAMES, prm(env_names % k), rect(GX + k * COLW, GY, COLW, GH)))
-    for i, h in enumerate(extra_lines):   # 3 px line: a pad 3 px wider than the picture puts its left edge at value * width
-        c.append(xypad("line %d" % i, prm(h), FIXED_MID, "tk_mark.png", rect(GX - 1 - i % 2, GY, GW + 3, GH)))
+    for i, (h, img) in enumerate(lines):   # 3 px line: a pad 3 px wider than the picture puts its left edge at value * width
+        c.append(xypad("line %d" % i, prm(h), FIXED_MID, img, rect(GX - 1 - i % 2, GY, GW + 3, GH)))
     return c
 
 
-def x_rows(prm, rows, first_pad):
-    """rows = [(letter, handle param, image)] below the picture"""
-    c = []
-    for i, (txt, h, img) in enumerate(rows):
-        y = ROWS_Y[i]
-        c.append(image("row bg %s" % txt, ROWBG, rect(GX - HW // 2, y, GW + HW, RH)))
-        c.append(text_label("row %s" % txt, txt, rect(8, y, 50, RH)))
-        c.append(xypad("handle %s" % txt, prm(h), FIXED_MID, img, rect(GX - HW // 2, y, GW + HW, RH)))
-    for i in range(len(rows)):
-        c.append(touch_pad(prm, first_pad + i, rect(GX, ROWS_Y[i], GW, RH)))
+def x_row(prm, handles, pad):
+    """one row below the picture: handles = [(name, handle param, image)], in playing order; one touch surface"""
+    c = [image("row bg", ROWBG, rect(GX - HW // 2, ROW_Y, GW + HW, RH))]
+    for txt, h, img in handles:
+        # the pad is one handle wider than the row, so the handle's centre sits on value * width
+        c.append(xypad("handle %s" % txt, prm(h), FIXED_MID, img, rect(GX - HW // 2, ROW_Y, GW + HW, RH)))
+    c.append(touch_pad(prm, pad, rect(GX, ROW_Y, GW, RH)))   # x 0..1 = the same scale as the handles
     return c
 
 
 def page_common(prm, probe):
     return [label("inst", "Value", prm("Cur Inst"), rect(GX, 2, 600, 38), 30.0, "ffffffff"),
-            label("probe", "Value", prm(probe), rect(1180, 6, 90, 30), 14.0, "00000000"),   # the MPC asks its text when the page opens
-            text_label("zoom label", "zoom", rect(8, ZY, 54, ZH), 20.0),
-            text_label("height label", "zoom", rect(YZX - 4, ROWS_Y[0], 44, RH), 16.0)]
+            label("probe", "Value", prm(probe), rect(1180, 6, 90, 30), 14.0, "00000000")]   # the MPC asks its text when the page opens
 
 
 def page_wave(prm):
     c = page_common(prm, "Probe W")
     c += db_labels(prm, ["dB W Top", "dB W Half", "dB W Qtr"])
-    c += picture(prm, "WC%03d", "EC%03d", ["H Start", "H End"])
+    c += picture(prm, "WC%03d", "EC%03d", [("H Start", "tk_mark.png"), ("H End", "tk_mark.png"), ("H WSus", "tk_marka.png")])
     c.append(touch_pad(prm, 13, rect(GX, GY, GW, GH)))   # slide sideways on the picture: move the view
-    c += x_rows(prm, [("S", "H Start", "tk_hs.png"), ("E", "H End", "tk_he.png")], 2)
+    c += x_row(prm, [("S", "H Start", "tk_hs.png"), ("E", "H End", "tk_he.png")], 2)
     c.append(touch_pad(prm, 0, rect(GX, ZY, GW, ZH)))
     c.append(touch_pad(prm, 1, rect(YZX, GY, YZW, GH)))
     return c
@@ -288,24 +338,17 @@ def page_wave(prm):
 def page_env(prm):
     c = page_common(prm, "Probe E")
     c += db_labels(prm, ["dB E Top", "dB E Half", "dB E Qtr"])
-    c += picture(prm, "GW%03d", "GE%03d", ["H EStart", "H EEnd"])
+    c += picture(prm, "GW%03d", "GE%03d", [("H EStart", "tk_mark.png"), ("H EEnd", "tk_mark.png"), ("H Sus", "tk_marka.png")])
     c.append(touch_pad(prm, 14, rect(GX, GY, GW, GH)))
-    c += x_rows(prm, [("A", "H Attack", "tk_ha.png"), ("D", "H Decay", "tk_hd.png"), ("R", "H Release", "tk_hr.png")], 6)
+    c += x_row(prm, [("A", "H Attack", "tk_ha.png"), ("D", "H Decay", "tk_hd.png"), ("Sus", "H Sus", "tk_hsu.png"),
+                     ("R", "H Release", "tk_hr.png")], 6)
     c.append(touch_pad(prm, 4, rect(GX, ZY, GW, ZH)))
     c.append(touch_pad(prm, 5, rect(YZX, GY, YZW, GH)))
-    for i, (txt, h, img) in enumerate((("Sustain", "Sustain", "tk_vs.png"), ("Curve A", "A Curve", "tk_vc.png"),
-                                       ("Curve D", "D Curve", "tk_vc.png"), ("Curve R", "R Curve", "tk_vc.png"))):
+    for i, (h, img) in enumerate((("Sus Level", "tk_vs.png"), ("A Curve", "tk_va.png"), ("D Curve", "tk_vd.png"),
+                                  ("R Curve", "tk_vr.png"))):
         x = VX[i]
-        c.append(image("strip bg %d" % i, STRIPBG, rect(x, GY, VW, GH)))
-        c.append(text_label("strip label %d" % i, txt, rect(x, ROWS_Y[0], VW + 4, RH), 14.0))
-        if i == 0:
-            c.append(text_label("sus top", "100%", rect(x + 8, GY + 2, VW, 16), 12.0, "ff7a7a7e"))
-            c.append(text_label("sus bottom", "0%", rect(x + 8, GY + GH - 18, VW, 16), 12.0, "ff7a7a7e"))
-        else:   # the middle of a curve strip = linear; top = fast start, bottom = slow start
-            c.append(image("strip mid %d" % i, "ff5a5a5e", rect(x, GY + GH // 2, VW, 1)))
-            c.append(text_label("crv top %d" % i, "fast", rect(x + 8, GY + 2, VW, 16), 12.0, "ff7a7a7e"))
-            c.append(text_label("crv mid %d" % i, "lin", rect(x + 10, GY + GH // 2 + 2, VW, 16), 12.0, "ff7a7a7e"))
-            c.append(text_label("crv bottom %d" % i, "slow", rect(x + 8, GY + GH - 18, VW, 16), 12.0, "ff7a7a7e"))
+        c.append(image("strip bg %d" % i, "0", rect(x, GY, VW, GH), "tk_strip%d.png" % i))
+        c.append(image("strip label %d" % i, "0", rect(x - 2, ROW_Y, VW + 4, RH), "tk_t_strip%d.png" % i))
         # puck pad VH taller than the strip, so the puck's centre sits on value * height (1 = top)
         c.append(xypad("strip handle %d" % i, FIXED_MID, prm(h), img, rect(x, GY - VH // 2, VW, GH + VH)))
         c.append(touch_pad(prm, 9 + i, rect(x, GY, VW, GH)))

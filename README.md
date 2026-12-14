@@ -2,13 +2,13 @@
 
 Drum sampler plugin for Akai MPC standalone (target: MPC Live III), by transistor2441.
 
-**Status: PROTOTYPE 0.16** - 16 sample instruments, played by MIDI notes. Not the final product.
+**Status: PROTOTYPE 0.17** - 16 sample instruments, played by MIDI notes. Not the final product.
 
 ## What it does now
 - 16 instruments, 4 voices each, velocity, sample-accurate note-on.
 - Instrument *k* (0..15) answers MIDI note **Base Note + k**. Base Note defaults to **0**
   (= pad 1 of Pad Perform "Chromatic, C, lowest octave, bank A"). **Learn Base** sets it from the next pad you hit.
-- Per instrument: Sample, Level, Pitch (+-24 st), Start, End, Attack, Decay, Sustain, Release, Reverse, Mode (One Shot / Gate).
+- Per instrument: Sample, Level, Pitch (+-24 st), Start, End, Attack, Decay, Sus Level, **Sus Time** (0.17), Release, Reverse, Mode (One Shot / Gate).
 - Samples are WAV files read by a worker thread (never the audio thread) from `Content/Samples/`
   (sorted by name; instrument k starts on file k+1). 16 synthetic test sounds are included.
   To use another folder, put its full path on the first line of `Content/samples_path.txt`.
@@ -41,24 +41,35 @@ debounced 300 ms) / `Both` / `Timer` (requestDisplayUpdate twice a second). Save
 Mute, Solo, Pan (L50..C..R50, balance), Choke group (Off, Grp 1..8: a hit fades the other members out in 2 ms),
 Mono (sums a stereo sample). Pages MUTE / SOLO / PAN / CHOKE / MONO, and on EDIT (Pan, Mute, Solo) / EDIT 2 (Choke, Mono).
 
-## Pages WAVE and VOL ENV (0.16)
+## Pages WAVE and VOL ENV (0.17)
 Both pictures read left to right in playing order: with Reverse, WAVE shows the file mirrored (S on the left).
-- **WAVE**: the file (red = played region), the volume envelope over it (view only, the same curve as on VOL ENV,
-  release included in Gate mode), the Start / End lines. Handles **S** and **E** below the picture.
-  Knobs: Cur Inst, Start, End, Pitch, Gain, Level, Mode, Reverse.
-- **VOL ENV**: the sound as it is played on a time axis, white lines at its start and its end, and the whole envelope.
-  The release is drawn from a nominal note-off: after the decay, a plateau of 20 % of A + D (at least 50 ms); in One Shot
-  there is no release. Handles **A**, **D**, **R** below; strips **Sustain** (0..100 %) and **Curve A / D / R**
-  (fast / lin / slow) on the right. Knobs: Attack, Decay, Sustain, Release, A / D / R Curve.
-- dB scale left of each picture: the top edge and the guide lines at half and quarter height. The waveform is drawn
-  after Gain.
-- Touch: each handle row / strip has its own touch surface; a handle moves only if the finger lands on it, then follows
-  the finger. Zoom strip above: finger down on the point to keep, slide right = zoom +, left = zoom - (x1..x64). Strip
-  right of the picture: slide up = taller waveform (x1..x16). Slide sideways on the picture: move the view. The views are
-  saved with the project. Two-finger pinch is not used: on the MPC, two fingers in one touch area arrive mixed
-  (measured by biomassa's touchProbe on an MPC One G2).
-- Refresh: when a page opens (the MPC asks the text of a probe parameter) the whole picture is reported again, and also
-  every 3 s.
+- **WAVE**: the file on a **time axis**: Pitch up squeezes the waveform, Pitch down stretches it (zoom x0.25..x64).
+  Red = played region, the volume envelope over it (amber, release included), the Start / End lines and an amber line
+  where the sustain ends. Handles **S** and **E** on one row below the picture.
+  Knobs: Cur Inst, **Start Pos**, **End Pos**, Pitch, Gain, Level, Mode, Reverse. Start Pos / End Pos place Start / End
+  inside the visible part of the WAVE picture: zoom in for finer steps (at x64, one knob step is 64 times smaller than at
+  x1). Their value reads the position in the file (ms or s).
+- **VOL ENV**: the sound as it is played on a time axis, white lines at its start and its end, an amber line at the end
+  of the sustain, and the whole envelope. Handles **A**, **D**, **S** (end of the sustain) and **R** on one row below,
+  always in this order (each one is the previous one plus its time). Strips on the right, with their letters:
+  **S** = Sus Level (0..100 %), **A / D / R** = curves (fast / lin / slow).
+  Knobs: Attack, Decay, **Sus Time**, Release / A Curve, D Curve, **Sus Level**, R Curve.
+- **Sus Time** (0..10 s, top = **Inf**, default Inf): how long the sustain lasts before the release starts by itself,
+  in Gate (unless the note-off comes first) and in One Shot. At Inf: Gate waits for the note-off (the pictures draw a
+  nominal note-off: a plateau of 20 % of A + D, at least 50 ms), One Shot plays the sample to its end with no release.
+  Also on EDIT 2 and page SUS TIME (one knob per instrument).
+- dB scale left of each picture (bigger in 0.17): the top edge and the guide lines at half and quarter height. The
+  waveform is drawn after Gain.
+- Touch: one touch surface per handle row; the handle nearest to where the finger lands (within ~4 % of the width) is
+  taken, then follows the finger. When two handles sit on top of each other (Decay 0: D on A), the first move decides:
+  to the right the later one, to the left the earlier one. Zoom strip above: finger down on the point to keep, slide
+  right = zoom +, left = zoom -. Strip right of the picture: slide up = taller waveform (x1..x16). Slide sideways on the
+  picture: move the view. The views are saved with the project. Two-finger pinch is not used: on the MPC, two fingers in
+  one touch area arrive mixed (measured by biomassa's touchProbe on an MPC One G2).
+- Refresh: when a page opens (the MPC asks the text of a probe parameter) and every 3 s, every column, handle and label
+  is reported again with a hair of change (1 or 2 millionths of its range), because the MPC seems to redraw only values
+  that really change. What is shown stays the same.
+- All fixed texts are drawn in the images: the MPC does not draw static Text labels.
 - **Gain** per instrument (-24..+24 dB, before Level and the pan); pages WAVE, GAIN and EDIT 2.
 
 ## Envelope (0.13)

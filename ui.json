@@ -48,7 +48,7 @@
           "widget": "knob"
         },
         {
-          "param": "Sustain",
+          "param": "Sus Level",
           "widget": "knob"
         },
         {
@@ -108,11 +108,11 @@
           "widget": "knob"
         },
         {
-          "param": "Start",
+          "param": "Start Pos",
           "widget": "knob"
         },
         {
-          "param": "End",
+          "param": "End Pos",
           "widget": "knob"
         },
         {
@@ -175,7 +175,7 @@
           "widget": "knob"
         },
         {
-          "param": "Sustain",
+          "param": "Sus Time",
           "widget": "knob"
         },
         {
@@ -188,6 +188,10 @@
         },
         {
           "param": "D Curve",
+          "widget": "knob"
+        },
+        {
+          "param": "Sus Level",
           "widget": "knob"
         },
         {
@@ -227,6 +231,10 @@
         },
         {
           "param": "R Curve",
+          "widget": "knob"
+        },
+        {
+          "param": "Sus Time",
           "widget": "knob"
         }
       ]
@@ -880,6 +888,75 @@
         },
         {
           "param": "Sustain 16",
+          "widget": "knob"
+        }
+      ]
+    },
+    {
+      "name": "SUS TIME",
+      "controls": [
+        {
+          "param": "Sus Time 01",
+          "widget": "knob"
+        },
+        {
+          "param": "Sus Time 02",
+          "widget": "knob"
+        },
+        {
+          "param": "Sus Time 03",
+          "widget": "knob"
+        },
+        {
+          "param": "Sus Time 04",
+          "widget": "knob"
+        },
+        {
+          "param": "Sus Time 05",
+          "widget": "knob"
+        },
+        {
+          "param": "Sus Time 06",
+          "widget": "knob"
+        },
+        {
+          "param": "Sus Time 07",
+          "widget": "knob"
+        },
+        {
+          "param": "Sus Time 08",
+          "widget": "knob"
+        },
+        {
+          "param": "Sus Time 09",
+          "widget": "knob"
+        },
+        {
+          "param": "Sus Time 10",
+          "widget": "knob"
+        },
+        {
+          "param": "Sus Time 11",
+          "widget": "knob"
+        },
+        {
+          "param": "Sus Time 12",
+          "widget": "knob"
+        },
+        {
+          "param": "Sus Time 13",
+          "widget": "knob"
+        },
+        {
+          "param": "Sus Time 14",
+          "widget": "knob"
+        },
+        {
+          "param": "Sus Time 15",
+          "widget": "knob"
+        },
+        {
+          "param": "Sus Time 16",
           "widget": "knob"
         }
       ]
