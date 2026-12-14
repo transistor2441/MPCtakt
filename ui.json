@@ -140,7 +140,7 @@
       ]
     },
     {
-      "name": "ENV",
+      "name": "VOL ENV",
       "controls": [
         {
           "widget": "empty"
@@ -165,10 +165,6 @@
         },
         {
           "widget": "empty"
-        },
-        {
-          "param": "Cur Inst",
-          "widget": "knob"
         },
         {
           "param": "Attack",

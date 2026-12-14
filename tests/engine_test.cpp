@@ -45,7 +45,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 1215, "1215 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 1229, "1229 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -321,7 +321,7 @@ int main()
       r.setP("e_sus", 0.0f); r.setP("e_dec", 50.0f); wait(); wait();
       CHECK(ec(48) > 8 && ec(48) > ec(50) && ec(50) >= ec(56) && ec(94) <= 2, "decay 50 ms to sustain 0: the curve falls from the Start marker (c48 %d, c50 %d, c56 %d, c94 %d)", ec(48), ec(50), ec(56), ec(94));
       r.setP("e_rev", 1.0f); wait(); wait();
-      CHECK(ec(95) > 8 && ec(95) > ec(93) && ec(93) >= ec(87) && ec(48) <= 2, "Reverse: the curve falls from the End marker (c95 %d, c93 %d, c87 %d, c48 %d)", ec(95), ec(93), ec(87), ec(48));
+      CHECK(ec(96) > 8 && ec(96) > ec(98) && ec(98) >= ec(104) && ec(150) <= 2, "Reverse: WAVE is mirrored, the curve falls from S on the left (c96 %d, c98 %d, c104 %d, c150 %d)", ec(96), ec(98), ec(104), ec(150));
       { int gaps = 0; for (int c = 48; c < 95; ++c) { const int f1 = ecRaw(c) - 1, f2 = ecRaw(c + 1) - 1; (void)f1; (void)f2; }
         // continuity: neighbouring segments overlap or touch (no hole between two columns of the curve)
         auto span = [&](int c, int& lo, int& hi) { const int g = ecRaw(c) - 1; hi = 0; while ((hi + 1) * (hi + 2) / 2 <= g) ++hi; lo = g - hi * (hi + 1) / 2; };
@@ -400,6 +400,37 @@ int main()
       CHECK(lastEnv >= 180, "One Shot: the curve holds to the end of the region (column %d)", lastEnv);
       int playedCols = 0; for (int c = 0; c < 192; ++c) if (gw(c) >= 28) ++playedCols;
       CHECK(std::fabs(playedCols - 192.0 / 1.05) < 3.0, "ENV waveform: the region fills the axis up to its end (%d columns)", playedCols); }
+
+    { Rig r; settle();   // 0.16: WAVE mirrored with Reverse, pan, Gain in the picture, release on WAVE, page probe
+      auto w = [&] { std::this_thread::sleep_for(std::chrono::milliseconds(60)); };
+      auto G = [&](const char* id) { return r.p.get(r.idx(id)); };
+      auto touch = [&](int pad, float x, float y) { char a[8], b[8]; std::snprintf(a, 8, "t%02dx", pad); std::snprintf(b, 8, "t%02dy", pad); r.setP(a, x); r.setP(b, y); w(); };
+      auto wc = [&](int c) { char id[16]; std::snprintf(id, sizeof id, "wc%03d", c); return (int)std::lround(G(id)); };
+      auto ec = [&](int c) { char id[16]; std::snprintf(id, sizeof id, "ec%03d", c); return (int)std::lround(G(id)); };
+      r.setP("hold", 0.0f); r.setP("curInst", 15.0f); w();
+      r.setP("sta15", 0.2f); r.setP("end15", 0.7f); w();
+      r.setP("rev15", 1.0f); w(); w();                                   // Start 0.7, End 0.2, file mirrored on WAVE
+      CHECK(std::fabs(G("hs") - 0.3f) < 1e-3f && std::fabs(G("he") - 0.8f) < 1e-3f, "Reverse: S on the left of WAVE (%.3f), E on the right (%.3f)", G("hs"), G("he"));
+      touch(2, 0.3f, 0.5f); touch(2, 0.2f, 0.5f); touch(2, 0.0f, 0.0f);
+      CHECK(std::fabs(G("sta15") - 0.8f) < 2e-3f, "Reverse: dragging S to the left moves Start to the right of the file (%.3f)", G("sta15"));
+      r.setP("rev15", 0.0f); w(); w();
+      r.setP("wzoom", 4.0f); r.setP("wpos", 0.5f); w();
+      touch(13, 0.5f, 0.5f); touch(13, 0.75f, 0.5f); touch(13, 0.0f, 0.0f);
+      CHECK(std::fabs(G("wpos") - 0.4375f) < 2e-3f, "slide right on the picture: the view moves left (%.4f)", G("wpos"));
+      r.setP("wzoom", 1.0f); w(); w();
+      int h0 = 0; for (int c = 0; c < 192; ++c) h0 += wc(c) % 28;
+      r.setP("gain15", -12.0f); w(); w();
+      int h1 = 0; for (int c = 0; c < 192; ++c) h1 += wc(c) % 28;
+      CHECK(h1 < h0 * 0.35, "Gain -12 dB: the waveform is drawn at a quarter of the height (%d -> %d)", h0, h1);
+      CHECK(std::fabs(G("db0") - G("db1") - 6.02f) < 0.05f, "dB guide lines 6 dB apart (%.1f, %.1f)", G("db0"), G("db1"));
+      r.setP("mode15", 1.0f); r.setP("dec15", 100.0f); r.setP("sus15", 0.6f); r.setP("rel15", 200.0f); w(); w();
+      int last = -1; for (int c = 0; c < 192; ++c) if (ec(c) > 0) last = c;
+      const double endMs = 0 + 100 + 50 + 200, fileMs = 3000.0;   // A 0 (it was set to 400 above? no: fresh rig)
+      (void)endMs; (void)fileMs;
+      CHECK(last > 0 && last < 191, "Gate: the WAVE curve ends with the release, before the End marker (column %d)", last);
+      int sh = 0; for (int c = 0; c < 192; ++c) sh += wc(c);
+      r.setP("probew", 0.0f); std::string tx; r.p.formatValue(r.idx("probew"), 0.0f, tx); w();
+      CHECK(tx == " ", "page probe answers and asks for a full resend"); }
 
     { Rig r; settle();   // Reverse on page ENV: the sound as played (the kick's attack is at the right of the file)
       auto w = [&] { std::this_thread::sleep_for(std::chrono::milliseconds(60)); };
