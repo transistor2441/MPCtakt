@@ -45,7 +45,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 1262, "1262 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 1263, "1263 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -492,16 +492,18 @@ int main()
       auto txtOf = [&](const char* id) { std::string t; r.p.formatValue(r.idx(id), 0.0f, t); return std::atoi(t.c_str()); };
       const std::string dir = "/tmp/claude-0/s/866800534107/scratchpad/kits_test";
       std::system(("rm -rf '" + dir + "'").c_str());
+      auto press = [&](const char* id) { r.setP(id, G(id) >= 0.5f ? 0.0f : 1.0f); };   // a toggle button: every change counts
+      r.setP("autoLoad", 0.0f);
       r.p.setKitsDirForTest(dir); w();
       r.setP("pit03", 5.0f); r.setP("smp03", 7.0f); r.setP("sust03", 250.0f); r.setP("mode03", 1.0f); r.setP("rev03", 1.0f); w(); w();
-      r.setP("kitBank", 2.0f); r.setP("kitProg", 5.0f); r.setP("kitSave", 1.0f); w(); w();
+      r.setP("kitBank", 2.0f); r.setP("kitProg", 5.0f); press("kitSave"); w(); w();
       std::string txt; const bool exists = tk::readFile(dir + "/Bank 002/005 Kit 005.json", txt);
-      CHECK(exists && txt.find("\"sample\": \"07") != std::string::npos && G("kitSave") < 0.5f && (int)G("kitState") == ksSaved,
-            "Save Kit writes Bank 002/005 Kit 005.json with samples by name, the button springs back");
+      CHECK(exists && txt.find("\"sample\": \"07") != std::string::npos && (int)G("kitState") == ksSaved,
+            "Save Kit writes Bank 002/005 Kit 005.json with samples by name");
       std::string nm; r.p.formatValue(r.idx("kitProg"), 5.0f, nm);
       CHECK(nm == "005 Kit 005", "Kit Prog shows the kit name (%s)", nm.c_str());
       r.setP("pit03", -3.0f); r.setP("smp03", 2.0f); r.setP("sust03", 10000.0f); r.setP("mode03", 0.0f); w(); w();
-      r.setP("kitLoad", 1.0f); w(); w();
+      press("kitLoad"); w(); w();
       CHECK(std::fabs(G("pit03") - 5.0f) < 0.01f && (int)G("smp03") == 7 && std::fabs(G("sust03") - 250.0f) < 1.0f && G("mode03") > 0.5f && G("rev03") > 0.5f && (int)G("kitState") == ksLoaded,
             "Load Kit restores pitch, sample, Sus Time, mode, reverse");
       // Program Change with Bank Select (CC0) while a note plays: hot swap
@@ -521,14 +523,23 @@ int main()
       // a kit with a sample that is not there
       std::string t2 = txt; size_t at = t2.find("\"sample\": \"07"); t2.replace(at, 13, "\"sample\": \"zz");
       tk::writeFile(dir + "/Bank 002/006 Broken.json", t2);
-      r.setP("kitProg", 6.0f); r.setP("kitLoad", 1.0f); w(); w();
+      r.setP("kitProg", 6.0f); press("kitLoad"); w(); w();
       CHECK((int)G("kitState") == ksMissing && (int)G("smp03") == 0, "a missing sample is reported (Missing smp) and left empty");
-      r.setP("kitProg", 7.0f); r.setP("kitLoad", 1.0f); w(); w();
+      r.setP("kitProg", 7.0f); press("kitLoad"); w(); w();
       CHECK((int)G("kitState") == ksEmpty, "an empty slot is reported");
       r.p.setKitsDirForTest("/home/claude/mpctakt/Content/Kits"); w();
-      for (int k = 1; k <= 3; ++k) { r.setP("kitBank", 0.0f); r.setP("kitProg", (float)k); r.setP("kitLoad", 1.0f); w(); w();
+      for (int k = 1; k <= 3; ++k) { r.setP("kitBank", 0.0f); r.setP("kitProg", (float)k); press("kitLoad"); w(); w();
         CHECK((int)G("kitState") == ksLoaded, "demo kit %d of Content/Kits loads (state %d)", k, (int)G("kitState")); }
       CHECK((int)G("smp01") == 16 && G("rev02") > 0.5f && G("sta02") > G("end02"), "Demo Swap: samples swapped, reversed ones play from the right");
+      // Auto Load: turning Kit Prog loads the kit once it rests
+      r.setP("autoLoad", 1.0f); r.setP("pit03", 2.0f); r.setP("kitBank", 0.0f); w(); r.setP("kitProg", 2.0f);
+      std::this_thread::sleep_for(std::chrono::milliseconds(250));
+      const float before = G("pit03");
+      std::this_thread::sleep_for(std::chrono::milliseconds(400));
+      CHECK(std::fabs(before - 2.0f) < 0.01f && std::fabs(G("pit03") + 5.0f) < 0.01f, "Auto Load: Kit Prog loads the kit after 0.4 s at rest (%.1f -> %.1f)", before, G("pit03"));
+      std::string st; r.p.formatValue(r.idx("kitState"), G("kitState"), st);
+      CHECK(st == "Loaded 002", "Kit State names the kit (%s)", st.c_str());
+      r.setP("autoLoad", 0.0f); w();
       // project state: samples by name
       std::vector<uint8_t> blob = {'T', 'K', '0', '2'};
       for (int i = 0; i < 16; ++i) { std::string f = i == 0 ? "05 HatO.wav" : ""; blob.push_back((uint8_t)f.size()); blob.push_back(0); blob.insert(blob.end(), f.begin(), f.end()); }

@@ -2321,6 +2321,13 @@
           "Flip 3s",
           "Rebuild"
         ]
+      },
+      {
+        "key": "Parameter 1262",
+        "value": [
+          "Off",
+          "On"
+        ]
       }
     ],
     "info": {
@@ -27451,8 +27458,8 @@
               "version": 2,
               "componentData": {
                 "version": 1,
-                "name": "Cur Inst",
-                "type": "knobUni",
+                "name": "Auto Load",
+                "type": "toggle",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -27463,7 +27470,7 @@
                 "map": [
                   {
                     "key": "Data",
-                    "value": "Parameter 208"
+                    "value": "Parameter 1262"
                   }
                 ]
               },

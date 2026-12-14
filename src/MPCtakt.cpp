@@ -147,7 +147,8 @@ constexpr int kCcIn      = kKitBank + 8;                    // 1258: controllers
 constexpr int kLastCc    = kKitBank + 9;                    // 1259: number of the last controller received (diagnostic)
 constexpr int kProbes    = kKitBank + 10;                   // 1260: how many times the MPC asked a page probe (diagnostic)
 constexpr int kRedraw    = kKitBank + 11;                   // 1261: how the pictures are pushed again when a page opens
-constexpr int kNumParams = kRedraw + 1;
+constexpr int kAutoLoad  = kRedraw + 1;                     // 1262 (0.18.1): turning Kit Prog / Kit Bank loads the kit
+constexpr int kNumParams = kAutoLoad + 1;
 enum KitState { ksNone = 0, ksLoaded, ksSaved, ksEmpty, ksBadFile, ksMissing, ksNoFolder, ksWriteErr };
 constexpr float kSusInf  = 10000.0f;                        // Sus Time at the top of its range = until the note-off / the end
 constexpr int kSyncCount = 11 + 1 + 5 + 3 + 1 + 1;          // settings mirrored by the EDIT page: 11 pages + Out + 5 extras + 3 curves + Gain + Sus Time
@@ -370,6 +371,7 @@ public:
             disp(mpc::intParam("lastCc", "Last CC", 0, 127, 0));
             disp(mpc::intParam("probes", "Probes", 0, 9999, 0));
             addParam(mpc::choiceParam("redraw", "Redraw", {"Hair", "Flip", "Flip 3s", "Rebuild"}, 1));
+            addParam(mpc::choiceParam("autoLoad", "Auto Load", {"Off", "On"}, 1));
             for (bool& a : touchArmed_) a = true;
         }
 
@@ -472,6 +474,13 @@ public:
         {
             const unsigned v = index == kPcIn ? pcIn_.load() : index == kCcIn ? ccIn_.load() : index == kLastCc ? (unsigned)lastCc_.load() : probeAsks_.load();
             out = std::to_string(v % 10000); return true;
+        }
+        if (index == kKitState)
+        {
+            static const char* t[] = {"-", "Loaded", "Saved", "Empty", "Bad file", "Missing smp", "No folder", "Write err"};
+            const int st = std::min(std::max((int)std::lround(plain), 0), 7), k = kitStateProg_.load();
+            char b[32]; if (k > 0 && st > 0) std::snprintf(b, sizeof b, "%s %03d", t[st], k); else std::snprintf(b, sizeof b, "%s", t[st]);
+            out = b; return true;
         }
         if (index == kKitBank) { char b[16]; std::snprintf(b, sizeof b, "Bank %03d", (int)std::lround(plain)); out = b; return true; }
         if (index >= kDbW0 && index < kDbE0 + 3)
@@ -800,6 +809,7 @@ private:
         }
         kitsDir_ = root;
         refreshKitNames((int)std::lround(get(kKitBank)));
+        mpc::log("MPCtakt: kits in %s", root.c_str());
     }
     void refreshKitNames(int bank)
     {
@@ -810,7 +820,7 @@ private:
         for (int k = 0; k < 128; ++k) kitNames_[k] = names[k];
         kitNamesBank_ = bank;
     }
-    void setKitState(KitState st) { set(kKitState, (float)st); notifyHostParameterChanged(kKitState); }
+    void setKitState(KitState st, int prog = 0) { kitStateProg_.store(prog); set(kKitState, (float)st); notifyHostParameterChanged(kKitState); }
     bool notifying() const { const int m = (int)std::lround(get(kSync)); return m == 1 || m == 3; }
 
     void processKits()
@@ -818,8 +828,16 @@ private:
         // diagnostics PC In / CC In / Last CC / Probes: their values stay 0 (nothing to save), the counts are in their
         // texts (formatValue), read by the MPC when page DIAG opens.
 
-        const int bank = (int)std::lround(get(kKitBank));
+        const int bank = (int)std::lround(get(kKitBank)), prog = (int)std::lround(get(kKitProg));
+        const float btnLoad = get(kKitLoad), btnSave = get(kKitSave);
+        const auto now = std::chrono::steady_clock::now();
         if (bank != kitNamesBank_) refreshKitNames(bank);
+        // A project / preset was just loaded: its values are the new reference, nothing is triggered by them.
+        if (stateLoaded_.load(std::memory_order_acquire) || !kitBaseline_)
+        {
+            kitBaseline_ = true; lastBtn_[0] = btnLoad; lastBtn_[1] = btnSave; lastSel_ = (bank << 8) | prog; selPending_ = false;
+            return;
+        }
         const int pk = pendingKit_.exchange(-1, std::memory_order_acq_rel);
         if (pk >= 0)
         {
@@ -827,17 +845,21 @@ private:
             set(kKitBank, (float)b); set(kKitProg, (float)p);
             if (notifying()) { notifyHostParameterChanged(kKitBank); notifyHostParameterChanged(kKitProg); }
             if (b != kitNamesBank_) refreshKitNames(b);
+            lastSel_ = pk; selPending_ = false;
             loadKit(b, p);
+            return;
         }
-        if (get(kKitLoad) >= 0.5f)
+        // Load Kit / Save Kit: every change of the button counts (pressed or released, on / off): the MPC's toggle
+        // buttons do not always take back a value the plugin resets, so a press is never lost (0.18.1).
+        if (btnLoad != lastBtn_[0]) { lastBtn_[0] = btnLoad; selPending_ = false; lastSel_ = (bank << 8) | prog; loadKit(bank, prog); }
+        if (btnSave != lastBtn_[1]) { lastBtn_[1] = btnSave; saveKit(bank, prog); }
+        // Auto Load: turning Kit Prog / Kit Bank loads that kit once the knob rests for 0.4 s
+        const int sel = (bank << 8) | prog;
+        if (sel != lastSel_) { lastSel_ = sel; selPending_ = true; selAt_ = now; }
+        if (selPending_ && now - selAt_ >= std::chrono::milliseconds(400))
         {
-            set(kKitLoad, 0.0f); notifyHostParameterChanged(kKitLoad);
-            loadKit(bank, (int)std::lround(get(kKitProg)));
-        }
-        if (get(kKitSave) >= 0.5f)
-        {
-            set(kKitSave, 0.0f); notifyHostParameterChanged(kKitSave);
-            saveKit(bank, (int)std::lround(get(kKitProg)));
+            selPending_ = false;
+            if (get(kAutoLoad) >= 0.5f) loadKit(bank, prog);
         }
     }
 
@@ -848,12 +870,12 @@ private:
     {
         const std::string dir = kitsDir_ + "/" + tk::bankFolder(bank);
         const std::string file = tk::findKitFile(dir, prog);
-        if (file.empty()) { setKitState(ksEmpty); return ksEmpty; }
+        if (file.empty()) { setKitState(ksEmpty, prog); return ksEmpty; }
         std::string text; tk::Json j;
         if (!tk::readFile(dir + "/" + file, text) || !tk::JsonReader(text).parse(j) || j.t != tk::Json::T::Obj)
-        { mpc::log("MPCtakt: kit %s: not a kit file", file.c_str()); setKitState(ksBadFile); return ksBadFile; }
+        { mpc::log("MPCtakt: kit %s: not a kit file", file.c_str()); setKitState(ksBadFile, prog); return ksBadFile; }
         const tk::Json* ins = j.get("instruments");
-        if (!ins || ins->t != tk::Json::T::Arr) { setKitState(ksBadFile); return ksBadFile; }
+        if (!ins || ins->t != tk::Json::T::Arr) { setKitState(ksBadFile, prog); return ksBadFile; }
         bool missing = false;
         int  want[kInst]; Sample* fresh[kInst] = {};
         for (int i = 0; i < kInst; ++i)
@@ -909,7 +931,7 @@ private:
         }
         for (Sample* f : fresh) delete f;
         const KitState st = missing ? ksMissing : ksLoaded;
-        setKitState(st);
+        setKitState(st, prog);
         return st;
     }
 
@@ -919,7 +941,7 @@ private:
     {
         tk::makeDir(kitsDir_);
         const std::string dir = kitsDir_ + "/" + tk::bankFolder(bank);
-        if (!tk::makeDir(dir)) { setKitState(ksNoFolder); return ksNoFolder; }
+        if (!tk::makeDir(dir)) { setKitState(ksNoFolder, prog); return ksNoFolder; }
         std::string name;
         std::string file = tk::findKitFile(dir, prog, &name);
         if (file.empty()) { char b[32]; std::snprintf(b, sizeof b, "Kit %03d", prog); name = b; char f[64]; std::snprintf(f, sizeof f, "%03d %s.json", prog, name.c_str()); file = f; }
@@ -943,10 +965,10 @@ private:
             t += i + 1 < kInst ? " },\n" : " }\n";
         }
         t += "  ]\n}\n";
-        if (!tk::writeFile(dir + "/" + file, t)) { setKitState(ksWriteErr); return ksWriteErr; }
+        if (!tk::writeFile(dir + "/" + file, t)) { setKitState(ksWriteErr, prog); return ksWriteErr; }
         refreshKitNames(bank);
         if (notifying()) notifyHostParameterChanged(kKitProg);
-        setKitState(ksSaved);
+        setKitState(ksSaved, prog);
         return ksSaved;
     }
     const std::string& kitsDir() const { return kitsDir_; }
@@ -1937,6 +1959,11 @@ private:
     int   bankMsb_ = 0, bankLsb_ = 0;                   // audio thread
     std::atomic<uint32_t> pcIn_{0}, ccIn_{0}, probeAsks_{0};
     std::atomic<int> lastCc_{0};
+    bool  kitBaseline_ = false, selPending_ = false;
+    float lastBtn_[2] = {0.0f, 0.0f};
+    int   lastSel_ = 0;
+    std::chrono::steady_clock::time_point selAt_{};
+    std::atomic<int> kitStateProg_{0};
     // redraw (0.18): columns flipped to another frame, then restored
     std::chrono::steady_clock::time_point flipUntil_{}, rebuildQuiet_{};
     bool  flipping_ = false;

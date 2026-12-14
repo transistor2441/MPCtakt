@@ -334,8 +334,8 @@
           "overlay": "menu"
         },
         {
-          "param": "Cur Inst",
-          "widget": "knob"
+          "param": "Auto Load",
+          "widget": "switch"
         }
       ]
     },
