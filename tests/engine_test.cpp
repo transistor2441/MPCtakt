@@ -45,7 +45,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 338, "338 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 724, "724 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -298,6 +298,35 @@ int main()
       CHECK(std::fabs(r.p.get(r.idx("pan07")) - 0.6f) < 0.01f && (int)std::lround(r.p.get(r.idx("choke07"))) == 3, "EDIT Pan / Choke edit instrument 7");
       r.setP("mute03", 1.0f); r.run(128, { noteOn(2, 100) }); std::this_thread::sleep_for(std::chrono::milliseconds(80));
       CHECK(r.p.get(r.idx("e_mute")) > 0.5f, "EDIT shows Mute of instrument 3"); }
+
+    { Rig r; settle();   // page WAVE
+      auto col = [&](int c) { char id[16]; std::snprintf(id, sizeof id, "wc%03d", c); return (int)std::lround(r.p.get(r.idx(id))); };
+      auto ec  = [&](int c) { char id[16]; std::snprintf(id, sizeof id, "ec%03d", c); return (int)std::lround(r.p.get(r.idx(id))); };
+      auto wait = [&] { std::this_thread::sleep_for(std::chrono::milliseconds(150)); };
+      r.setP("hold", 0.0f); r.setP("curInst", 15.0f); wait();   // the 3 s stereo pad
+      int inside = 0, loud = 0; for (int c = 0; c < 192; ++c) { if (col(c) >= 28) ++inside; if (col(c) % 28 > 20) ++loud; }
+      CHECK(inside == 192 && loud > 100, "whole pad drawn as played region (inside %d, tall columns %d)", inside, loud);
+      CHECK(ec(100) == 48, "default envelope: full level held over the pad (%d)", ec(100));
+      r.setP("e_atk", 1000.0f); wait(); wait();
+      CHECK(ec(0) < 10 && ec(20) > ec(5) && ec(80) > 44, "Attack 1 s: the curve rises over the first third (c0 %d, c5 %d, c20 %d, c80 %d)", ec(0), ec(5), ec(20), ec(80));
+      r.setP("e_atk", 1.0f);
+      r.setP("e_sta", 0.25f); r.setP("e_end", 0.5f); wait(); wait();
+      inside = 0; for (int c = 0; c < 192; ++c) if (col(c) >= 28) ++inside;
+      CHECK(inside >= 47 && inside <= 49, "Start 25 %% / End 50 %%: 48 columns highlighted (%d)", inside);
+      CHECK(ec(10) == 0 && ec(150) == 0 && ec(60) > 0, "no envelope outside the region");
+      r.setP("e_sus", 0.0f); r.setP("e_dec", 50.0f); wait(); wait();
+      CHECK(ec(48) > 8 && ec(48) > ec(50) && ec(50) >= ec(56) && ec(94) <= 2, "decay 50 ms to sustain 0: the curve falls from the Start marker (c48 %d, c50 %d, c56 %d, c94 %d)", ec(48), ec(50), ec(56), ec(94));
+      r.setP("e_rev", 1.0f); wait(); wait();
+      CHECK(ec(95) > 8 && ec(95) > ec(93) && ec(93) >= ec(87) && ec(48) <= 2, "Reverse: the curve falls from the End marker (c95 %d, c93 %d, c87 %d, c48 %d)", ec(95), ec(93), ec(87), ec(48));
+      r.setP("wavex", 0.3f); wait();
+      CHECK(std::fabs(r.p.get(r.idx("sta15")) - 0.3f) < 0.01f, "touch near Start moves Start of instrument 15 (%.3f)", r.p.get(r.idx("sta15")));
+      r.setP("wavex", 0.62f); wait();
+      CHECK(std::fabs(r.p.get(r.idx("sta15")) - 0.498f) < 0.01f, "the same gesture keeps the Start marker, clamped before End (%.3f)", r.p.get(r.idx("sta15")));
+      r.setP("wavex", 0.0f); wait(); r.setP("wavex", 0.7f); wait();
+      CHECK(std::fabs(r.p.get(r.idx("end15")) - 0.7f) < 0.01f, "a new touch near End moves End (%.3f)", r.p.get(r.idx("end15")));
+      r.setP("curInst", 1.0f); wait(); wait();
+      int loudK = 0; for (int c = 0; c < 192; ++c) if (col(c) % 28 > 14) ++loudK;
+      CHECK(loudK > 0 && loudK < 192, "switching to the kick redraws (%d loud columns)", loudK); }
 
     { Rig r; settle();   // every Sync mode runs without crashing (host callbacks are no-ops in the test)
       for (int m = 0; m < 5; ++m) { r.setP("sync", (float)m); r.run(128, { noteOn(m, 100) }); std::this_thread::sleep_for(std::chrono::milliseconds(400)); }

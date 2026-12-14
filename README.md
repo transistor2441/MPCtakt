@@ -2,7 +2,7 @@
 
 Drum sampler plugin for Akai MPC standalone (target: MPC Live III), by transistor2441.
 
-**Status: PROTOTYPE 0.10** - 16 sample instruments, played by MIDI notes. Not the final product.
+**Status: PROTOTYPE 0.11** - 16 sample instruments, played by MIDI notes. Not the final product.
 
 ## What it does now
 - 16 instruments, 4 voices each, velocity, sample-accurate note-on.
@@ -37,6 +37,20 @@ values changed. Try the modes in this order, with the EDIT tab displayed, while 
 `Off` (reference) / `Automate` (audioMasterAutomate on 12 parameters) / `Display` (requestDisplayUpdate, rebuilds the page,
 debounced 300 ms) / `Both` / `Timer` (requestDisplayUpdate twice a second). Save your project first.
 
+## Per instrument (0.11)
+Mute, Solo, Pan (L50..C..R50, balance), Choke group (Off, Grp 1..8: a hit fades the other members out in 2 ms),
+Mono (sums a stereo sample). Pages MUTE / SOLO / PAN / CHOKE / MONO, and on EDIT (Pan, Mute, Solo) / EDIT 2 (Choke, Mono).
+
+## Page WAVE (0.11)
+The current instrument: its whole sample (red = the played region, grey = outside), the Start and End markers and the
+volume envelope (amber) over the played region, computed with the engine's own ADSR (pitch and reverse included).
+In Gate mode the release depends on how long the note is held, so only Attack / Decay / Sustain are drawn.
+Touch the waveform: the finger moves the nearest marker. The Q-Links of the page: Cur Inst, Start, End, Pitch,
+Attack, Decay, Sustain, Release. The picture follows changes by itself only with Sync = Automate or Both (default Automate).
+Built by `tools/make_skin.py` (see the top of that file): after changing ui.json or the parameter list, run it, then
+build again. Technique (film-strip columns, XYPad markers, ResetOnGestureEnd touch surface) learned from biomassa's
+driftLoop (github.com/biomassa/mpc-plugins, MIT licence); MPCtakt's code is a new implementation.
+
 ## Multi-output (0.5)
 Two plugins: **MPCtakt** (the sampler) and **MPCtakt Out** (one per mixer track). Each instrument can be routed to Main or to
 one of 16 buses; an Out plugin on another track plays one bus, so that track gets its own inserts, sends and sidechain.
@@ -46,7 +60,8 @@ Full description and hardware test table: `docs/multiout.md`. The Out plugin liv
 ## Known limits of this prototype
 - Sample choice is stored as an index in the sorted file list: adding/removing files changes what a saved project loads.
 - The page ACT of 0.2 was removed (it proved that graphics are not redrawn live).
-- No Mute/Solo, Pan, Choke, outputs routing, kits, banks, waveform, browser yet (planned, see docs/phase0.md).
+- Not yet: kits and banks (Program Change / Bank Select), MIDI CC mapping and learn, sample browser and preview,
+  saving samples by name (today: index in the sorted file list), waveform zoom.
 - 4 audible voices per instrument; a 5th hit fades the oldest one out in 2 ms.
 - A soft clipper keeps the output below 0 dBFS; it is a safety net, not a mastering limiter.
 - Files longer than 60 s are truncated; every sample is kept in RAM as 32-bit float.

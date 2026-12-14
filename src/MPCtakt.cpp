@@ -81,7 +81,15 @@ enum Extra { xMute = 0, xSolo, xPan, xChoke, xMono, kNumExtras };
 constexpr int kExtraBase = kAlign + 13;                     // 253..332
 inline int xidx(Extra x, int inst) { return kExtraBase + (int)x * 16 + inst; }
 constexpr int kEExtra    = kExtraBase + kNumExtras * 16;    // 333..337: EDIT proxies of the extras
-constexpr int kNumParams = kEExtra + kNumExtras;
+// 0.11: page WAVE (display only, recomputed by the worker thread, see updateWave())
+constexpr int kWaveX     = kEExtra + kNumExtras;            // 338: touch surface X (ResetOnGestureEnd, 0 = not touched)
+constexpr int kWaveY     = kWaveX + 1;                      // 339: touch surface Y (ResetOnGestureEnd)
+constexpr int kWCols     = 192;                             // waveform columns (skin: 6 px each)
+constexpr int kWLevels   = 28;                              // bar heights per colour (frame = colour * kWLevels + height)
+constexpr int kELevels   = 48;                              // envelope dot heights (frame 0 = no dot)
+constexpr int kWaveCol0  = kWaveY + 1;                      // 340..531: waveform columns
+constexpr int kEnvCol0   = kWaveCol0 + kWCols;              // 532..723: envelope columns
+constexpr int kNumParams = kEnvCol0 + kWCols;
 constexpr int kSyncCount = 11 + 1 + 5;                      // settings mirrored by the EDIT page: 11 pages + Out + 5 extras
 constexpr int kMaxBlock  = 1024;                            // largest block routed to buses (hosts use 32..512)
 inline int pidx(Page p, int inst) { return kPageBase + (int)p * kInst + inst; }
@@ -159,7 +167,7 @@ public:
                 char id[24]; std::snprintf(id, sizeof id, "e_%s", kPageId[pg]);
                 addParam(makePageParam((Page)pg, id, kPageShort[pg], 0));
             }
-            addParam(mpc::choiceParam("sync", "Sync", {"Off", "Automate", "Display", "Both", "Timer"}, 0));
+            addParam(mpc::choiceParam("sync", "Sync", {"Off", "Automate", "Display", "Both", "Timer"}, 1));
             addParam(mpc::choiceParam("follow", "Follow", {"Always", "Stopped", "Locked", "Pads"}, 3));
             addParam(mpc::intParam("hold", "Hold (s)", 0, 10, 4));
             std::vector<std::string> outNames = {"Main"};
@@ -208,6 +216,11 @@ public:
                 char id[24]; std::snprintf(id, sizeof id, "e_%s", xid[x]);
                 addParam(makeExtra(x, id, xnm[x]));
             }
+            auto disp = [&](mpc::Param q) { q.automatable = false; addParam(q); };
+            disp(mpc::floatParam("wavex", "Wave X", 0.0f, 1.0f, 0.0f, "", 3));
+            disp(mpc::floatParam("wavey", "Wave Y", 0.0f, 1.0f, 0.0f, "", 3));
+            for (int c = 0; c < kWCols; ++c) { char id[16], nm[16]; std::snprintf(id, sizeof id, "wc%03d", c); std::snprintf(nm, sizeof nm, "WC%03d", c); disp(mpc::intParam(id, nm, 0, 2 * kWLevels - 1, 0)); }
+            for (int c = 0; c < kWCols; ++c) { char id[16], nm[16]; std::snprintf(id, sizeof id, "ec%03d", c); std::snprintf(nm, sizeof nm, "EC%03d", c); disp(mpc::intParam(id, nm, 0, kELevels, 0)); }
         }
 
         bus_ = tktbus::open();
@@ -341,7 +354,13 @@ public:
                 const float tl = (on ? 1.0f : 0.0f) * std::min(1.0f, 1.0f - pan), tr = (on ? 1.0f : 0.0f) * std::min(1.0f, 1.0f + pan);
                 float gl = instL_[k], gr = instR_[k];
                 const float a = snapRamps_ ? 1.0f : 0.005f;   // ~5 ms; jumps straight to the target after a reset
-                for (int i = 0; i < m; ++i) { gl += (tl - gl) * a; gr += (tr - gr) * a; rampL_[k][i] = gl; rampR_[k][i] = gr; }
+                for (int i = 0; i < m; ++i)
+                {
+                    gl += (tl - gl) * a; gr += (tr - gr) * a;
+                    if (std::fabs(gl - tl) < 1e-6f) gl = tl;      // land exactly on the target (no denormals)
+                    if (std::fabs(gr - tr) < 1e-6f) gr = tr;
+                    rampL_[k][i] = gl; rampR_[k][i] = gr;
+                }
                 instL_[k] = gl; instR_[k] = gr;
                 mono_[k] = get(xidx(xMono, k)) >= 0.5f;
             }
@@ -509,10 +528,12 @@ private:
             for (size_t k = 0; k < retired_.size();)
             {
                 const bool old = now - retired_[k].second > std::chrono::seconds(2);
-                if (old && retired_[k].first->refs.load() == 0) { delete retired_[k].first; retired_.erase(retired_.begin() + (long)k); }
+                if (old && retired_[k].first->refs.load() == 0) { if (retired_[k].first == peakSample_) peakSample_ = nullptr; if (retired_[k].first == waveSample_) waveSample_ = reinterpret_cast<const Sample*>(1); delete retired_[k].first; retired_.erase(retired_.begin() + (long)k); }
                 else ++k;
             }
             syncEditor(now, lastRefresh, lastDisplay, lastProxy, displayPending);
+            waveTouch();
+            updateWave(now);
             std::this_thread::sleep_for(std::chrono::milliseconds(5));
         }
     }
@@ -605,6 +626,103 @@ private:
         if (displayPending && now - lastDisplay > std::chrono::milliseconds(120))
         { requestDisplayUpdate(); lastDisplay = now; displayPending = false; }
         if (mode == 4 && now - lastTimer > std::chrono::milliseconds(500)) { requestDisplayUpdate(); lastTimer = now; }
+    }
+
+    // ---- page WAVE (worker thread) ------------------------------------------------------------
+    // Touch: the finger moves the Start or End marker nearest to where it went down.
+    void waveTouch()
+    {
+        const float x = get(kWaveX), y = get(kWaveY);
+        const bool down = x > 0.0f || y > 0.0f;
+        if (!down) { touchMarker_ = -1; return; }
+        const float st = get(eidx(pStart)), en = get(eidx(pEnd));
+        if (touchMarker_ < 0) touchMarker_ = std::fabs(x - st) <= std::fabs(x - en) ? 0 : 1;
+        const float gap = 0.002f;
+        if (touchMarker_ == 0) set(eidx(pStart), std::min(x, en - gap));
+        else                   set(eidx(pEnd),   std::max(x, st + gap));
+    }
+
+    // Recomputes the waveform and envelope columns of the current instrument when something they show changed,
+    // then reports the changed columns to the MPC (a limited number per pass, so the screen is never flooded).
+    void updateWave(std::chrono::steady_clock::time_point now)
+    {
+        const int ci = std::min(std::max(curInst_.load(), 0), kInst - 1);
+        const Sample* sm = published_[ci].load(std::memory_order_acquire);
+        float key[10] = { (float)ci, get(pidx(pStart, ci)), get(pidx(pEnd, ci)), get(pidx(pReverse, ci)), get(pidx(pPitch, ci)),
+                          get(pidx(pAttack, ci)), get(pidx(pDecay, ci)), get(pidx(pSustain, ci)), get(pidx(pRelease, ci)), get(pidx(pMode, ci)) };
+        bool same = sm == waveSample_;
+        for (int i = 0; i < 10; ++i) same = same && key[i] == waveKey_[i];
+        if (!same && now - lastWaveCalc_ > std::chrono::milliseconds(30))
+        {
+            lastWaveCalc_ = now; waveSample_ = sm;
+            for (int i = 0; i < 10; ++i) waveKey_[i] = key[i];
+            computeWave(sm, ci);
+        }
+        int budget = 96;
+        for (int i = 0; i < 2 * kWCols && budget > 0; ++i)
+        {
+            const int c = (waveCursor_ + i) % (2 * kWCols);
+            const int idx = c < kWCols ? kWaveCol0 + c : kEnvCol0 + (c - kWCols);
+            const int want = c < kWCols ? wantWave_[c] : wantEnv_[c - kWCols];
+            if (want != shownCol_[c]) { shownCol_[c] = want; set(idx, (float)want); notifyHostParameterChanged(idx); --budget; waveCursor_ = (c + 1) % (2 * kWCols); }
+        }
+    }
+
+    void computeWave(const Sample* sm, int ci)
+    {
+        if (!sm || sm->frames < 2) { for (int c = 0; c < kWCols; ++c) { wantWave_[c] = 0; wantEnv_[c] = 0; } return; }
+        const int F = sm->frames;
+        if (sm != peakSample_)   // peaks of the whole file: once per sample
+        {
+            peakSample_ = sm; float mx = 1e-6f;
+            for (int c = 0; c < kWCols; ++c)
+            {
+                const int a = (int)((int64_t)c * F / kWCols), b = std::max(a + 1, (int)((int64_t)(c + 1) * F / kWCols));
+                float pk = 0.0f;
+                for (int i = a; i < b && i < F; ++i)
+                {
+                    pk = std::max(pk, std::fabs(sm->l[(size_t)i]));
+                    if (!sm->r.empty()) pk = std::max(pk, std::fabs(sm->r[(size_t)i]));
+                }
+                peaks_[c] = pk; mx = std::max(mx, pk);
+            }
+            for (int c = 0; c < kWCols; ++c) peaks_[c] /= mx;   // the loudest column fills the height
+        }
+        double st = std::min(std::max((double)get(pidx(pStart, ci)), 0.0), 1.0), en = std::min(std::max((double)get(pidx(pEnd, ci)), 0.0), 1.0);
+        if (en < st) std::swap(st, en);
+        const double a = st * F, b = en * F;
+        const bool rev = get(pidx(pReverse, ci)) >= 0.5f;
+        const double inc = std::pow(2.0, (double)get(pidx(pPitch, ci)) / 12.0);
+        for (int c = 0; c < kWCols; ++c)
+        {
+            const double mid = ((double)c + 0.5) * F / kWCols;
+            const bool inside = mid >= a && mid < b;
+            int h = (int)std::lround(peaks_[c] * (kWLevels - 1));
+            if (peaks_[c] > 0.001f) h = std::max(h, 1);
+            wantWave_[c] = (inside ? kWLevels : 0) + h;
+        }
+        // Envelope: run the engine's own ADSR over the played region (pitch changes its duration; reverse plays it from
+        // the end). One Shot never releases; in Gate mode the release depends on the note length, so only A/D/S is shown.
+        mpc::dsp::ADSR env; env.setSampleRate(44100.0);
+        env.set(get(pidx(pAttack, ci)), get(pidx(pDecay, ci)), get(pidx(pSustain, ci)), get(pidx(pRelease, ci)));
+        env.reset(); env.noteOn();
+        const double outFrames = (b - a) / inc;
+        int c0 = 0;
+        float level = 0.0f; double t = 0.0;
+        for (int c = 0; c < kWCols; ++c) wantEnv_[c] = 0;
+        // columns inside the region, in playing order
+        std::vector<int> order; order.reserve(kWCols);
+        for (int c = 0; c < kWCols; ++c) { const double mid = ((double)c + 0.5) * F / kWCols; if (mid >= a && mid < b) order.push_back(c); }
+        if (rev) std::reverse(order.begin(), order.end());
+        (void)c0;
+        for (int c : order)
+        {
+            const double mid = ((double)c + 0.5) * F / kWCols;
+            const double target = (rev ? (b - mid) : (mid - a)) / inc;   // output frames since the note started
+            const double lim = std::min(target, outFrames);
+            while (t < lim) { level = env.process(); t += 1.0; }
+            wantEnv_[c] = 1 + (int)std::lround(std::min(1.0f, std::max(0.0f, level)) * (kELevels - 1));
+        }
     }
 
     Sample* loadFile(const std::string& file)
@@ -829,6 +947,14 @@ private:
     int   base_ = 0;
     float master_ = 0.8f;
     std::atomic<int> curInst_{0}, pendingPad_{-1};
+    // page WAVE (worker thread only)
+    int   touchMarker_ = -1, waveCursor_ = 0;
+    const Sample* waveSample_ = reinterpret_cast<const Sample*>(1);   // forces a first computation
+    const Sample* peakSample_ = nullptr;
+    float waveKey_[10] = {};
+    float peaks_[kWCols] = {};
+    int   wantWave_[kWCols] = {}, wantEnv_[kWCols] = {}, shownCol_[2 * kWCols] = {};
+    std::chrono::steady_clock::time_point lastWaveCalc_{};
     static constexpr int kLiveBit = 0x100, kSelBit = 0x200, kMaxLive = 64;
     enum { kWhyStopped = 1, kWhyOfs0 = 2, kWhyPress = 3, kWhySel = 4, kWhyFlag = 5, kWhyAlways = 6, kWhyCur = 7, kWhyRelease = 8 };
     static constexpr int kCandidateFrames = 4 * 44100;
