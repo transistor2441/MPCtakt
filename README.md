@@ -2,7 +2,7 @@
 
 Drum sampler plugin for Akai MPC standalone (target: MPC Live III), by transistor2441.
 
-**Status: PROTOTYPE 0.18.2** - 16 sample instruments, played by MIDI notes. Not the final product.
+**Status: PROTOTYPE 0.19** - 16 sample instruments, played by MIDI notes. Not the final product.
 
 ## What it does now
 - 16 instruments, 4 voices each, velocity, sample-accurate note-on.
@@ -40,6 +40,19 @@ debounced 300 ms) / `Both` / `Timer` (requestDisplayUpdate twice a second). Save
 ## Per instrument (0.11)
 Mute, Solo, Pan (L50..C..R50, balance), Choke group (Off, Grp 1..8: a hit fades the other members out in 2 ms),
 Mono (sums a stereo sample). Pages MUTE / SOLO / PAN / CHOKE / MONO, and on EDIT (Pan, Mute, Solo) / EDIT 2 (Choke, Mono).
+
+## MIDI CC and MIDI Learn (0.19)
+Page **MIDI**: CC Rx (On / Off), CC Target, MIDI Learn, Clear Learn; the state of Learn and the CC table are shown on
+the page.
+- Fixed table: CC 7 Level, 9 Mute, 10 Pan, 14 Sample (value = sample number), 15 Solo, 16 Start, 17 End, 18 Pitch,
+  19 Gain, 20 Attack, 21 Decay, 22 Sus Level, 23 Sus Time, 24 Release, 25 / 26 / 27 A / D / R Curve, 28 Reverse,
+  29 Mode, 30 Choke, 31 Mono. CC 0 / 32 stay Bank Select, 120..127 are ignored.
+- CC Target **Channel** (default): MIDI channel n changes instrument n. **Cur Inst**: any channel changes the instrument
+  shown by EDIT.
+- **MIDI Learn**: press it, move any control (knob, Q-Link, switch), then send a CC, or send the CC first. The page
+  shows `CC 74 -> Release 03`. A learnt CC comes before the table; one CC per control. **Clear Learn** forgets them all.
+  Learnt CCs are saved with the project (by parameter id).
+- The values go straight to the parameters (no smoothing yet): fast CC sweeps of Level can click.
 
 ## Kits, banks and Program Change (0.18)
 A **kit** is the sound of the 16 instruments: sample (by file name), Level, Pitch, Start, End, Attack, Decay, Sus Level,
@@ -129,7 +142,7 @@ Full description and hardware test table: `docs/multiout.md`. The Out plugin liv
 
 ## Known limits of this prototype
 - The page ACT of 0.2 was removed (it proved that graphics are not redrawn live).
-- Not yet: MIDI CC mapping and learn (0.19), sample browser and preview, similarity search.
+- Not yet: sample browser and preview, similarity search.
 - 4 audible voices per instrument; a 5th hit fades the oldest one out in 2 ms.
 - A soft clipper keeps the output below 0 dBFS; it is a safety net, not a mastering limiter.
 - Files longer than 60 s are truncated; every sample is kept in RAM as 32-bit float.

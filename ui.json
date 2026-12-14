@@ -340,6 +340,27 @@
       ]
     },
     {
+      "name": "MIDI",
+      "controls": [
+        {
+          "param": "CC Rx",
+          "widget": "switch"
+        },
+        {
+          "param": "CC Target",
+          "widget": "switch"
+        },
+        {
+          "param": "MIDI Learn",
+          "widget": "switch"
+        },
+        {
+          "param": "Clear Learn",
+          "widget": "switch"
+        }
+      ]
+    },
+    {
       "name": "DIAG",
       "controls": [
         {

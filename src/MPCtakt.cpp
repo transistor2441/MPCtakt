@@ -149,7 +149,14 @@ constexpr int kProbes    = kKitBank + 10;                   // 1260: how many ti
 constexpr int kRedraw    = kKitBank + 11;                   // 1261: how the pictures are pushed again when a page opens
 constexpr int kAutoLoad  = kRedraw + 1;                     // 1262 (0.18.1): turning Kit Prog / Kit Bank loads the kit
 constexpr int kKitName   = kAutoLoad + 1;                   // 1263 (0.18.2): display: bank * 129 + prog, its text = the kit's name
-constexpr int kNumParams = kKitName + 1;
+// 0.19: MIDI CC -> parameters (fixed table + MIDI Learn)
+constexpr int kCcRx      = kKitName + 1;                    // 1264: controllers change parameters (Off / On)
+constexpr int kCcTarget  = kCcRx + 1;                       // 1265: table CCs act on: the instrument of the MIDI channel / Cur Inst
+constexpr int kLearn     = kCcRx + 2;                       // 1266: toggle: arm MIDI Learn (move a control, then send a CC)
+constexpr int kLearnClr  = kCcRx + 3;                       // 1267: toggle: forget every learnt CC
+constexpr int kLearnInfo = kCcRx + 4;                       // 1268: display: number of learnt CCs, text = state / last mapping
+constexpr int kNumParams = kLearnInfo + 1;
+constexpr int kNoParam   = -1;
 enum KitState { ksNone = 0, ksLoaded, ksSaved, ksEmpty, ksBadFile, ksMissing, ksNoFolder, ksWriteErr };
 constexpr float kSusInf  = 10000.0f;                        // Sus Time at the top of its range = until the note-off / the end
 constexpr int kSyncCount = 11 + 1 + 5 + 3 + 1 + 1;          // settings mirrored by the EDIT page: 11 pages + Out + 5 extras + 3 curves + Gain + Sus Time
@@ -374,7 +381,13 @@ public:
             addParam(mpc::choiceParam("redraw", "Redraw", {"Hair", "Flip", "Flip 3s", "Rebuild"}, 1));
             addParam(mpc::choiceParam("autoLoad", "Auto Load", {"Off", "On"}, 1));
             disp(mpc::intParam("kitName", "Kit Name", 0, 128 * 129, 1));
+            addParam(mpc::choiceParam("ccRx", "CC Rx", {"Off", "On"}, 1));
+            addParam(mpc::choiceParam("ccTarget", "CC Target", {"Channel", "Cur Inst"}, 0));
+            addParam(mpc::boolParam("midiLearn", "MIDI Learn", false));
+            addParam(mpc::boolParam("learnClr", "Clear Learn", false));
+            disp(mpc::intParam("learnInfo", "Learn Info", 0, 100000, 0));
             for (bool& a : touchArmed_) a = true;
+            for (auto& m : ccMap_) m.store(kNoParam);
         }
 
         bus_ = tktbus::open();
@@ -435,6 +448,17 @@ public:
             out.push_back((uint8_t)(n & 0xFF)); out.push_back((uint8_t)(n >> 8));
             out.insert(out.end(), f.begin(), f.begin() + (long)n);
         }
+        // 0.19: learnt CCs, "LRN1", count, then (CC, parameter id) pairs; ids are permanent, indices are not used
+        const uint8_t l[4] = {'L', 'R', 'N', '1'}; out.insert(out.end(), l, l + 4);
+        std::vector<std::pair<int, int>> maps;
+        for (int cc = 0; cc < 128; ++cc) { const int t = ccMap_[cc].load(); if (t >= 0 && t < numParams()) maps.push_back({cc, t}); }
+        out.push_back((uint8_t)maps.size());
+        for (auto& m : maps)
+        {
+            const std::string& id = param(m.second).id;
+            out.push_back((uint8_t)m.first); out.push_back((uint8_t)std::min<size_t>(id.size(), 255));
+            out.insert(out.end(), id.begin(), id.begin() + (long)std::min<size_t>(id.size(), 255));
+        }
     }
     void loadExtraState(const uint8_t* data, size_t size) override
     {
@@ -448,8 +472,21 @@ public:
                 const std::string f((const char*)data + pos, n); pos += n;
                 if (f.empty()) continue;                        // no sample: keep the loaded index (0)
                 const int k = sampleIndexOf(f);
-                if (k > 0 && (int)std::lround(get(pidx(pSample, i))) != k) set(pidx(pSample, i), (float)k);   // the same file, wherever it now sits in the list
+                if (k > 0) { if ((int)std::lround(get(pidx(pSample, i))) != k) set(pidx(pSample, i), (float)k); }   // the same file, wherever it now sits in the list
                 else mpc::log("MPCtakt: sample %s of instrument %d not found", f.c_str(), i + 1);
+            }
+            // learnt CCs (0.19); a state without them clears them
+            for (auto& m : ccMap_) m.store(kNoParam);
+            if (pos + 5 <= size && std::memcmp(data + pos, "LRN1", 4) == 0)
+            {
+                pos += 4; const int count = data[pos++];
+                for (int q = 0; q < count && pos + 2 <= size; ++q)
+                {
+                    const int cc = data[pos] & 0x7F; const size_t n = data[pos + 1]; pos += 2;
+                    if (pos + n > size) break;
+                    const std::string id((const char*)data + pos, n); pos += n;
+                    for (int i = 0; i < numParams(); ++i) if (param(i).id == id) { ccMap_[cc].store(i); break; }
+                }
             }
         }
         stateLoaded_.store(true, std::memory_order_release);
@@ -467,6 +504,7 @@ public:
     // the worker only tells the MPC.
     void parameterChanged(int index, float plain) override
     {
+        if (!tInternal() && learnArmed_.load(std::memory_order_relaxed) && learnable(index)) lastTouched_.store(index, std::memory_order_release);
         if (index != kKitBank && index != kKitProg) return;
         const int b = index == kKitBank ? (int)std::lround(plain) : (int)std::lround(get(kKitBank));
         const int k = index == kKitProg ? (int)std::lround(plain) : (int)std::lround(get(kKitProg));
@@ -493,6 +531,11 @@ public:
             const int st = std::min(std::max((int)std::lround(plain), 0), 7), k = kitStateProg_.load();
             char b[32]; if (k > 0 && st > 0) std::snprintf(b, sizeof b, "%s %03d", t[st], k); else std::snprintf(b, sizeof b, "%s", t[st]);
             out = b; return true;
+        }
+        if (index == kLearnInfo)
+        {
+            std::string t; { std::lock_guard<std::mutex> l(kitMx_); t = learnText_; }
+            char b[128]; std::snprintf(b, sizeof b, "%s  (%d learnt)", t.empty() ? "MIDI Learn off" : t.c_str(), learntCount()); out = b; return true;
         }
         if (index == kKitName)
         {
@@ -619,6 +662,7 @@ public:
 
     void process(mpc::ProcessContext& ctx) override
     {
+        struct Internal { Internal() { tInternal() = true; } ~Internal() { tInternal() = false; } } internal;   // changes made while processing are not "the user touched a control" (MIDI Learn)
         const int n = ctx.numFrames;
         float* outL = ctx.outputs[0];
         float* outR = ctx.numOutputs > 1 ? ctx.outputs[1] : ctx.outputs[0];
@@ -794,6 +838,88 @@ private:
             names_.push_back(nm);
         }
         mpc::log("MPCtakt: %d samples in %s", (int)files_.size(), root.c_str());
+    }
+
+    // ---- MIDI CC (0.19) ---------------------------------------------------------------------------
+    // Fixed table (CC -> setting), acting on the instrument of the MIDI channel (channel 1 = instrument 1) or, with
+    // CC Target = Cur Inst, on the instrument shown by EDIT. MIDI Learn: turn MIDI Learn, move any control (knob, Q-Link)
+    // then send a CC, or the other way round; a learnt CC comes before the table. Learnt CCs are saved with the project.
+    // CC 0 / 32 stay Bank Select; 120..127 are channel mode messages.
+    static int tableSync(int cc)   // sync index j (see realIdx / proxyIdx) of a CC in the fixed table, -1 if none
+    {
+        switch (cc)
+        {
+            case 14: return 0;  case 7: return 1;   case 18: return 2;  case 16: return 3;  case 17: return 4;
+            case 20: return 5;  case 21: return 6;  case 22: return 7;  case 24: return 8;  case 28: return 9;
+            case 29: return 10; case 9: return 12;  case 15: return 13; case 10: return 14; case 30: return 15;
+            case 31: return 16; case 25: return 17; case 26: return 18; case 27: return 19; case 19: return 20;
+            case 23: return 21;
+            default: return -1;
+        }
+    }
+    static bool& tInternal() { static thread_local bool t = false; return t; }
+    bool learnable(int index) const
+    {
+        if (index < 0 || index >= numParams() || !param(index).automatable) return false;
+        return index != kLearn && index != kLearnClr && index != kKitLoad && index != kKitSave && index != kCcRx && index != kCcTarget && index != gProto;
+    }
+    static bool ccUsable(int cc) { return cc != 0 && cc != 32 && cc < 120; }
+    // audio thread: only atomic stores (setNormalised), no allocation
+    void applyCc(int ch, int cc, int value)
+    {
+        if (get(kCcRx) < 0.5f || !ccUsable(cc)) return;
+        const float v = (float)value / 127.0f;
+        const int learnt = ccMap_[cc].load(std::memory_order_acquire);
+        if (learnt >= 0) { setNormalised(learnt, v); return; }
+        const int j = tableSync(cc);
+        if (j < 0) return;
+        setNormalised(get(kCcTarget) >= 0.5f ? proxyIdx(j) : realIdx(j, ch), v);
+    }
+    void setLearnText(const std::string& t)
+    {
+        { std::lock_guard<std::mutex> l(kitMx_); learnText_ = t; }
+        set(kLearnInfo, (float)(++learnSeq_ % 100000)); notifyHostParameterChanged(kLearnInfo);
+    }
+    int learntCount() const { int n = 0; for (const auto& m : ccMap_) if (m.load() >= 0) ++n; return n; }
+    // worker thread
+    void processLearn()
+    {
+        const float bl = get(kLearn), bc = get(kLearnClr);
+        if (stateLoaded_.load(std::memory_order_acquire) || !learnBaseline_)
+        { learnBaseline_ = true; lastLearnBtn_[0] = bl; lastLearnBtn_[1] = bc; return; }
+        if (bc != lastLearnBtn_[1])
+        {
+            lastLearnBtn_[1] = bc;
+            for (auto& m : ccMap_) m.store(kNoParam);
+            learnArmed_.store(false);
+            setLearnText("Learn cleared");
+        }
+        if (bl != lastLearnBtn_[0])
+        {
+            lastLearnBtn_[0] = bl;
+            const bool arm = !learnArmed_.load();
+            learnArmed_.store(arm);
+            lastTouched_.store(kNoParam); pendingCc_ = -1; learnCcCount_ = ccEventCount_.load();
+            setLearnText(arm ? "Learn: move a control and send a CC" : "Learn off");
+        }
+        if (!learnArmed_.load()) return;
+        const uint32_t cnt = ccEventCount_.load(std::memory_order_acquire);
+        if (cnt != learnCcCount_)
+        {
+            learnCcCount_ = cnt;
+            const int cc = ccEvent_.load() >> 8;
+            if (ccUsable(cc)) pendingCc_ = cc;
+        }
+        const int touched = lastTouched_.load(std::memory_order_acquire);
+        if (touched >= 0 && pendingCc_ >= 0)
+        {
+            for (auto& m : ccMap_) if (m.load() == touched) m.store(kNoParam);   // one CC per control
+            ccMap_[pendingCc_].store(touched, std::memory_order_release);
+            learnArmed_.store(false);
+            char b[96]; std::snprintf(b, sizeof b, "CC %d -> %s", pendingCc_, param(touched).name.c_str());
+            pendingCc_ = -1;
+            setLearnText(b);
+        }
     }
 
     // ---- kits (0.18, worker thread) -------------------------------------------------------------
@@ -1006,6 +1132,7 @@ private:
     // ---- worker thread: loads samples, frees retired ones, optional display refresh -----------
     void workerLoop()
     {
+        tInternal() = true;
         for (int& v : loadedIdx_) v = -1;
         setupKits();
         auto lastRefresh = std::chrono::steady_clock::now();
@@ -1038,6 +1165,7 @@ private:
             {
                 std::lock_guard<std::mutex> lock(stateMutex_);   // never during a state load (see lockForStateLoad)
                 processKits();
+                processLearn();
                 syncEditor(now, lastRefresh, lastDisplay, lastProxy, displayPending);
                 updateWave(now);
             }
@@ -1782,6 +1910,9 @@ private:
         else if (e.isController())
         {
             ccIn_.fetch_add(1, std::memory_order_relaxed); lastCc_.store(e.controller(), std::memory_order_relaxed);
+            ccEvent_.store((e.controller() << 8) | (e.channel() << 4) | 1, std::memory_order_release);   // for MIDI Learn
+            ccEventCount_.fetch_add(1, std::memory_order_acq_rel);
+            applyCc(e.channel(), e.controller(), e.controllerValue());
             if (e.controller() == 0) bankMsb_ = e.controllerValue();
             else if (e.controller() == 32) bankLsb_ = e.controllerValue();
         }
@@ -1985,6 +2116,16 @@ private:
     int   kitNamesBank_ = -1;
     bool  kitNamesDirty_ = false;
     int   kitNameSel_ = -1;
+    // MIDI CC / Learn (0.19)
+    std::atomic<int> ccMap_[128];                       // learnt: CC -> parameter index (kNoParam = none)
+    std::atomic<int> ccEvent_{0}, lastTouched_{kNoParam};
+    std::atomic<uint32_t> ccEventCount_{0};
+    std::atomic<bool> learnArmed_{false};
+    bool  learnBaseline_ = false;
+    float lastLearnBtn_[2] = {0.0f, 0.0f};
+    uint32_t learnCcCount_ = 0;
+    int   pendingCc_ = -1, learnSeq_ = 0;
+    std::string learnText_;
     std::atomic<int> pendingKit_{-1};                   // bank << 8 | prog, posted by a Program Change
     int   bankMsb_ = 0, bankLsb_ = 0;                   // audio thread
     std::atomic<uint32_t> pcIn_{0}, ccIn_{0}, probeAsks_{0};

@@ -222,6 +222,22 @@ def make_pngs(out):
         tw = d.textlength(txt, font=fn)
         d.text((8 + (VW - 8 - tw) / 2, 1), txt, fill=DARK, font=fn)
         im.save(os.path.join(out, name))
+    # MIDI page: the fixed CC table (must match tableSync() in src/MPCtakt.cpp)
+    tab = [(7, "Level"), (9, "Mute"), (10, "Pan"), (14, "Sample"), (15, "Solo"), (16, "Start"), (17, "End"),
+           (18, "Pitch"), (19, "Gain"), (20, "Attack"), (21, "Decay"), (22, "Sus Level"), (23, "Sus Time"),
+           (24, "Release"), (25, "A Curve"), (26, "D Curve"), (27, "R Curve"), (28, "Reverse"), (29, "Mode"),
+           (30, "Choke"), (31, "Mono")]
+    im = Image.new("RGBA", (1200, 356), (0x23, 0x23, 0x26, 0xff))
+    d = ImageDraw.Draw(im)
+    d.text((16, 10), "CC table (Channel: MIDI channel n = instrument n;  Cur Inst: the instrument shown by EDIT)", fill=TXT, font=font(19))
+    for i, (cc, nm) in enumerate(tab):
+        col, row = i // 6, i % 6
+        x, y = 16 + col * 296, 52 + row * 48
+        d.text((x, y), "CC %d" % cc, fill=(0xff, 0xd3, 0x4a, 0xff), font=font(22))
+        d.text((x + 92, y), nm, fill=(0xff, 0xff, 0xff, 0xff), font=font(22, bold=False))
+    d.text((16, 326), "CC 0 / 32 = Bank Select.  MIDI Learn: turn it on, move a control, send a CC (or the other way round).",
+           fill=TXT, font=font(16, bold=False))
+    im.save(os.path.join(out, "tk_cctable.png"))
     # fixed texts
     text_png(out, "tk_t_zoom.png", "zoom", GX - 4, ZH, 15)
     text_png(out, "tk_t_db.png", "dB", GX - 4, 24, 16, align="right")
@@ -391,6 +407,11 @@ def main():
                 comps = get(get(t, "componentDefinition"), "componentsData")
                 comps.append(P(label("kit name", "Value", prm("Kit Name"), rect(40, 372, 1200, 64), 44.0, "ffffffff")))
                 done.append("KITS +1")
+            if get(t, "tabName") == "MIDI":
+                comps = get(get(t, "componentDefinition"), "componentsData")
+                comps.append(P(label("learn info", "Value", prm("Learn Info"), rect(40, 200, 1200, 50), 34.0, "ffffffff")))
+                comps.append(P(image("cc table", "0", rect(40, 262, 1200, 356), "tk_cctable.png")))
+                done.append("MIDI +2")
         # Integer parameters stepped one by one on the knobs and the data wheel: the MPC ignores the plugin's integer
         # steps and turns a parameter in 1/100ths of its range, so Kit Prog 1..128 skipped values (0.18.2).
         # replacementStrings make it discrete; its strings replace the value text (so the kit name is shown by the

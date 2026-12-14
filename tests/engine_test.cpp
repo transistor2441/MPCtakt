@@ -45,7 +45,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 1264, "1264 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 1269, "1269 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -557,6 +557,39 @@ int main()
       const int f1 = wc(50);
       std::this_thread::sleep_for(std::chrono::milliseconds(150));
       CHECK(f1 != f0 && wc(50) == f0 && txtOf("probes") >= 1, "Redraw Flip: frame %d -> %d -> %d, probes counted", f0, f1, wc(50)); }
+
+    { Rig r; settle();   // 0.19: MIDI CC table, CC Target, MIDI Learn, learnt CCs saved with the project
+      auto w = [&] { std::this_thread::sleep_for(std::chrono::milliseconds(60)); };
+      auto G = [&](const char* id) { return r.p.get(r.idx(id)); };
+      auto press = [&](const char* id) { r.setP(id, G(id) >= 0.5f ? 0.0f : 1.0f); };
+      auto cc = [&](int ch, int n, int v) { mpc::MidiEvent e; e.data[0] = (uint8_t)(0xB0 | ch); e.data[1] = (uint8_t)n; e.data[2] = (uint8_t)v; e.size = 3; r.run(128, { e }); };
+      cc(1, 18, 127); cc(0, 7, 0); cc(2, 14, 9);
+      CHECK(std::fabs(G("pit02") - 24.0f) < 0.01f && G("lvl01") < 0.001f && (int)G("smp03") == 9, "CC table on the channel's instrument: CC18 ch2 -> Pitch 02 +24, CC7 ch1 -> Level 01, CC14 ch3 -> Sample 03 = 9");
+      r.setP("hold", 0.0f); r.setP("curInst", 5.0f); r.setP("ccTarget", 1.0f); w(); w();
+      cc(9, 24, 127); w(); w();
+      CHECK(G("rel05") > 4999.0f, "CC Target Cur Inst: CC24 on any channel -> Release of instrument 5 (%.0f)", G("rel05"));
+      r.setP("ccRx", 0.0f); cc(0, 18, 0); w();
+      CHECK(std::fabs(G("pit05")) < 0.01f && std::fabs(G("pit01")) < 0.01f, "CC Rx Off: controllers are ignored");
+      r.setP("ccRx", 1.0f); r.setP("ccTarget", 0.0f); w();
+      // Learn: arm, move a control (from the "host" thread), send a CC
+      press("midiLearn"); w();
+      r.setP("rel03", 100.0f); w();
+      cc(0, 74, 64); w(); w();
+      std::string t; r.p.formatValue(r.idx("learnInfo"), 0.0f, t);
+      CHECK(t.find("CC 74 -> Release 03") == 0, "MIDI Learn: CC 74 -> Release 03 (%s)", t.c_str());
+      cc(0, 74, 127); w();
+      CHECK(G("rel03") > 4999.0f, "the learnt CC moves its control (%.0f)", G("rel03"));
+      // the other way round: CC first, then the control
+      press("midiLearn"); w(); cc(0, 75, 10); w(); r.setP("gain07", 3.0f); w(); w();
+      cc(0, 75, 127); w();
+      CHECK(G("gain07") > 23.9f, "Learn the other way round: CC 75 then Gain 07 (%.1f)", G("gain07"));
+      std::vector<uint8_t> st; r.p.saveExtraState(st);
+      press("learnClr"); w(); w();
+      cc(0, 74, 0); w();
+      CHECK(G("rel03") > 4999.0f, "Clear Learn forgets the learnt CCs");
+      r.p.loadExtraState(st.data(), st.size()); w();
+      cc(0, 74, 0); w();
+      CHECK(G("rel03") < 1.0f, "learnt CCs come back with the project state (%.0f)", G("rel03")); }
 
     { Rig r; settle();   // Reverse on page ENV: the sound as played (the kick's attack is at the right of the file)
       auto w = [&] { std::this_thread::sleep_for(std::chrono::milliseconds(60)); };
