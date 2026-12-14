@@ -2,7 +2,7 @@
 
 Drum sampler plugin for Akai MPC standalone (target: MPC Live III), by transistor2441.
 
-**Status: PROTOTYPE 0.6** - 16 sample instruments, played by MIDI notes. Not the final product.
+**Status: PROTOTYPE 0.7** - 16 sample instruments, played by MIDI notes. Not the final product.
 
 ## What it does now
 - 16 instruments, 4 voices each, velocity, sample-accurate note-on.
@@ -19,9 +19,11 @@ Drum sampler plugin for Akai MPC standalone (target: MPC Live III), by transisto
   Sample, Level, Pitch, Start, End, Reverse, Mode, Attack, Decay, Sustain, Release for that instrument,
   on the 12 first Q-Links (rows of four). Turning a knob edits the real instrument.
 - **MAIN**: Base Note, Learn Base, Master, **Sync**, Samples, **Follow**, **Hold (s)**.
-  - Follow *Pads* (default): follows only notes the MPC flags as played live (VST realtime flag), so pads move the page
-    even during playback but sequencer notes do not. Counters **Live Notes / Seq Notes** show whether the MPC sets the flag;
-    if it never does, Pads behaves like Stopped.
+  - Follow *Pads* (default): while stopped, every pad moves the page. While playing, only notes that look played by hand:
+    VST realtime flag (the MPC does not set it, measured in 0.6), a note at block offset 0 when pads were seen to arrive at
+    offset 0 while stopped (sequencer notes are sample accurate), or pad pressure. Page DIAG shows the counters.
+  - **Sel Notes** (On by default): notes Base+24..Base+39 (pad bank C with Pad Perform Chromatic / C / lowest octave)
+    select instrument 1..16 silently, in every Follow mode and even during Hold.
   - Follow *Always*: EDIT follows every pad and every sequencer note. *Stopped* (default): it follows only while the
     transport is stopped, so a running sequence does not drag the page around. *Locked*: only the Cur Inst knob changes it.
   - Hold: after you turn an EDIT knob (or Cur Inst) the page stays on that instrument for this many seconds (default 4),

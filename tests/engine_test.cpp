@@ -45,7 +45,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 243, "243 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 247, "247 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -196,8 +196,26 @@ int main()
       send(9, false);
       CHECK(cur() == 7, "Pads: a sequencer note (no flag) does not move it (cur %d)", cur());
       r.playing = false; send(9, false);
-      CHECK(cur() == 7, "Pads: once the host flags notes, sequencer notes never move it, even stopped");
+      CHECK(cur() == 10, "Pads: while stopped every pad moves it");
       CHECK((int)std::lround(r.p.get(r.idx("liveCnt"))) == 1 && (int)std::lround(r.p.get(r.idx("seqCnt"))) == 3, "Live/Seq counters"); }
+
+    { Rig r; settle();   // Pads without the host flag: pads arrive at block offset 0, sequencer notes anywhere in the block
+      auto cur = [&] { return (int)std::lround(r.p.get(r.idx("curInst"))); };
+      auto wait = [&] { std::this_thread::sleep_for(std::chrono::milliseconds(60)); };
+      r.setP("hold", 0.0f); r.setP("follow", 3.0f);
+      r.playing = false; for (int n : {1, 2, 3, 4}) { r.run(128, { noteOn(n, 100, 0) }); wait(); }
+      CHECK(cur() == 5, "stopped: pads select (cur %d)", cur());
+      r.playing = true; r.run(128, { noteOn(9, 100, 37) }); wait();
+      CHECK(cur() == 5, "playing: a sequencer note at offset 37 does not select (cur %d)", cur());
+      r.run(128, { noteOn(11, 100, 0) }); wait();
+      CHECK(cur() == 12, "playing: a pad note at offset 0 selects (cur %d)", cur());
+      CHECK((int)std::lround(r.p.get(r.idx("playZero"))) == 1 && (int)std::lround(r.p.get(r.idx("playOther"))) == 1, "offset counters");
+      r.run(44100 * 3); r.clear(); r.setP("follow", 2.0f); r.run(2048, { noteOn(24 + 3, 100, 50) }); wait();
+      CHECK(cur() == 4, "Sel Notes: note 27 selects instrument 4 even when Locked (cur %d)", cur());
+      CHECK(r.peak(0, r.L.size()) == 0.0f, "Sel Notes are silent");
+      { mpc::MidiEvent a; a.sampleOffset = 3; a.data[0] = 0xA0; a.data[1] = 6; a.data[2] = 50; a.size = 3;
+        r.setP("follow", 3.0f); r.run(128, { a }); wait(); }
+      CHECK(cur() == 7, "playing: poly pressure on note 6 selects instrument 7 (cur %d)", cur()); }
 
     { Rig r; settle();   // fast retrigger of a sustained sound: stolen voices fade, no click
       r.setP("mode15", 0.0f);

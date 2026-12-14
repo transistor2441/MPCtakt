@@ -102,12 +102,8 @@
           "widget": "switch"
         },
         {
-          "param": "Live Notes",
-          "widget": "knob"
-        },
-        {
-          "param": "Seq Notes",
-          "widget": "knob"
+          "param": "Sel Notes",
+          "widget": "switch"
         }
       ]
     },
@@ -952,6 +948,31 @@
           "param": "Out 16",
           "widget": "knob",
           "overlay": "menu"
+        }
+      ]
+    },
+    {
+      "name": "DIAG",
+      "controls": [
+        {
+          "param": "Live Notes",
+          "widget": "knob"
+        },
+        {
+          "param": "Seq Notes",
+          "widget": "knob"
+        },
+        {
+          "param": "Ofs0 Play",
+          "widget": "knob"
+        },
+        {
+          "param": "OfsX Play",
+          "widget": "knob"
+        },
+        {
+          "param": "Pressure",
+          "widget": "knob"
         }
       ]
     }
