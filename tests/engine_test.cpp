@@ -45,7 +45,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 1250, "1250 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 1262, "1262 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -480,10 +480,70 @@ int main()
       r.p.formatValue(r.idx("spos"), 0.0f, tx);
       CHECK(tx.find("1.500") == 0, "Start Pos reads the position in the file (%s)", tx.c_str());
       // forced resend: the value moves by a hair, the frame does not
+      r.setP("redraw", 0.0f); w();
       const float n0c = r.p.getNormalised(r.idx("wc100")); const int f0 = wc(100);
       r.setP("probew", 0.0f); r.p.formatValue(r.idx("probew"), 0.0f, tx); w();
       const float n1c = r.p.getNormalised(r.idx("wc100"));
       CHECK(n1c != n0c && std::fabs(n1c - n0c) < 1e-4f && wc(100) == f0, "page opened: columns resent with a hair of change (%g -> %g), same frame", n0c, n1c); }
+
+    { Rig r; settle();   // 0.18: kits (save / load / Program Change / Bank Select), samples by name, redraw flip
+      auto w = [&] { std::this_thread::sleep_for(std::chrono::milliseconds(80)); };
+      auto G = [&](const char* id) { return r.p.get(r.idx(id)); };
+      auto txtOf = [&](const char* id) { std::string t; r.p.formatValue(r.idx(id), 0.0f, t); return std::atoi(t.c_str()); };
+      const std::string dir = "/tmp/claude-0/s/866800534107/scratchpad/kits_test";
+      std::system(("rm -rf '" + dir + "'").c_str());
+      r.p.setKitsDirForTest(dir); w();
+      r.setP("pit03", 5.0f); r.setP("smp03", 7.0f); r.setP("sust03", 250.0f); r.setP("mode03", 1.0f); r.setP("rev03", 1.0f); w(); w();
+      r.setP("kitBank", 2.0f); r.setP("kitProg", 5.0f); r.setP("kitSave", 1.0f); w(); w();
+      std::string txt; const bool exists = tk::readFile(dir + "/Bank 002/005 Kit 005.json", txt);
+      CHECK(exists && txt.find("\"sample\": \"07") != std::string::npos && G("kitSave") < 0.5f && (int)G("kitState") == ksSaved,
+            "Save Kit writes Bank 002/005 Kit 005.json with samples by name, the button springs back");
+      std::string nm; r.p.formatValue(r.idx("kitProg"), 5.0f, nm);
+      CHECK(nm == "005 Kit 005", "Kit Prog shows the kit name (%s)", nm.c_str());
+      r.setP("pit03", -3.0f); r.setP("smp03", 2.0f); r.setP("sust03", 10000.0f); r.setP("mode03", 0.0f); w(); w();
+      r.setP("kitLoad", 1.0f); w(); w();
+      CHECK(std::fabs(G("pit03") - 5.0f) < 0.01f && (int)G("smp03") == 7 && std::fabs(G("sust03") - 250.0f) < 1.0f && G("mode03") > 0.5f && G("rev03") > 0.5f && (int)G("kitState") == ksLoaded,
+            "Load Kit restores pitch, sample, Sus Time, mode, reverse");
+      // Program Change with Bank Select (CC0) while a note plays: hot swap
+      r.setP("pit03", 0.0f); r.setP("smp03", 15.0f); w(); w();     // long pad on instrument 3
+      r.setP("kitBank", 0.0f); r.setP("kitProg", 1.0f); w();
+      r.clear(); r.run(4410, { noteOn(2, 127) });
+      mpc::MidiEvent cc0; cc0.data[0] = 0xB0; cc0.data[1] = 0; cc0.data[2] = 2; cc0.size = 3;
+      mpc::MidiEvent pc; pc.data[0] = 0xC0; pc.data[1] = 4; pc.size = 2;
+      r.run(4410, { cc0, pc }); w(); w();
+      r.run(4410);
+      CHECK((int)G("kitBank") == 2 && (int)G("kitProg") == 5 && (int)G("smp03") == 7 && txtOf("pcIn") >= 1 && txtOf("ccIn") >= 1,
+            "CC0 2 + Program Change 4 loads kit 5 of bank 2 (bank %d prog %d)", (int)G("kitBank"), (int)G("kitProg"));
+      CHECK(r.finite() && r.peak(4410 * 2, 4410 * 3) > 0.01f, "the note playing during the kit change goes on (hot swap), peak %.3f", r.peak(4410 * 2, 4410 * 3));
+      r.setP("pcRx", 0.0f); r.setP("pit03", 1.0f); w();
+      r.run(128, { pc }); w(); w();
+      CHECK(std::fabs(G("pit03") - 1.0f) < 0.01f, "PC Rx Off: Program Change is ignored");
+      // a kit with a sample that is not there
+      std::string t2 = txt; size_t at = t2.find("\"sample\": \"07"); t2.replace(at, 13, "\"sample\": \"zz");
+      tk::writeFile(dir + "/Bank 002/006 Broken.json", t2);
+      r.setP("kitProg", 6.0f); r.setP("kitLoad", 1.0f); w(); w();
+      CHECK((int)G("kitState") == ksMissing && (int)G("smp03") == 0, "a missing sample is reported (Missing smp) and left empty");
+      r.setP("kitProg", 7.0f); r.setP("kitLoad", 1.0f); w(); w();
+      CHECK((int)G("kitState") == ksEmpty, "an empty slot is reported");
+      r.p.setKitsDirForTest("/home/claude/mpctakt/Content/Kits"); w();
+      for (int k = 1; k <= 3; ++k) { r.setP("kitBank", 0.0f); r.setP("kitProg", (float)k); r.setP("kitLoad", 1.0f); w(); w();
+        CHECK((int)G("kitState") == ksLoaded, "demo kit %d of Content/Kits loads (state %d)", k, (int)G("kitState")); }
+      CHECK((int)G("smp01") == 16 && G("rev02") > 0.5f && G("sta02") > G("end02"), "Demo Swap: samples swapped, reversed ones play from the right");
+      // project state: samples by name
+      std::vector<uint8_t> blob = {'T', 'K', '0', '2'};
+      for (int i = 0; i < 16; ++i) { std::string f = i == 0 ? "05 HatO.wav" : ""; blob.push_back((uint8_t)f.size()); blob.push_back(0); blob.insert(blob.end(), f.begin(), f.end()); }
+      r.p.loadExtraState(blob.data(), blob.size()); w();
+      CHECK((int)G("smp01") == 5, "a project finds its sample by file name (%d)", (int)G("smp01"));
+      std::vector<uint8_t> out; r.p.saveExtraState(out);
+      CHECK(out.size() > 20 && std::memcmp(out.data(), "TK02", 4) == 0 && std::string(out.begin() + 6, out.begin() + 17) == "05 HatO.wav", "the saved state names the samples");
+      // redraw Flip: page opened -> columns show another frame, then their own
+      r.setP("curInst", 15.0f); w(); w();
+      auto wc = [&](int c) { char id[16]; std::snprintf(id, sizeof id, "wc%03d", c); return (int)std::lround(G(id)); };
+      const int f0 = wc(50);
+      r.p.formatValue(r.idx("probew"), 0.0f, nm); std::this_thread::sleep_for(std::chrono::milliseconds(20));
+      const int f1 = wc(50);
+      std::this_thread::sleep_for(std::chrono::milliseconds(150));
+      CHECK(f1 != f0 && wc(50) == f0 && txtOf("probes") >= 1, "Redraw Flip: frame %d -> %d -> %d, probes counted", f0, f1, wc(50)); }
 
     { Rig r; settle();   // Reverse on page ENV: the sound as played (the kick's attack is at the right of the file)
       auto w = [&] { std::this_thread::sleep_for(std::chrono::milliseconds(60)); };

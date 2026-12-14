@@ -2,7 +2,7 @@
 
 Drum sampler plugin for Akai MPC standalone (target: MPC Live III), by transistor2441.
 
-**Status: PROTOTYPE 0.17** - 16 sample instruments, played by MIDI notes. Not the final product.
+**Status: PROTOTYPE 0.18** - 16 sample instruments, played by MIDI notes. Not the final product.
 
 ## What it does now
 - 16 instruments, 4 voices each, velocity, sample-accurate note-on.
@@ -40,6 +40,32 @@ debounced 300 ms) / `Both` / `Timer` (requestDisplayUpdate twice a second). Save
 ## Per instrument (0.11)
 Mute, Solo, Pan (L50..C..R50, balance), Choke group (Off, Grp 1..8: a hit fades the other members out in 2 ms),
 Mono (sums a stereo sample). Pages MUTE / SOLO / PAN / CHOKE / MONO, and on EDIT (Pan, Mute, Solo) / EDIT 2 (Choke, Mono).
+
+## Kits, banks and Program Change (0.18)
+A **kit** is the sound of the 16 instruments: sample (by file name), Level, Pitch, Start, End, Attack, Decay, Sus Level,
+Sus Time, Release, Reverse, Mode, the three curves, Gain, Pan, Choke, Mono. Not the mixer state (Out, Mute, Solo).
+- Files: `Content/Kits/Bank 000/001 Name.json` (bank 0..127, kit 1..128, the name after the number). The same files work
+  on the desktop and on the MPC: copy the `Kits` folder to move kits. Another folder can be set on the first line of
+  `Content/kits_path.txt`. The files are plain JSON and can be edited; unknown keys are ignored, missing keys keep their
+  current value, `"sus_time": "inf"` = Inf, `"mode": "Gate"` / `"One Shot"`. Three demo kits are in bank 0.
+- Page **KITS**: Kit Bank, Kit Prog (shows the kit name, `-` = empty slot), **Load Kit**, **Save Kit**, PC Rx, Bank CC,
+  Kit State (Loaded / Saved / Empty / Bad file / Missing smp / No folder / Write err).
+  Save Kit overwrites the kit of that slot (its previous file is kept as `.json.bak`) or creates `NNN Kit NNN.json`;
+  rename the file on the desktop to name the kit (keep the number in front).
+- **Program Change** n loads kit n+1 of the bank given by **Bank Select**: CC0 (default), CC32, or CC0 x 128 + CC32
+  (setting Bank CC). PC Rx Off ignores Program Change. During playback the samples of the new kit are read first, then
+  all settings and samples switch together; notes already playing finish with their old sample (hot swap).
+- A missing sample leaves the instrument empty and Kit State says Missing smp.
+- Projects now store the sample of each instrument by **file name** too: adding or removing files in the samples folder
+  no longer changes what a saved project plays (projects saved before 0.18 still load by number).
+- DIAG shows PC In, CC In, Last CC (what the MPC really sends to the plugin) and Probes.
+
+## Redraw of the pictures (0.18)
+MAIN > **Redraw**: how WAVE and VOL ENV are pushed again when the page opens. *Flip* (default): every column shows
+another frame for 60 ms, then its own, so the MPC sees a real change. *Flip 3s*: also every 3 s (the picture blinks).
+*Rebuild*: asks the MPC to rebuild the page. *Hair*: the 0.17 method. DIAG > **Probes** counts how many times the MPC
+asked the page probe: if it stays at 0 when opening WAVE, the MPC does not tell the plugin that a page opened, and only
+Flip 3s can help.
 
 ## Pages WAVE and VOL ENV (0.17)
 Both pictures read left to right in playing order: with Reverse, WAVE shows the file mirrored (S on the left).
@@ -98,10 +124,8 @@ Full description and hardware test table: `docs/multiout.md`. The Out plugin liv
 `python3 tools/build.py plugins/MPCtakt/out`).
 
 ## Known limits of this prototype
-- Sample choice is stored as an index in the sorted file list: adding/removing files changes what a saved project loads.
 - The page ACT of 0.2 was removed (it proved that graphics are not redrawn live).
-- Not yet: kits and banks (Program Change / Bank Select), MIDI CC mapping and learn, sample browser and preview,
-  saving samples by name (today: index in the sorted file list), waveform zoom.
+- Not yet: MIDI CC mapping and learn (0.19), sample browser and preview, similarity search.
 - 4 audible voices per instrument; a 5th hit fades the oldest one out in 2 ms.
 - A soft clipper keeps the output below 0 dBFS; it is a safety net, not a mastering limiter.
 - Files longer than 60 s are truncated; every sample is kept in RAM as 32-bit float.

@@ -291,6 +291,51 @@
           "param": "Pad Rule",
           "widget": "knob",
           "overlay": "menu"
+        },
+        {
+          "param": "Redraw",
+          "widget": "knob",
+          "overlay": "menu"
+        }
+      ]
+    },
+    {
+      "name": "KITS",
+      "controls": [
+        {
+          "param": "Kit Bank",
+          "widget": "knob"
+        },
+        {
+          "param": "Kit Prog",
+          "widget": "knob"
+        },
+        {
+          "param": "Load Kit",
+          "widget": "switch"
+        },
+        {
+          "param": "Save Kit",
+          "widget": "switch"
+        },
+        {
+          "param": "PC Rx",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Bank CC",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Kit State",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Cur Inst",
+          "widget": "knob"
         }
       ]
     },
@@ -336,6 +381,22 @@
         },
         {
           "param": "Seq Notes",
+          "widget": "knob"
+        },
+        {
+          "param": "PC In",
+          "widget": "knob"
+        },
+        {
+          "param": "CC In",
+          "widget": "knob"
+        },
+        {
+          "param": "Last CC",
+          "widget": "knob"
+        },
+        {
+          "param": "Probes",
           "widget": "knob"
         }
       ]

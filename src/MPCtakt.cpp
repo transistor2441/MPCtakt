@@ -23,6 +23,7 @@
 
 #include "mpc_plugin.h"
 #include "tk_env.h"
+#include "tk_kit.h"
 #include "dsp/wav.h"
 #include "../common/mpctakt_bus.h"
 
@@ -133,7 +134,21 @@ constexpr int kHSus      = kESusTime + 1;                   // 1246: VOL ENV han
 constexpr int kWSus      = kHSus + 1;                       // 1247: WAVE line at the end of the sustain (view position)
 constexpr int kSFine     = kWSus + 1;                       // 1248: Start Pos: Start as a position in the WAVE view (0..1)
 constexpr int kEFine     = kSFine + 1;                      // 1249: End Pos
-constexpr int kNumParams = kEFine + 1;
+// 0.18: kits (Bank / Program Change), MIDI counters, redraw method of the pictures
+constexpr int kKitBank   = kEFine + 1;                      // 1250: bank of kits 0..127 (folder "Kits/Bank 000")
+constexpr int kKitProg   = kKitBank + 1;                    // 1251: kit 1..128 in the bank (= Program Change + 1)
+constexpr int kKitLoad   = kKitBank + 2;                    // 1252: momentary: load kit Bank / Prog
+constexpr int kKitSave   = kKitBank + 3;                    // 1253: momentary: save the 16 instruments as kit Bank / Prog
+constexpr int kPcRx      = kKitBank + 4;                    // 1254: Program Change loads a kit (Off / On)
+constexpr int kBankCC    = kKitBank + 5;                    // 1255: which Bank Select gives the bank: CC0 / CC32 / CC0*128+CC32
+constexpr int kKitState  = kKitBank + 6;                    // 1256: result of the last kit action (display)
+constexpr int kPcIn      = kKitBank + 7;                    // 1257: Program Changes received (diagnostic)
+constexpr int kCcIn      = kKitBank + 8;                    // 1258: controllers received (diagnostic)
+constexpr int kLastCc    = kKitBank + 9;                    // 1259: number of the last controller received (diagnostic)
+constexpr int kProbes    = kKitBank + 10;                   // 1260: how many times the MPC asked a page probe (diagnostic)
+constexpr int kRedraw    = kKitBank + 11;                   // 1261: how the pictures are pushed again when a page opens
+constexpr int kNumParams = kRedraw + 1;
+enum KitState { ksNone = 0, ksLoaded, ksSaved, ksEmpty, ksBadFile, ksMissing, ksNoFolder, ksWriteErr };
 constexpr float kSusInf  = 10000.0f;                        // Sus Time at the top of its range = until the note-off / the end
 constexpr int kSyncCount = 11 + 1 + 5 + 3 + 1 + 1;          // settings mirrored by the EDIT page: 11 pages + Out + 5 extras + 3 curves + Gain + Sus Time
 constexpr int kMaxBlock  = 1024;                            // largest block routed to buses (hosts use 32..512)
@@ -343,6 +358,18 @@ public:
             disp(mpc::floatParam("wsus", "H WSus", 0.0f, 1.0f, 0.0f, "", 4));
             addParam(mpc::floatParam("spos", "Start Pos", 0.0f, 1.0f, 0.0f, "", 4));
             addParam(mpc::floatParam("epos2", "End Pos", 0.0f, 1.0f, 1.0f, "", 4));
+            addParam(mpc::intParam("kitBank", "Kit Bank", 0, 127, 0));
+            addParam(mpc::intParam("kitProg", "Kit Prog", 1, 128, 1));
+            addParam(mpc::boolParam("kitLoad", "Load Kit", false));
+            addParam(mpc::boolParam("kitSave", "Save Kit", false));
+            addParam(mpc::choiceParam("pcRx", "PC Rx", {"Off", "Load Kit"}, 1));
+            addParam(mpc::choiceParam("bankCC", "Bank CC", {"CC0", "CC32", "CC0+32"}, 0));
+            disp(mpc::choiceParam("kitState", "Kit State", {"-", "Loaded", "Saved", "Empty", "Bad file", "Missing smp", "No folder", "Write err"}, 0));
+            disp(mpc::intParam("pcIn", "PC In", 0, 9999, 0));
+            disp(mpc::intParam("ccIn", "CC In", 0, 9999, 0));
+            disp(mpc::intParam("lastCc", "Last CC", 0, 127, 0));
+            disp(mpc::intParam("probes", "Probes", 0, 9999, 0));
+            addParam(mpc::choiceParam("redraw", "Redraw", {"Hair", "Flip", "Flip 3s", "Rebuild"}, 1));
             for (bool& a : touchArmed_) a = true;
         }
 
@@ -391,13 +418,62 @@ public:
     // Held by the entry wrapper for the whole of a state load (effSetChunk, UI thread), and by the worker for each
     // editor pass: the worker never sees half a load and never writes into one. Not used by the audio thread.
     std::mutex& stateMutex() { return stateMutex_; }
-    void saveExtraState(std::vector<uint8_t>& out) override { const uint8_t m[4] = {'T', 'K', '0', '1'}; out.insert(out.end(), m, m + 4); }
-    void loadExtraState(const uint8_t* data, size_t size) override { (void)data; (void)size; stateLoaded_.store(true, std::memory_order_release); }
+    // 0.18: "TK02" then, per instrument, the sample's file name (2-byte length + bytes): a project finds its samples by
+    // name even if files were added to or removed from the samples folder since it was saved ("TK01" = 0.10..0.17).
+    void saveExtraState(std::vector<uint8_t>& out) override
+    {
+        const uint8_t m[4] = {'T', 'K', '0', '2'}; out.insert(out.end(), m, m + 4);
+        for (int i = 0; i < kInst; ++i)
+        {
+            const int k = (int)std::lround(get(pidx(pSample, i)));
+            const std::string f = (k >= 1 && k <= (int)files_.size()) ? files_[(size_t)k - 1] : std::string();
+            const size_t n = std::min<size_t>(f.size(), 1000);
+            out.push_back((uint8_t)(n & 0xFF)); out.push_back((uint8_t)(n >> 8));
+            out.insert(out.end(), f.begin(), f.begin() + (long)n);
+        }
+    }
+    void loadExtraState(const uint8_t* data, size_t size) override
+    {
+        if (data && size >= 4 && std::memcmp(data, "TK02", 4) == 0)
+        {
+            size_t pos = 4;
+            for (int i = 0; i < kInst && pos + 2 <= size; ++i)
+            {
+                const size_t n = (size_t)data[pos] | ((size_t)data[pos + 1] << 8); pos += 2;
+                if (pos + n > size) break;
+                const std::string f((const char*)data + pos, n); pos += n;
+                if (f.empty()) continue;                        // no sample: keep the loaded index (0)
+                const int k = sampleIndexOf(f);
+                if (k > 0) set(pidx(pSample, i), (float)k);     // the same file, wherever it now sits in the list
+                else mpc::log("MPCtakt: sample %s of instrument %d not found", f.c_str(), i + 1);
+            }
+        }
+        stateLoaded_.store(true, std::memory_order_release);
+    }
+    // 1-based index of a file in the samples list (case-insensitive), 0 if absent
+    int sampleIndexOf(const std::string& file) const
+    {
+        const std::string l = tk::lower(file);
+        for (size_t k = 0; k < files_.size(); ++k) if (tk::lower(files_[k]) == l) return (int)k + 1;
+        return 0;
+    }
 
     // Custom value text (read by the MPC once when the page is opened).
     bool formatValue(int index, float plain, std::string& out) override
     {
-        if (index == kProbeW || index == kProbeE) { pageOpened_.store(true, std::memory_order_release); out = " "; return true; }
+        if (index == kProbeW || index == kProbeE) { pageOpened_.store(true, std::memory_order_release); probeAsks_.fetch_add(1, std::memory_order_relaxed); out = " "; return true; }
+        if (index == kKitProg)
+        {
+            const int k = std::min(std::max((int)std::lround(plain), 1), 128);
+            std::string nm; { std::lock_guard<std::mutex> l(kitMx_); nm = kitNames_[k - 1]; }
+            char b[64]; std::snprintf(b, sizeof b, "%03d %s", k, nm.empty() ? "-" : nm.substr(0, 14).c_str()); out = b; return true;
+        }
+        if (index == kPcIn || index == kCcIn || index == kLastCc || index == kProbes)
+        {
+            const unsigned v = index == kPcIn ? pcIn_.load() : index == kCcIn ? ccIn_.load() : index == kLastCc ? (unsigned)lastCc_.load() : probeAsks_.load();
+            out = std::to_string(v % 10000); return true;
+        }
+        if (index == kKitBank) { char b[16]; std::snprintf(b, sizeof b, "Bank %03d", (int)std::lround(plain)); out = b; return true; }
         if (index >= kDbW0 && index < kDbE0 + 3)
         {
             char b[16]; if (plain < -99.0f) std::snprintf(b, sizeof b, "-inf"); else std::snprintf(b, sizeof b, "%.0f", plain);
@@ -692,10 +768,196 @@ private:
         mpc::log("MPCtakt: %d samples in %s", (int)files_.size(), root.c_str());
     }
 
+    // ---- kits (0.18, worker thread) -------------------------------------------------------------
+    // Folder: Content/Kits (or the path on the first line of Content/kits_path.txt). One file per kit:
+    // "Bank 000/001 Name.json" (see tk_kit.h). Program Change n loads kit n+1 of the bank set by Bank Select.
+    // A kit holds the sound of the 16 instruments (sample by file name, level, pitch, start / end, envelope, curves,
+    // gain, pan, choke, mono); not the mixer state (Out, Mute, Solo).
+    struct KitKey { const char* key; int (*index)(int inst); };
+    static const KitKey* kitKeys(int& n)
+    {
+        static const KitKey k[] = {
+            {"level",     [](int i) { return pidx(pLevel, i); }},    {"pitch",     [](int i) { return pidx(pPitch, i); }},
+            {"start",     [](int i) { return pidx(pStart, i); }},    {"end",       [](int i) { return pidx(pEnd, i); }},
+            {"attack",    [](int i) { return pidx(pAttack, i); }},   {"decay",     [](int i) { return pidx(pDecay, i); }},
+            {"sus_level", [](int i) { return pidx(pSustain, i); }},  {"sus_time",  [](int i) { return kSusTime0 + i; }},
+            {"release",   [](int i) { return pidx(pRelease, i); }},  {"reverse",   [](int i) { return pidx(pReverse, i); }},
+            {"mode",      [](int i) { return pidx(pMode, i); }},     {"a_curve",   [](int i) { return cidx(cAttack, i); }},
+            {"d_curve",   [](int i) { return cidx(cDecay, i); }},    {"r_curve",   [](int i) { return cidx(cRelease, i); }},
+            {"gain",      [](int i) { return kGainBase + i; }},      {"pan",       [](int i) { return xidx(xPan, i); }},
+            {"choke",     [](int i) { return xidx(xChoke, i); }},    {"mono",      [](int i) { return xidx(xMono, i); }} };
+        n = (int)(sizeof k / sizeof k[0]); return k;
+    }
+
+    void setupKits()
+    {
+        std::string root = mpc::contentPath("Kits"), cfg;
+        if (mpc::readTextFile(mpc::contentPath("kits_path.txt"), cfg))
+        {
+            size_t nl = cfg.find_first_of("\r\n"); if (nl != std::string::npos) cfg = cfg.substr(0, nl);
+            while (!cfg.empty() && cfg.back() == ' ') cfg.pop_back();
+            if (!cfg.empty()) root = cfg;
+        }
+        kitsDir_ = root;
+        refreshKitNames((int)std::lround(get(kKitBank)));
+    }
+    void refreshKitNames(int bank)
+    {
+        const std::string dir = kitsDir_ + "/" + tk::bankFolder(bank);
+        std::string names[128];
+        for (int k = 1; k <= 128; ++k) { std::string nm; if (!tk::findKitFile(dir, k, &nm).empty()) names[k - 1] = nm.empty() ? std::string("(kit)") : nm; }
+        std::lock_guard<std::mutex> l(kitMx_);
+        for (int k = 0; k < 128; ++k) kitNames_[k] = names[k];
+        kitNamesBank_ = bank;
+    }
+    void setKitState(KitState st) { set(kKitState, (float)st); notifyHostParameterChanged(kKitState); }
+    bool notifying() const { const int m = (int)std::lround(get(kSync)); return m == 1 || m == 3; }
+
+    void processKits()
+    {
+        // diagnostics PC In / CC In / Last CC / Probes: their values stay 0 (nothing to save), the counts are in their
+        // texts (formatValue), read by the MPC when page DIAG opens.
+
+        const int bank = (int)std::lround(get(kKitBank));
+        if (bank != kitNamesBank_) refreshKitNames(bank);
+        const int pk = pendingKit_.exchange(-1, std::memory_order_acq_rel);
+        if (pk >= 0)
+        {
+            const int b = pk >> 8, p = pk & 0xFF;
+            set(kKitBank, (float)b); set(kKitProg, (float)p);
+            if (notifying()) { notifyHostParameterChanged(kKitBank); notifyHostParameterChanged(kKitProg); }
+            if (b != kitNamesBank_) refreshKitNames(b);
+            loadKit(b, p);
+        }
+        if (get(kKitLoad) >= 0.5f)
+        {
+            set(kKitLoad, 0.0f); notifyHostParameterChanged(kKitLoad);
+            loadKit(bank, (int)std::lround(get(kKitProg)));
+        }
+        if (get(kKitSave) >= 0.5f)
+        {
+            set(kKitSave, 0.0f); notifyHostParameterChanged(kKitSave);
+            saveKit(bank, (int)std::lround(get(kKitProg)));
+        }
+    }
+
+  public:
+    // Load kit (bank, prog 1..128): samples are read first, then every setting and every sample of the 16 instruments
+    // switch together. Voices already playing finish with their old sample (hot swap). Worker thread (or tests).
+    KitState loadKit(int bank, int prog)
+    {
+        const std::string dir = kitsDir_ + "/" + tk::bankFolder(bank);
+        const std::string file = tk::findKitFile(dir, prog);
+        if (file.empty()) { setKitState(ksEmpty); return ksEmpty; }
+        std::string text; tk::Json j;
+        if (!tk::readFile(dir + "/" + file, text) || !tk::JsonReader(text).parse(j) || j.t != tk::Json::T::Obj)
+        { mpc::log("MPCtakt: kit %s: not a kit file", file.c_str()); setKitState(ksBadFile); return ksBadFile; }
+        const tk::Json* ins = j.get("instruments");
+        if (!ins || ins->t != tk::Json::T::Arr) { setKitState(ksBadFile); return ksBadFile; }
+        bool missing = false;
+        int  want[kInst]; Sample* fresh[kInst] = {};
+        for (int i = 0; i < kInst; ++i)
+        {
+            want[i] = (int)std::lround(get(pidx(pSample, i)));
+            if (i >= (int)ins->a.size() || ins->a[(size_t)i].t != tk::Json::T::Obj) continue;
+            const tk::Json& o = ins->a[(size_t)i];
+            if (const tk::Json* sj = o.get("sample"))
+            {
+                if (sj->t == tk::Json::T::Str && !sj->s.empty())
+                {
+                    want[i] = sampleIndexOf(sj->s);
+                    if (want[i] == 0) { missing = true; mpc::log("MPCtakt: kit %s: sample %s not found", file.c_str(), sj->s.c_str()); }
+                }
+                else want[i] = 0;
+            }
+            if (want[i] != loadedIdx_[i] && want[i] > 0) fresh[i] = loadFile(files_[(size_t)want[i] - 1]);
+        }
+        // switch: settings, then the samples (the loader sees indices already published and leaves them)
+        const bool notify = notifying();
+        int nk = 0; const KitKey* keys = kitKeys(nk);
+        for (int i = 0; i < kInst && i < (int)ins->a.size(); ++i)
+        {
+            const tk::Json& o = ins->a[(size_t)i];
+            if (o.t != tk::Json::T::Obj) continue;
+            for (int q = 0; q < nk; ++q)
+            {
+                const tk::Json* v = o.get(keys[q].key);
+                if (!v) continue;
+                const int idx = keys[q].index(i);
+                float x;
+                if (v->t == tk::Json::T::Num) x = (float)v->n;
+                else if (v->t == tk::Json::T::Bool) x = v->b ? 1.0f : 0.0f;
+                else if (v->t == tk::Json::T::Str && std::strcmp(keys[q].key, "mode") == 0) x = tk::lower(v->s) == "gate" ? 1.0f : 0.0f;
+                else if (v->t == tk::Json::T::Str && std::strcmp(keys[q].key, "sus_time") == 0) x = kSusInf;   // "inf"
+                else continue;
+                if (idx == kSusTime0 + i && x < 0.0f) x = kSusInf;
+                setPlain(idx, x);
+                if (notify) notifyHostParameterChanged(idx);
+            }
+            lastRev_[i] = get(pidx(pReverse, i)) >= 0.5f;   // a kit's Start / End are already in playing order
+        }
+        for (int i = 0; i < kInst; ++i)
+        {
+            if (want[i] == (int)std::lround(get(pidx(pSample, i))) && want[i] == loadedIdx_[i]) continue;
+            set(pidx(pSample, i), (float)want[i]);
+            if (notify) notifyHostParameterChanged(pidx(pSample, i));
+            if (want[i] == loadedIdx_[i]) continue;
+            Sample* old = published_[i].exchange(fresh[i], std::memory_order_acq_rel);
+            lenFrames_[i].store(fresh[i] ? fresh[i]->frames : 0);
+            loadedIdx_[i] = want[i]; fresh[i] = nullptr;
+            if (old) retired_.push_back({old, std::chrono::steady_clock::now()});
+        }
+        for (Sample* f : fresh) delete f;
+        const KitState st = missing ? ksMissing : ksLoaded;
+        setKitState(st);
+        return st;
+    }
+
+    // Save the 16 instruments as kit (bank, prog): overwrites the kit in that slot (its old file is kept as .bak),
+    // or creates "NNN Kit NNN.json".
+    KitState saveKit(int bank, int prog)
+    {
+        tk::makeDir(kitsDir_);
+        const std::string dir = kitsDir_ + "/" + tk::bankFolder(bank);
+        if (!tk::makeDir(dir)) { setKitState(ksNoFolder); return ksNoFolder; }
+        std::string name;
+        std::string file = tk::findKitFile(dir, prog, &name);
+        if (file.empty()) { char b[32]; std::snprintf(b, sizeof b, "Kit %03d", prog); name = b; char f[64]; std::snprintf(f, sizeof f, "%03d %s.json", prog, name.c_str()); file = f; }
+        else { std::string old; if (tk::readFile(dir + "/" + file, old)) tk::writeFile(dir + "/" + file + ".bak", old); }
+        int nk = 0; const KitKey* keys = kitKeys(nk);
+        std::string t = "{\n  \"format\": \"MPCtakt kit\",\n  \"version\": 1,\n  \"name\": " + tk::jsonQuote(name) + ",\n  \"instruments\": [\n";
+        for (int i = 0; i < kInst; ++i)
+        {
+            const int k = (int)std::lround(get(pidx(pSample, i)));
+            t += "    { \"sample\": " + tk::jsonQuote(k >= 1 && k <= (int)files_.size() ? files_[(size_t)k - 1] : std::string());
+            for (int q = 0; q < nk; ++q)
+            {
+                const int idx = keys[q].index(i);
+                const float v = get(idx);
+                t += ", \"" + std::string(keys[q].key) + "\": ";
+                if (idx == pidx(pMode, i)) t += v >= 0.5f ? "\"Gate\"" : "\"One Shot\"";
+                else if (idx == pidx(pReverse, i) || idx == xidx(xMono, i)) t += v >= 0.5f ? "true" : "false";
+                else if (idx == kSusTime0 + i && v >= kSusInf - 0.5f) t += "\"inf\"";
+                else t += tk::jsonNum(v);
+            }
+            t += i + 1 < kInst ? " },\n" : " }\n";
+        }
+        t += "  ]\n}\n";
+        if (!tk::writeFile(dir + "/" + file, t)) { setKitState(ksWriteErr); return ksWriteErr; }
+        refreshKitNames(bank);
+        if (notifying()) notifyHostParameterChanged(kKitProg);
+        setKitState(ksSaved);
+        return ksSaved;
+    }
+    const std::string& kitsDir() const { return kitsDir_; }
+    void setKitsDirForTest(const std::string& d) { std::lock_guard<std::mutex> l(stateMutex_); kitsDir_ = d; kitNamesBank_ = -1; }
+  private:
+
     // ---- worker thread: loads samples, frees retired ones, optional display refresh -----------
     void workerLoop()
     {
-        int loadedIdx[kInst]; for (int& v : loadedIdx) v = -1;
+        for (int& v : loadedIdx_) v = -1;
+        setupKits();
         auto lastRefresh = std::chrono::steady_clock::now();
         auto lastDisplay = lastRefresh;
         float lastProxy[kSyncCount];
@@ -706,9 +968,9 @@ private:
             for (int i = 0; i < kInst; ++i)
             {
                 const int want = (int)std::lround(get(pidx(pSample, i)));
-                if (want != loadedIdx[i])
+                if (want != loadedIdx_[i])
                 {
-                    loadedIdx[i] = want;
+                    loadedIdx_[i] = want;
                     Sample* s = (want > 0 && want <= (int)files_.size()) ? loadFile(files_[(size_t)want - 1]) : nullptr;
                     Sample* old = published_[i].exchange(s, std::memory_order_acq_rel);
                     lenFrames_[i].store(s ? s->frames : 0);
@@ -725,6 +987,7 @@ private:
             }
             {
                 std::lock_guard<std::mutex> lock(stateMutex_);   // never during a state load (see lockForStateLoad)
+                processKits();
                 syncEditor(now, lastRefresh, lastDisplay, lastProxy, displayPending);
                 updateWave(now);
             }
@@ -1060,10 +1323,20 @@ private:
         }
 
         // a page was opened (the MPC asked for its probe text), or the safety resend is due: report the whole picture
-        bool force = false;
-        if (pageOpened_.exchange(false, std::memory_order_acq_rel)) force = true;
-        if (now >= nextResend_) { force = true; nextResend_ = now + std::chrono::seconds(3); }
+        // Redraw (0.18): Hair = report again with a hair of change; Flip = when a page opens, every column first shows
+        // another frame for 60 ms, then its own (the MPC redraws what really changes); Flip 3s = also every 3 s;
+        // Rebuild = when a page opens, ask the MPC to rebuild the page (once, then quiet for 2 s).
+        const int redraw = (int)std::lround(get(kRedraw));
+        bool force = false, flip = false;
+        if (pageOpened_.exchange(false, std::memory_order_acq_rel))
+        {
+            force = true;
+            if (redraw == 1 || redraw == 2) flip = true;
+            if (redraw == 3 && now >= rebuildQuiet_) { requestDisplayUpdate(); rebuildQuiet_ = now + std::chrono::seconds(2); nextResend_ = now + std::chrono::milliseconds(300); }
+        }
+        if (now >= nextResend_) { force = true; flip = flip || redraw == 2; nextResend_ = now + std::chrono::seconds(3); }
         if (force) forceFlip_ = !forceFlip_;
+        if (flip) { flipping_ = true; flipUntil_ = now + std::chrono::milliseconds(60); }
 
         Region g = regionOf(ci, sm);
         EnvShape e = envOf(ci, g.outMs);
@@ -1219,10 +1492,16 @@ private:
         if (sampleChanged && graphKey_[0] == kw && graphKey_[1] == ke) graphSample_ = sm;
 
         // ---- report the columns that changed (all of them, with a hair of change, when forced) ----
+        if (flipping_ && !flip && now < flipUntil_) return;   // columns show the other frame for a moment
+        flipping_ = flipping_ && flip;
         auto push = [&](int base, int n, const int* want, int* shown) {
             for (int c = 0; c < n; ++c)
             {
-                if (want[c] != shown[c]) { shown[c] = want[c]; set(base + c, (float)want[c]); notifyHostParameterChanged(base + c); }
+                if (flip)   // another frame now; the real one at the next pass after flipUntil_ (shown = -1)
+                {
+                    set(base + c, (float)(want[c] == 0 ? 1 : 0)); notifyHostParameterChanged(base + c); shown[c] = -1;
+                }
+                else if (want[c] != shown[c]) { shown[c] = want[c]; set(base + c, (float)want[c]); notifyHostParameterChanged(base + c); }
                 else if (force) nudgeAndNotify(base + c);
             }
         };
@@ -1450,6 +1729,22 @@ private:
             else if (k >= 24 && k < 24 + kInst && get(kSelNotes) >= 0.5f)
                 pendingPad_.store((k - 24) | kLiveBit | kSelBit | (kWhySel << 12), std::memory_order_release);   // select only, silent
         }
+        else if (e.isController())
+        {
+            ccIn_.fetch_add(1, std::memory_order_relaxed); lastCc_.store(e.controller(), std::memory_order_relaxed);
+            if (e.controller() == 0) bankMsb_ = e.controllerValue();
+            else if (e.controller() == 32) bankLsb_ = e.controllerValue();
+        }
+        else if (e.isProgramChange())
+        {
+            pcIn_.fetch_add(1, std::memory_order_relaxed);
+            if (get(kPcRx) >= 0.5f)
+            {
+                const int mode = (int)std::lround(get(kBankCC));
+                const int bank = std::min(127, mode == 0 ? bankMsb_ : mode == 1 ? bankLsb_ : bankMsb_ * 128 + bankLsb_);
+                pendingKit_.store((bank << 8) | (e.data[1] + 1), std::memory_order_release);   // loaded by the worker
+            }
+        }
         else if (e.status() == 0xA0 || e.status() == 0xD0)
         {
             // Pressure exists only while a pad is held: a hint that the note was played by hand.
@@ -1632,6 +1927,19 @@ private:
     std::vector<std::pair<Sample*, std::chrono::steady_clock::time_point>> retired_;  // worker thread only
     std::string samplesDir_;
     std::vector<std::string> files_, names_;
+    // kits (0.18)
+    int   loadedIdx_[kInst] = {};                       // worker thread: sample index published for each instrument
+    std::string kitsDir_;
+    std::mutex  kitMx_;                                 // kitNames_ (read by formatValue on the UI thread)
+    std::string kitNames_[128];
+    int   kitNamesBank_ = -1;
+    std::atomic<int> pendingKit_{-1};                   // bank << 8 | prog, posted by a Program Change
+    int   bankMsb_ = 0, bankLsb_ = 0;                   // audio thread
+    std::atomic<uint32_t> pcIn_{0}, ccIn_{0}, probeAsks_{0};
+    std::atomic<int> lastCc_{0};
+    // redraw (0.18): columns flipped to another frame, then restored
+    std::chrono::steady_clock::time_point flipUntil_{}, rebuildQuiet_{};
+    bool  flipping_ = false;
 };
 
 #ifndef MPCTAKT_NO_ENTRY
