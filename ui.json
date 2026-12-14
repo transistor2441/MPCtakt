@@ -973,6 +973,15 @@
         {
           "param": "Pressure",
           "widget": "knob"
+        },
+        {
+          "param": "On Tick",
+          "widget": "knob"
+        },
+        {
+          "param": "Last Sel",
+          "widget": "knob",
+          "overlay": "menu"
         }
       ]
     }

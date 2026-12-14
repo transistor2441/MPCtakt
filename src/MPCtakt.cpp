@@ -1,4 +1,4 @@
-// MPCtakt - PROTOTYPE 0.7: 16-instrument sample player with a "current instrument" editor page.
+// MPCtakt - PROTOTYPE 0.8: 16-instrument sample player with a "current instrument" editor page.
 //
 // Goals of this prototype (see docs/phase0.md):
 //   * validate the audio engine design on the MPC: 16 instruments, polyphony, velocity,
@@ -70,7 +70,9 @@ constexpr int kPlayZero  = kAlign + 3;                      // 243: note-ons at 
 constexpr int kPlayOther = kAlign + 4;                      // 244: note-ons at another offset while playing (diagnostic)
 constexpr int kPressCnt  = kAlign + 5;                      // 245: aftertouch / pressure messages (diagnostic)
 constexpr int kSelNotes  = kAlign + 6;                      // 246: notes Base+24..Base+39 select an instrument without playing it
-constexpr int kNumParams = kAlign + 7;
+constexpr int kOnTick    = kAlign + 7;                      // 247: offset-0 notes rejected because they sit exactly on a sequencer tick
+constexpr int kLastWhy   = kAlign + 8;                      // 248: why the EDIT page last changed instrument (diagnostic)
+constexpr int kNumParams = kAlign + 9;
 constexpr int kSyncCount = kNumPages + 1;                   // settings mirrored by the EDIT page: 11 pages + Out
 constexpr int kMaxBlock  = 1024;                            // largest block routed to buses (hosts use 32..512)
 inline int pidx(Page p, int inst) { return kPageBase + (int)p * kInst + inst; }
@@ -163,6 +165,8 @@ public:
             { mpc::Param q = mpc::intParam("playOther", "OfsX Play", 0, 9999, 0); q.automatable = false; addParam(q); }
             { mpc::Param q = mpc::intParam("pressCnt",  "Pressure",  0, 9999, 0); q.automatable = false; addParam(q); }
             addParam(mpc::choiceParam("selNotes", "Sel Notes", {"Off", "On"}, 1));
+            { mpc::Param q = mpc::intParam("onTick", "On Tick", 0, 9999, 0); q.automatable = false; addParam(q); }
+            { mpc::Param q = mpc::choiceParam("lastWhy", "Last Sel", {"-", "Stopped", "Ofs 0", "Pressure", "Sel Note", "Flag", "Always", "Cur Inst"}, 0); q.automatable = false; addParam(q); }
         }
 
         bus_ = tktbus::open();
@@ -263,6 +267,8 @@ public:
         float* outL = ctx.outputs[0];
         float* outR = ctx.numOutputs > 1 ? ctx.outputs[1] : ctx.outputs[0];
         playing_.store(ctx.transport.valid && ctx.transport.playing, std::memory_order_relaxed);
+        blockPpqValid_ = ctx.transport.valid && ctx.transport.ppqValid && ctx.transport.tempoValid && ctx.transport.bpm > 1.0;
+        blockPpq_ = ctx.transport.ppqPos; blockBpm_ = ctx.transport.bpm; blockSr_ = ctx.sampleRate > 0 ? ctx.sampleRate : 44100.0;
         base_ = (int)std::lround(get(gBase));
         const float masterTarget = get(gMaster);
 
@@ -339,7 +345,7 @@ private:
         mpc::PluginInfo info;
         info.name = "MPCtakt"; info.vendor = "transistor2441";
         info.uniqueId = MPC_FOURCC(kUid[0], kUid[1], kUid[2], kUid[3]);
-        info.version = 7000; info.isInstrument = true;
+        info.version = 8000; info.isInstrument = true;
         info.numInputs = 0; info.numOutputs = 2; info.tailSamples = 0;
         return info;
     }
@@ -468,6 +474,7 @@ private:
         const bool held = now < holdUntil_;
         const int raw = pendingPad_.exchange(-1, std::memory_order_acq_rel);
         const int pad = raw < 0 ? -1 : (raw & 0xFF);
+        const int why = raw < 0 ? 0 : ((raw >> 12) & 0xF);
         const bool padIsLive = raw >= 0 && (raw & kLiveBit) != 0;
         const bool stopped = !playing_.load(std::memory_order_relaxed);
         // Pads: follow only notes the host flagged as played live. If the host never flags any note (flag not
@@ -482,12 +489,21 @@ private:
         set(kPlayZero,   (float)(playZero_ % 10000));
         set(kPlayOther,  (float)(playOther_ % 10000));
         set(kPressCnt,   (float)(pressCnt_ % 10000));
+        set(kOnTick,     (float)(onTickCnt_ % 10000));
+        {   // let the DIAG page refresh by itself (Sync Automate / Both), 4 times a second at most
+            const uint32_t sig = liveSeen_.load() + seqSeen_.load() * 7u + playZero_ * 13u + playOther_ * 17u + pressCnt_ * 19u + onTickCnt_ * 23u;
+            if (sig != diagSig_ && (mode == 1 || mode == 3) && now - lastDiag_ > std::chrono::milliseconds(250))
+            {
+                diagSig_ = sig; lastDiag_ = now;
+                for (int q : {kLiveCnt, kSeqCnt, kPlayZero, kPlayOther, kPressCnt, kOnTick, kLastWhy}) notifyHostParameterChanged(q);
+            }
+        }
         const auto holdFor = std::chrono::milliseconds(1000 * (int)std::lround(get(kHold)));
-        if (pad >= 0 && pad != ci && mayFollow) { ci = pad; switched = true; set(kCurInst, (float)(ci + 1)); }
+        if (pad >= 0 && pad != ci && mayFollow) { ci = pad; switched = true; set(kCurInst, (float)(ci + 1)); set(kLastWhy, (float)(follow == 0 && !selectNote ? kWhyAlways : (why ? why : kWhyStopped))); }
         else
         {
             const int user = (int)std::lround(get(kCurInst)) - 1;
-            if (user >= 0 && user < kInst && user != ci) { ci = user; switched = true; holdUntil_ = now + holdFor; }
+            if (user >= 0 && user < kInst && user != ci) { ci = user; switched = true; holdUntil_ = now + holdFor; set(kLastWhy, (float)kWhyCur); }
         }
         if (switched)
         {
@@ -596,20 +612,36 @@ private:
             if (!playing) { ++stopTotal_; if (zero) ++stopZero_; }
             else          { if (zero) ++playZero_; else ++playOther_; }
             const bool padsAtZero = stopTotal_ >= 4 && stopZero_ * 10 >= stopTotal_ * 9;
-            const bool looksLive = live || (padsAtZero && zero);
-            if (k >= 0 && k < kInst) { trigger(k, e.velocity()); pendingPad_.store(k | (looksLive ? kLiveBit : 0), std::memory_order_release); }
+            // A sequencer note that happens to fall on a block start sits exactly on a tick of the MPC's 960 PPQN grid.
+            // A pad hit lands there only by chance (about 1 time in 10 at 120 BPM): those hits are not followed.
+            bool onTick = false;
+            if (playing && zero && blockPpqValid_)
+            {
+                const double ticks = blockPpq_ * 960.0;
+                const double dist = std::fabs(ticks - std::floor(ticks + 0.5));                  // in ticks
+                const double tickFrames = 60.0 * blockSr_ / (blockBpm_ * 960.0);
+                onTick = dist * tickFrames <= 1.0;
+                if (onTick) ++onTickCnt_;
+            }
+            int why = 0;
+            if (live) why = kWhyFlag;
+            else if (playing && padsAtZero && zero && !onTick) why = kWhyOfs0;
+            else if (!playing) why = kWhyStopped;
+            const int bits = why ? (kLiveBit | (why << 12)) : 0;
+            if (k >= 0 && k < kInst) { trigger(k, e.velocity()); pendingPad_.store(k | bits, std::memory_order_release); }
             else if (k >= 24 && k < 24 + kInst && get(kSelNotes) >= 0.5f)
-                pendingPad_.store((k - 24) | kLiveBit | kSelBit, std::memory_order_release);   // select only, silent
+                pendingPad_.store((k - 24) | kLiveBit | kSelBit | (kWhySel << 12), std::memory_order_release);   // select only, silent
         }
         else if (e.status() == 0xA0 || e.status() == 0xD0)
         {
             // Pressure exists only while a pad is held: a hint that the note was played by hand.
             ++pressCnt_;
-            if (e.status() == 0xA0)
+            if (!playing_.load(std::memory_order_relaxed)) ++pressStopped_;   // pads do send pressure: learnt while stopped
+            if (e.status() == 0xA0 && pressStopped_ > 0)
             {
                 const int k = e.note() - base_;
                 if (k >= 0 && k < kInst && playing_.load(std::memory_order_relaxed))
-                    pendingPad_.store(k | kLiveBit, std::memory_order_release);
+                    pendingPad_.store(k | kLiveBit | (kWhyPress << 12), std::memory_order_release);
             }
         }
         else if (e.isNoteOff())
@@ -701,6 +733,11 @@ private:
     float master_ = 0.8f;
     std::atomic<int> curInst_{0}, pendingPad_{-1};
     static constexpr int kLiveBit = 0x100, kSelBit = 0x200, kMaxLive = 64;
+    enum { kWhyStopped = 1, kWhyOfs0 = 2, kWhyPress = 3, kWhySel = 4, kWhyFlag = 5, kWhyAlways = 6, kWhyCur = 7 };
+    uint32_t onTickCnt_ = 0, pressStopped_ = 0, diagSig_ = 0;
+    std::chrono::steady_clock::time_point lastDiag_{};
+    bool   blockPpqValid_ = false;
+    double blockPpq_ = 0.0, blockBpm_ = 120.0, blockSr_ = 44100.0;
     uint32_t stopTotal_ = 0, stopZero_ = 0, playZero_ = 0, playOther_ = 0, pressCnt_ = 0;   // written by the audio thread, read for display
     struct LiveNote { uint8_t note; int offset; bool used; };
     LiveNote live_[kMaxLive] = {};
