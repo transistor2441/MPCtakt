@@ -45,7 +45,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 1272, "1272 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 1291, "1291 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -605,6 +605,48 @@ int main()
       r.p.loadExtraState(st.data(), st.size()); w();
       cc(0, 74, 0); w();
       CHECK(G("rel03") < 1.0f, "learnt CCs come back with the project state (%.0f)", G("rel03")); }
+
+    { Rig r; settle();   // 0.20: browser (list, Browse knob, touch, preview, Load, folders, files from elsewhere)
+      auto w = [&] { std::this_thread::sleep_for(std::chrono::milliseconds(60)); };
+      auto G = [&](const char* id) { return r.p.get(r.idx(id)); };
+      auto press = [&](const char* id) { r.setP(id, G(id) >= 0.5f ? 0.0f : 1.0f); };
+      auto txt = [&](const char* id) { std::string t; r.p.formatValue(r.idx(id), G(id), t); return t; };
+      w(); w();
+      CHECK(txt("brow1") == "01 Kick.wav" && txt("brow8") == "08 TomHi.wav" && std::fabs(G("brsel") - 1.0f) < 1e-4f, "browser starts in the samples folder (%s / %s)", txt("brow1").c_str(), txt("brow8").c_str());
+      r.setP("brknob", 67.0f); w();
+      CHECK(std::fabs(G("brsel") - (1.0f - 3.0f / 7.0f)) < 1e-3f, "Browse +3 moves the bar to line 4 (%.3f)", G("brsel"));
+      std::this_thread::sleep_for(std::chrono::milliseconds(400));
+      CHECK(txt("brinfo").find(" s ") != std::string::npos, "the file is previewed: %s", txt("brinfo").c_str());
+      r.clear(); r.run(4410);
+      CHECK(r.peak(0, 4410) > 0.01f, "the preview sounds on the main output without a note (%.3f)", r.peak(0, 4410));
+      r.setP("hold", 0.0f); r.setP("curInst", 2.0f); w(); w();
+      press("brload"); w(); w();
+      CHECK((int)G("smp02") == 4, "Load puts 04 into instrument 2 (%d)", (int)G("smp02"));
+      std::this_thread::sleep_for(std::chrono::milliseconds(700));
+      CHECK(std::fabs(G("brknob") - 64.0f) < 0.5f || G("brknob") <= 103.0f, "Browse knob stays usable");
+      // touch: tap line 6 selects it, a second tap plays it again
+      r.setP("tlx", 0.5f); r.setP("tly", 1.0f - 5.5f / 8.0f); w(); r.setP("tlx", 0.0f); r.setP("tly", 0.0f); w();
+      CHECK(std::fabs(G("brsel") - (1.0f - 5.0f / 7.0f)) < 1e-3f, "a tap on line 6 selects it (%.3f)", G("brsel"));
+      // Up: the places
+      press("brup"); w(); w();
+      CHECK(txt("brpath") == "Places" && txt("brow1") == "[Samples (MPCtakt)]", "Up from the samples folder shows the places (%s)", txt("brow1").c_str());
+      // a folder elsewhere, with a sub-folder and a file
+      const std::string ext = "/home/claude/scratch/brw_test";
+      std::system(("rm -rf '" + ext + "' && mkdir -p '" + ext + "/Sub' && cp '/home/claude/mpctakt/Content/Samples/03 Clap.wav' '" + ext + "/Zap.wav'").c_str());
+      r.p.browseForTest(ext); w();
+      CHECK(txt("brow1") == "[Sub]" && txt("brow2") == "Zap.wav", "folders first, then .wav files (%s, %s)", txt("brow1").c_str(), txt("brow2").c_str());
+      press("bropen"); w();
+      CHECK(txt("brpath").find("/Sub") != std::string::npos, "Open enters a folder (%s)", txt("brpath").c_str());
+      press("brup"); w();
+      CHECK(txt("brpath") == ext && std::fabs(G("brsel") - 1.0f) < 1e-3f, "Up comes back with the folder selected");
+      r.setP("brknob", G("brknob") + 1.0f); w(); press("brload"); w(); w();
+      CHECK((int)G("smp02") == 17 && (int)G("samples") == 17, "a file from elsewhere joins the list as number 17 (%d)", (int)G("smp02"));
+      std::string sn; r.p.formatValue(r.idx("smp02"), 17.0f, sn);
+      std::vector<uint8_t> st; r.p.saveExtraState(st);
+      const std::string blob(st.begin(), st.end());
+      CHECK(blob.find(ext + "/Zap.wav") != std::string::npos, "the project stores its full path (Sample shows %s)", sn.c_str());
+      Rig r2; settle(); r2.p.loadExtraState(st.data(), st.size()); std::this_thread::sleep_for(std::chrono::milliseconds(100));
+      CHECK((int)r2.p.get(r2.idx("smp02")) == 17, "a new instance finds it again by its path (%d)", (int)r2.p.get(r2.idx("smp02"))); }
 
     { Rig r; settle();   // Reverse on page ENV: the sound as played (the kick's attack is at the right of the file)
       auto w = [&] { std::this_thread::sleep_for(std::chrono::milliseconds(60)); };

@@ -2,7 +2,7 @@
 
 Drum sampler plugin for Akai MPC standalone (target: MPC Live III), by transistor2441.
 
-**Status: PROTOTYPE 0.19.6** - 16 sample instruments, played by MIDI notes. Not the final product.
+**Status: PROTOTYPE 0.20** - 16 sample instruments, played by MIDI notes. Not the final product.
 
 ## What it does now
 - 16 instruments, 4 voices each, velocity, sample-accurate note-on.
@@ -40,6 +40,22 @@ debounced 300 ms) / `Both` / `Timer` (requestDisplayUpdate twice a second). Save
 ## Per instrument (0.11)
 Mute, Solo, Pan (L50..C..R50, balance), Choke group (Off, Grp 1..8: a hit fades the other members out in 2 ms),
 Mono (sums a stereo sample). Pages MUTE / SOLO / PAN / CHOKE / MONO, and on EDIT (Pan, Mute, Solo) / EDIT 2 (Choke, Mono).
+
+## Sample browser and preview (0.20)
+Page **BROWSE** (after VOL ENV): the current folder on top, 8 lines (folders in brackets first, then the .wav files), a
+blue bar on the selected line, and on the right the selected file (length, rate, channels).
+- **Places** (Up from the samples folder): the samples folder of MPCtakt and the drives (`/media/*` on the MPC,
+  `/Volumes/*` on a Mac).
+- **Browse** knob: one line per step (the plugin puts the knob back in the middle when it rests near an end). A **tap** on
+  a line selects it; a tap on the selected line opens the folder or plays the file again. **Open** / **Up** do the same
+  with buttons.
+- **Preview**: with Auto Prev On, a file is played once 0.25 s after it is selected, at Prev Level, on the main output,
+  without touching any instrument or the notes playing (the first 30 s of a file). Moving to another line stops it.
+- **Load** puts the selected file into Cur Inst: the file is read first, then switched; notes already playing finish
+  with the old sample (hot swap). A file outside the samples folder joins the list of samples (the Sample setting)
+  after the folder's own files, up to 127 in all; projects and kits keep its full path.
+- Not yet: cold swap (prepare several changes, then apply), replacing several instruments at once, other formats than
+  WAV, a search by similarity.
 
 ## MIDI CC and MIDI Learn (0.19)
 Page **MIDI**: CC Rx (On / Off), CC Target, MIDI Learn, Clear Learn; the state of Learn and the CC table are shown on
@@ -146,7 +162,7 @@ Full description and hardware test table: `docs/multiout.md`. The Out plugin liv
 
 ## Known limits of this prototype
 - The page ACT of 0.2 was removed (it proved that graphics are not redrawn live).
-- Not yet: sample browser and preview, similarity search.
+- Not yet: cold swap and global replace, similarity search, other formats than WAV.
 - 4 audible voices per instrument; a 5th hit fades the oldest one out in 2 ms.
 - A soft clipper keeps the output below 0 dBFS; it is a safety net, not a mastering limiter.
 - Files longer than 60 s are truncated; every sample is kept in RAM as 32-bit float.

@@ -115,7 +115,7 @@ constexpr int kEZoom     = kWYZoom + 1;                     // 801: ENV zoom x
 constexpr int kEPos      = kEZoom + 1;                      // 802: ENV view centre (fraction of the time span)
 constexpr int kEYZoom    = kEPos + 1;                       // 803: ENV zoom y (waveform only)
 constexpr int kHR        = kEYZoom + 1;                     // 804: handle R (end of the release), ENV view position
-constexpr int kTouchPads = 15;                              // WAVE: zoom x, zoom y, S, E; ENV: zoom x, zoom y, A, D, R, Sus, A/D/R curve; 13, 14: pan (0.16)
+constexpr int kTouchPads = 16;                              // WAVE: zoom x, zoom y, S, E; ENV: zoom x, zoom y, A, D, R, Sus, A/D/R curve; 13, 14: pan (0.16)
 constexpr int kTouch0    = kHR + 1;                         // 805..830: touch X / Y of surfaces 0..12 (ResetOnGestureEnd)
 constexpr int kEGWave0   = kTouch0 + 2 * 13;                 // 831..1022: ENV page waveform columns
 constexpr int kEGEnv0    = kEGWave0 + kWCols;               // 1023..1214: ENV page envelope columns
@@ -159,7 +159,21 @@ constexpr int kLearnInfo = kCcRx + 4;                       // 1268: display: nu
 constexpr int kWAtt      = kLearnInfo + 1;                  // 1269
 constexpr int kWDec      = kWAtt + 1;                       // 1270
 constexpr int kWRel      = kWAtt + 2;                       // 1271
-constexpr int kNumParams = kWRel + 1;
+// 0.20: sample browser with preview
+constexpr int kBrwRows   = 8;                               // lines shown by page BROWSE
+constexpr int kBrwRow0   = kWRel + 1;                       // 1272..1279: display, text = one line of the list
+constexpr int kBrwSel    = kBrwRow0 + kBrwRows;             // 1280: display: highlight bar position (1 = top line)
+constexpr int kBrwPath   = kBrwSel + 1;                     // 1281: display, text = current folder
+constexpr int kBrwInfo   = kBrwSel + 2;                     // 1282: display, text = the selected file (length, rate, channels)
+constexpr int kBrwKnob   = kBrwSel + 3;                     // 1283: Browse: one step = one line (recentred by the plugin)
+constexpr int kBrwUp     = kBrwSel + 4;                     // 1284: toggle: parent folder
+constexpr int kBrwOpen   = kBrwSel + 5;                     // 1285: toggle: open the folder / play the file again
+constexpr int kBrwLoad   = kBrwSel + 6;                     // 1286: toggle: load the selected file into Cur Inst
+constexpr int kPrevLvl   = kBrwSel + 7;                     // 1287: preview level
+constexpr int kAutoPrev  = kBrwSel + 8;                     // 1288: selecting a file plays it
+constexpr int kTouchL    = kBrwSel + 9;                     // 1289 / 1290: touch surface of the list (X, Y)
+constexpr int kNumParams = kTouchL + 2;
+constexpr double kPrevMaxSec = 30.0;                        // preview: the first 30 s of a file
 constexpr int kNoParam   = -1;
 enum KitState { ksNone = 0, ksLoaded, ksSaved, ksEmpty, ksBadFile, ksMissing, ksNoFolder, ksWriteErr };
 constexpr float kSusInf  = 10000.0f;                        // Sus Time at the top of its range = until the note-off / the end
@@ -199,6 +213,8 @@ struct Sample
     int frames = 0;
     std::atomic<int> refs{0};         // voices currently reading from it
 };
+
+struct BrwEntry { std::string name, path; bool dir; };   // one line of the browser (0.20)
 
 struct Voice
 {
@@ -349,7 +365,7 @@ public:
             }
             for (int c = 0; c < kWCols; ++c) { char id[16], nm[16]; std::snprintf(id, sizeof id, "gw%03d", c); std::snprintf(nm, sizeof nm, "GW%03d", c); disp(mpc::intParam(id, nm, 0, 2 * kWLevels - 1, 0)); }
             for (int c = 0; c < kWCols; ++c) { char id[16], nm[16]; std::snprintf(id, sizeof id, "ge%03d", c); std::snprintf(nm, sizeof nm, "GE%03d", c); disp(mpc::intParam(id, nm, 0, kEFrames - 1, 0)); }
-            for (int t = 13; t < kTouchPads; ++t)
+            for (int t = 13; t < 15; ++t)
             {
                 char id[16], nm[16];
                 std::snprintf(id, sizeof id, "t%02dx", t); std::snprintf(nm, sizeof nm, "T%02d X", t); disp(mpc::floatParam(id, nm, 0.0f, 1.0f, 0.0f, "", 4));
@@ -393,6 +409,22 @@ public:
             disp(mpc::floatParam("watt", "H WAtt", 0.0f, 1.0f, 0.0f, "", 4));
             disp(mpc::floatParam("wdec", "H WDec", 0.0f, 1.0f, 0.0f, "", 4));
             disp(mpc::floatParam("wrel", "H WRel", 0.0f, 1.0f, 0.0f, "", 4));
+            for (int k = 0; k < kBrwRows; ++k)
+            {
+                char id[16], nm[16]; std::snprintf(id, sizeof id, "brow%d", k + 1); std::snprintf(nm, sizeof nm, "Row %d", k + 1);
+                disp(mpc::intParam(id, nm, 0, 100000, 0));
+            }
+            disp(mpc::floatParam("brsel", "Brw Sel", 0.0f, 1.0f, 1.0f, "", 4));
+            disp(mpc::intParam("brpath", "Brw Path", 0, 100000, 0));
+            disp(mpc::intParam("brinfo", "Brw Info", 0, 100000, 0));
+            addParam(mpc::intParam("brknob", "Browse", 0, 127, 64));
+            addParam(mpc::boolParam("brup", "Up", false));
+            addParam(mpc::boolParam("bropen", "Open", false));
+            addParam(mpc::boolParam("brload", "Load", false));
+            addParam(mpc::floatParam("prevlvl", "Prev Level", 0.0f, 1.0f, 0.7f, "", 2));
+            addParam(mpc::choiceParam("autoprev", "Auto Prev", {"Off", "On"}, 1));
+            disp(mpc::floatParam("tlx", "TL X", 0.0f, 1.0f, 0.0f, "", 4));
+            disp(mpc::floatParam("tly", "TL Y", 0.0f, 1.0f, 0.0f, "", 4));
             for (bool& a : touchArmed_) a = true;
             for (auto& m : ccMap_) m.store(kNoParam);
         }
@@ -499,11 +531,27 @@ public:
         stateLoaded_.store(true, std::memory_order_release);
     }
     // 1-based index of a file in the samples list (case-insensitive), 0 if absent
-    int sampleIndexOf(const std::string& file) const
+    int sampleIndexOf(const std::string& file)
     {
         const std::string l = tk::lower(file);
         for (size_t k = 0; k < files_.size(); ++k) if (tk::lower(files_[k]) == l) return (int)k + 1;
+        if (!file.empty() && file[0] == '/') return addSamplePath(file);   // a file from elsewhere (browser)
         return 0;
+    }
+    // The list of samples (the Sample parameter's values): the samples folder, then files loaded from elsewhere by the
+    // browser (absolute paths, appended; the list only grows, up to 127). Returns the file's number, 0 if impossible.
+    int addSamplePath(const std::string& path)
+    {
+        std::lock_guard<std::mutex> l(filesMx_);
+        const size_t slash = path.find_last_of('/');
+        const std::string dir = slash == std::string::npos ? std::string() : path.substr(0, slash), base = path.substr(slash + 1);
+        for (size_t k = 0; k < files_.size(); ++k)
+            if (files_[k] == path || (dir == samplesDir_ && tk::lower(files_[k]) == tk::lower(base))) return (int)k + 1;
+        if ((int)files_.size() >= kMaxSamples) return 0;
+        FILE* f = std::fopen(path.c_str(), "rb"); if (!f) return 0; std::fclose(f);
+        names_.push_back(base.size() > 4 ? base.substr(0, base.size() - 4) : base);   // names_ first: formatValue reads it
+        files_.push_back(path);
+        return (int)files_.size();
     }
 
     // Custom value text (read by the MPC once when the page is opened).
@@ -539,6 +587,14 @@ public:
             char b[32]; if (k > 0 && st > 0) std::snprintf(b, sizeof b, "%s %03d", t[st], k); else std::snprintf(b, sizeof b, "%s", t[st]);
             out = b; return true;
         }
+        if (index >= kBrwRow0 && index < kBrwRow0 + kBrwRows) { out = brwRowText(index - kBrwRow0); return true; }
+        if (index == kBrwPath)
+        {
+            std::lock_guard<std::mutex> l(brwMx_);
+            out = brwDir_.empty() ? std::string("Places") : (brwDir_.size() > 60 ? "..." + brwDir_.substr(brwDir_.size() - 57) : brwDir_);
+            return true;
+        }
+        if (index == kBrwInfo) { std::lock_guard<std::mutex> l(brwMx_); out = brwInfo_.empty() ? std::string(" ") : brwInfo_; return true; }
         if (index == kLearnInfo)
         {
             std::string t; { std::lock_guard<std::mutex> l(kitMx_); t = learnText_; }
@@ -723,6 +779,8 @@ public:
         }
         if (cursor < n) render(outL, outR, cursor, n);
 
+        renderPreview(outL, outR, n);
+
         // master gain (smoothed) + safety clip on the direct output and on every bus
         float m = master_;
         for (int i = 0; i < n; ++i)
@@ -764,6 +822,33 @@ public:
 
 private:
     // Transparent below 0.9, smoothly limited to +-1.0 above (no digital overs when many pads play together).
+    // browser preview (0.20): one sample played once on the main output, at Prev Level, with 2 ms fades; the sample is
+    // posted by the worker (a reference is already held for this voice) and given back to the worker's retired list.
+    void renderPreview(float* outL, float* outR, int n)
+    {
+        if (prevStop_.exchange(false) && prevSmp_) prevFadeDir_ = -1;   // a stop concerns what was playing before
+        if (Sample* s = prevNew_.exchange(nullptr, std::memory_order_acq_rel))
+        {
+            if (prevSmp_) prevSmp_->refs.fetch_sub(1);   // the worker frees it once no one reads it
+            prevSmp_ = s; prevPos_ = 0.0; prevFade_ = 0.0f; prevFadeDir_ = 1;
+        }
+        if (!prevSmp_) return;
+        const float lvl = get(kPrevLvl);
+        const float step = 1.0f / 96.0f;
+        const Sample* s = prevSmp_;
+        for (int i = 0; i < n; ++i)
+        {
+            const int p = (int)prevPos_;
+            if (p >= s->frames || (prevFadeDir_ < 0 && prevFade_ <= 0.0f)) { prevSmp_->refs.fetch_sub(1); prevSmp_ = nullptr; return; }
+            prevFade_ = std::min(1.0f, std::max(0.0f, prevFade_ + step * (float)prevFadeDir_));
+            const float g = lvl * prevFade_;
+            const float l = s->l[(size_t)p], r = s->r.empty() ? l : s->r[(size_t)p];
+            outL[i] += l * g;
+            if (outR != outL) outR[i] += r * g; else outL[i] += 0.0f;
+            prevPos_ += 1.0;
+        }
+    }
+
     static float softClip(float x)
     {
         const float a = std::fabs(x);
@@ -836,15 +921,175 @@ private:
                 for (char& c : y) c = (char)std::tolower((unsigned char)c);
                 return x < y; });
             if ((int)list.size() > kMaxSamples) list.resize(kMaxSamples);
-            files_ = list;
+            files_.reserve(kMaxSamples); names_.reserve(kMaxSamples);   // append-only afterwards (browser): no reallocation
+            files_.assign(list.begin(), list.end());
         }
 #endif
+        files_.reserve(kMaxSamples); names_.reserve(kMaxSamples);
         for (const std::string& f : files_)
         {
             std::string nm = f.substr(0, f.size() - 4);
             names_.push_back(nm);
         }
         mpc::log("MPCtakt: %d samples in %s", (int)files_.size(), root.c_str());
+    }
+
+    // ---- sample browser (0.20, worker thread) ----------------------------------------------------
+    // Page BROWSE: 8 lines (folders first, then .wav files). Places (the top level): the samples folder and the drives
+    // (/media/* on the MPC, /Volumes/* on a Mac). Browse knob or a tap selects a line; a file is played as a preview (Auto
+    // Prev), never touching the instruments; a second tap (or Open) opens a folder or plays the file again; Up goes to the
+    // parent folder; Load puts the selected file into Cur Inst (the voices playing keep their old sample).
+    static bool isWav(const std::string& n) { return n.size() > 4 && tk::lower(n.substr(n.size() - 4)) == ".wav"; }
+    void brwRead(const std::string& dir)
+    {
+        std::vector<BrwEntry> v;
+        if (dir.empty())
+        {
+            v.push_back({"Samples (MPCtakt)", samplesDir_, true});
+            for (const char* root : {"/media", "/Volumes"})
+                for (const std::string& n : tk::listDir(root))
+                {
+                    const std::string p = std::string(root) + "/" + n;
+#if !defined(_WIN32)
+                    struct stat st; if (stat(p.c_str(), &st) != 0 || !S_ISDIR(st.st_mode)) continue;
+#endif
+                    v.push_back({n, p, true});
+                }
+        }
+        else
+        {
+            std::vector<BrwEntry> dirs, wavs;
+            for (const std::string& n : tk::listDir(dir))
+            {
+                if (dirs.size() + wavs.size() >= 4000) break;
+                const std::string p = dir + "/" + n;
+#if !defined(_WIN32)
+                struct stat st; if (stat(p.c_str(), &st) != 0) continue;
+                if (S_ISDIR(st.st_mode)) { dirs.push_back({n, p, true}); continue; }
+#endif
+                if (isWav(n)) wavs.push_back({n, p, false});
+            }
+            auto byName = [](const BrwEntry& a, const BrwEntry& b) { return tk::lower(a.name) < tk::lower(b.name); };
+            std::sort(dirs.begin(), dirs.end(), byName); std::sort(wavs.begin(), wavs.end(), byName);
+            v.insert(v.end(), dirs.begin(), dirs.end()); v.insert(v.end(), wavs.begin(), wavs.end());
+        }
+        std::lock_guard<std::mutex> l(brwMx_);
+        brwList_.swap(v); brwDir_ = dir; brwSelIdx_ = 0; brwTop_ = 0; brwInfo_.clear();
+    }
+    void brwShow(bool force)   // the 8 lines, the bar, the folder and the info: new values so the MPC asks their texts
+    {
+        int n, sel, top;
+        { std::lock_guard<std::mutex> l(brwMx_);
+          n = (int)brwList_.size(); sel = brwSelIdx_;
+          if (sel < brwTop_) brwTop_ = sel;
+          if (sel >= brwTop_ + kBrwRows) brwTop_ = sel - kBrwRows + 1;
+          brwTop_ = std::max(0, std::min(brwTop_, std::max(0, n - kBrwRows))); top = brwTop_; }
+        brwSeq_ = (brwSeq_ + 1) % 100000;
+        for (int k = 0; k < kBrwRows; ++k) { set(kBrwRow0 + k, (float)brwSeq_); notifyHostParameterChanged(kBrwRow0 + k); }
+        set(kBrwPath, (float)brwSeq_); notifyHostParameterChanged(kBrwPath);
+        set(kBrwInfo, (float)brwSeq_); notifyHostParameterChanged(kBrwInfo);
+        const float bar = n > 0 ? 1.0f - (float)(sel - top) / (float)(kBrwRows - 1) : 1.0f;
+        if (force || std::fabs(get(kBrwSel) - bar) > 1e-5f) { set(kBrwSel, bar); notifyHostParameterChanged(kBrwSel); }
+    }
+    bool brwSelected(BrwEntry& e)
+    {
+        std::lock_guard<std::mutex> l(brwMx_);
+        if (brwSelIdx_ < 0 || brwSelIdx_ >= (int)brwList_.size()) return false;
+        e = brwList_[(size_t)brwSelIdx_]; return true;
+    }
+    void brwMove(int delta)
+    {
+        { std::lock_guard<std::mutex> l(brwMx_);
+          const int n = (int)brwList_.size(); if (n == 0) return;
+          brwSelIdx_ = std::max(0, std::min(n - 1, brwSelIdx_ + delta)); brwInfo_.clear(); }
+        prevStop_.store(true);
+        brwSelAt_ = std::chrono::steady_clock::now(); brwPrevPending_ = true;   // preview once the selection rests
+        brwShow(false);
+    }
+    void brwPreview()
+    {
+        BrwEntry e; if (!brwSelected(e) || e.dir) return;
+        std::string info;
+        Sample* s = loadFile(e.path, kPrevMaxSec, &info);
+        { std::lock_guard<std::mutex> l(brwMx_); brwInfo_ = s ? info : std::string("cannot read this file"); }
+        if (s)
+        {
+            // one reference for the preview voice; the sample sits in retired_ from now on and is freed once that
+            // reference is given back (end of the preview, or replaced before the audio thread took it)
+            s->refs.fetch_add(1);
+            retired_.push_back({s, std::chrono::steady_clock::now()});
+            if (Sample* old = prevNew_.exchange(s)) old->refs.fetch_sub(1);
+        }
+        brwShow(false);
+    }
+    void brwOpen()
+    {
+        BrwEntry e; if (!brwSelected(e)) return;
+        if (e.dir) { prevStop_.store(true); brwRead(e.path); brwShow(true); }
+        else brwPreview();
+    }
+    void brwUp()
+    {
+        std::string dir; { std::lock_guard<std::mutex> l(brwMx_); dir = brwDir_; }
+        if (dir.empty()) return;
+        prevStop_.store(true);
+        const size_t slash = dir.find_last_of('/');
+        std::string parent = (slash == std::string::npos || slash == 0) ? std::string() : dir.substr(0, slash);
+        if (dir == samplesDir_ || parent == "/media" || parent == "/Volumes" || dir == "/media" || dir == "/Volumes") parent.clear();
+        const std::string from = dir.substr(slash + 1);
+        brwRead(parent);
+        { std::lock_guard<std::mutex> l(brwMx_);   // select the folder we come from
+          for (size_t k = 0; k < brwList_.size(); ++k) if (brwList_[k].path == dir || (parent.empty() && brwList_[k].name == from)) { brwSelIdx_ = (int)k; break; } }
+        brwShow(true);
+    }
+    void brwLoad()
+    {
+        BrwEntry e; if (!brwSelected(e) || e.dir) return;
+        const int ci = std::min(std::max(curInst_.load(), 0), kInst - 1);
+        const int k = addSamplePath(e.path);
+        if (k <= 0) { std::lock_guard<std::mutex> l(brwMx_); brwInfo_ = "list of samples full (127)"; brwShow(false); return; }
+        set(gSamples, (float)files_.size());
+        set(pidx(pSample, ci), (float)k);   // the loader reads it, then publishes it: hot swap
+        notifyHostParameterChanged(pidx(pSample, ci));
+        { std::lock_guard<std::mutex> l(brwMx_); char b[48]; std::snprintf(b, sizeof b, "loaded into instrument %02d", ci + 1); brwInfo_ = b; }
+        brwShow(false);
+    }
+    void processBrowser(std::chrono::steady_clock::time_point now)
+    {
+        if (!brwInited_) { brwInited_ = true; brwRead(samplesDir_); brwShow(true); }
+        const float b[3] = { get(kBrwUp), get(kBrwOpen), get(kBrwLoad) };
+        const int knob = (int)std::lround(get(kBrwKnob));
+        if (stateLoaded_.load(std::memory_order_acquire) || !brwBaseline_)
+        { brwBaseline_ = true; for (int q = 0; q < 3; ++q) brwBtn_[q] = b[q]; brwKnobLast_ = knob; return; }
+        if (b[0] != brwBtn_[0]) { brwBtn_[0] = b[0]; brwUp(); }
+        if (b[1] != brwBtn_[1]) { brwBtn_[1] = b[1]; brwOpen(); }
+        if (b[2] != brwBtn_[2]) { brwBtn_[2] = b[2]; brwLoad(); }
+        // Browse knob: one step = one line; it is put back in the middle when it rests near an end
+        if (knob != brwKnobLast_) { brwMove(knob - brwKnobLast_); brwKnobLast_ = knob; brwKnobAt_ = now; }
+        else if ((knob < 24 || knob > 103) && now - brwKnobAt_ > std::chrono::milliseconds(500))
+        { set(kBrwKnob, 64.0f); notifyHostParameterChanged(kBrwKnob); brwKnobLast_ = 64; }
+        // touch on the list: a tap selects a line, a tap on the selected line opens it
+        readTouch(15, brwTouch_);
+        if (brwTouch_.pressed)
+        {
+            const int row = std::min(kBrwRows - 1, std::max(0, (int)((1.0f - brwTouch_.y) * kBrwRows)));
+            int idx, cur;
+            { std::lock_guard<std::mutex> l(brwMx_); idx = brwTop_ + row; cur = brwSelIdx_; if (idx >= (int)brwList_.size()) idx = -1; }
+            if (idx >= 0) { if (idx == cur) brwOpen(); else brwMove(idx - cur); }
+        }
+        if (brwPrevPending_ && now - brwSelAt_ > std::chrono::milliseconds(250))
+        {
+            brwPrevPending_ = false;
+            if (get(kAutoPrev) >= 0.5f) brwPreview();
+        }
+    }
+    std::string brwRowText(int k)
+    {
+        std::lock_guard<std::mutex> l(brwMx_);
+        const int i = brwTop_ + k;
+        if (i < 0 || i >= (int)brwList_.size()) return " ";
+        const BrwEntry& e = brwList_[(size_t)i];
+        return e.dir ? "[" + e.name + "]" : e.name;
     }
 
     // ---- MIDI CC (0.19) ---------------------------------------------------------------------------
@@ -1133,6 +1378,7 @@ private:
         return ksSaved;
     }
     const std::string& kitsDir() const { return kitsDir_; }
+    void browseForTest(const std::string& d) { std::lock_guard<std::mutex> l(stateMutex_); brwRead(d); brwShow(true); }
     void setKitsDirForTest(const std::string& d) { std::lock_guard<std::mutex> l(stateMutex_); kitsDir_ = d; kitNamesBank_ = -1; }
   private:
 
@@ -1173,6 +1419,7 @@ private:
                 std::lock_guard<std::mutex> lock(stateMutex_);   // never during a state load (see lockForStateLoad)
                 processKits();
                 processLearn();
+                processBrowser(now);
                 syncEditor(now, lastRefresh, lastDisplay, lastProxy, displayPending);
                 updateWave(now);
             }
@@ -1396,7 +1643,7 @@ private:
 
     // touch surfaces: pads 0..12 at kTouch0, 13..14 at kTouchB0 (added in 0.16)
     struct Touch { bool down = false, pressed = false, grabbed = false; int which = -1; float x = 0, y = 0, x0 = 0, y0 = 0, h0 = 0; double z0 = 0, v00 = 0, p0 = 0; };
-    static int touchIndex(int pad) { return pad < 13 ? kTouch0 + 2 * pad : kTouchB0 + 2 * (pad - 13); }
+    static int touchIndex(int pad) { return pad < 13 ? kTouch0 + 2 * pad : pad < 15 ? kTouchB0 + 2 * (pad - 13) : kTouchL; }   // 15: BROWSE list (0.20)
     void readTouch(int pad, Touch& t)
     {
         const float x = get(touchIndex(pad)), y = get(touchIndex(pad) + 1);
@@ -1563,7 +1810,7 @@ private:
         }
 
         // ---- touches, page WAVE (time axis, mirrored file with Reverse) ----
-        for (int p = 0; p < kTouchPads; ++p) readTouch(p, touch_[p]);
+        for (int p = 0; p < 15; ++p) readTouch(p, touch_[p]);   // pad 15 is read by the browser
         const double spanW = spanOf(g);
         zoomX(touch_[0], kWZoom, kWPos, spanW);
         zoomY(touch_[1], kWYZoom);
@@ -1854,14 +2101,21 @@ private:
         envFrames(lv, wantEGEnv_);
     }
 
-    Sample* loadFile(const std::string& file)
+    // a file of the list: a name in the samples folder, or an absolute path (added by the browser, 0.20)
+    Sample* loadFile(const std::string& file, double maxSec = kMaxSampleSec, std::string* info = nullptr)
     {
         dsp::WavData w;
-        if (!dsp::loadWav(samplesDir_ + "/" + file, w) || w.numFrames() == 0) { mpc::log("MPCtakt: cannot load %s", file.c_str()); return nullptr; }
+        const std::string path = !file.empty() && file[0] == '/' ? file : samplesDir_ + "/" + file;
+        if (!dsp::loadWav(path, w) || w.numFrames() == 0) { mpc::log("MPCtakt: cannot load %s", path.c_str()); return nullptr; }
+        if (info)
+        {
+            char b[96]; std::snprintf(b, sizeof b, "%.2f s   %.1f kHz   %s", (double)w.numFrames() / w.sampleRate, w.sampleRate / 1000.0, w.numChannels() >= 2 ? "stereo" : "mono");
+            *info = b;
+        }
         const double sr = (double)sampleRate_.load();
         const double ratio = w.sampleRate / sr;
         size_t srcFrames = w.numFrames();
-        const size_t maxSrc = (size_t)(kMaxSampleSec * w.sampleRate);
+        const size_t maxSrc = (size_t)(maxSec * w.sampleRate);
         if (srcFrames > maxSrc) srcFrames = maxSrc;
         const size_t outFrames = (size_t)((double)srcFrames / ratio);
         if (outFrames < 2) return nullptr;
@@ -2159,6 +2413,21 @@ private:
     std::vector<std::pair<Sample*, std::chrono::steady_clock::time_point>> retired_;  // worker thread only
     std::string samplesDir_;
     std::vector<std::string> files_, names_;
+    std::mutex filesMx_;                                // appends to files_ / names_ (browser, state, kits)
+    // browser (0.20)
+    std::mutex brwMx_;                                  // brwList_, brwDir_, brwInfo_, brwTop_ (formatValue reads them)
+    std::vector<BrwEntry> brwList_;
+    std::string brwDir_, brwInfo_;                      // brwDir_ "" = places
+    int   brwSelIdx_ = 0, brwTop_ = 0, brwKnobLast_ = 64, brwSeq_ = 0;
+    float brwBtn_[3] = {0, 0, 0};
+    bool  brwBaseline_ = false, brwPrevPending_ = false, brwInited_ = false;
+    std::chrono::steady_clock::time_point brwKnobAt_{}, brwSelAt_{};
+    Touch brwTouch_;
+    // preview voice: the worker posts a sample, the audio thread plays it once
+    std::atomic<Sample*> prevNew_{nullptr};
+    std::atomic<bool>    prevStop_{false};
+    Sample* prevSmp_ = nullptr;                          // audio thread
+    double  prevPos_ = 0.0; float prevFade_ = 0.0f; int prevFadeDir_ = 0;
     // kits (0.18)
     int   loadedIdx_[kInst] = {};                       // worker thread: sample index published for each instrument
     std::string kitsDir_;
@@ -2199,6 +2468,12 @@ static VstIntPtr mpctaktDispatcher(AEffect* e, VstInt32 op, VstInt32 idx, VstInt
 {
     if (op == effProcessEvents && e && e->object)
         static_cast<MPCtakt*>(static_cast<mpc::Plugin*>(e->object))->noteRawEvents(static_cast<const VstEvents*>(ptr));
+    if (op == effGetChunk && e && e->object)   // 0.20: the worker does not write while the state is being saved
+    {
+        MPCtakt* pl = static_cast<MPCtakt*>(static_cast<mpc::Plugin*>(e->object));
+        std::lock_guard<std::mutex> lock(pl->stateMutex());
+        return mpc::detail::dispatcher(e, op, idx, val, ptr, opt);
+    }
     if ((op == effSetChunk || op == effSetProgram) && e && e->object)
     {
         MPCtakt* pl = static_cast<MPCtakt*>(static_cast<mpc::Plugin*>(e->object));
