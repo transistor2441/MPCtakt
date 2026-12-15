@@ -45,7 +45,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 1330, "1330 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 1331, "1331 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -592,6 +592,10 @@ int main()
       r.setP("ccRx", 0.0f); cc(0, 18, 0); w();
       CHECK(std::fabs(G("pit05")) < 0.01f && std::fabs(G("pit01")) < 0.01f, "CC Rx Off: controllers are ignored");
       r.setP("ccRx", 1.0f); r.setP("ccTarget", 0.0f); w();
+      r.setP("ccMap", 1.0f); w(); cc(12, 16, 0); cc(12, 90, 127); cc(12, 18, 127); w();   // 0.29: Digitakt map
+      CHECK(std::fabs(G("pit13") + 24.0f) < 0.01f && G("pan13") > 0.99f, "CC Map Digitakt: CC16 ch13 -> Pitch 13, CC90 -> Pan 13 (%.1f %.2f)", G("pit13"), G("pan13"));
+      CHECK(std::fabs(G("pit13") + 24.0f) < 0.01f, "CC Map Digitakt: CC18 is not Pitch any more");
+      r.setP("ccMap", 0.0f); w();
       // Learn: arm, move a control (from the "host" thread), send a CC
       press("midiLearn"); w();
       r.setP("rel03", 100.0f); w();
@@ -803,7 +807,9 @@ int main()
       r.setP("smp05", 3.0f); w(); r.setP("brclear", 0.0f); w(); w();
       CHECK((int)G("smp05") == 3, "the quick release does nothing");
       r.setP("brclear", 1.0f); w(); r.setP("smp05", 4.0f); std::this_thread::sleep_for(std::chrono::milliseconds(1700)); r.setP("brclear", 0.0f); w(); w();
-      CHECK((int)G("smp05") == 0, "a release after 1.5 s acts (latching switch)"); }
+      CHECK((int)G("smp05") == 0, "a release after 1.5 s acts (latching switch)");
+      r.setP("smp05", 3.0f); w(); r.setP("brclear", 1.0f); r.setP("brclear", 0.0f); w(); w();   // 0.29: tap faster than the worker
+      CHECK((int)G("smp05") == 0, "a tap of a few ms (press and release between two worker passes) acts"); }
     { Rig r; settle();   // CPU: 16 x 4 voices of the long pad
       for (int k = 0; k < 16; ++k) { r.setP((std::string("smp") + (k < 9 ? "0" : "") + std::to_string(k + 1)).c_str(), 15.0f); r.setP((std::string("sus") + (k < 9 ? "0" : "") + std::to_string(k + 1)).c_str(), 1.0f); }
       settle();

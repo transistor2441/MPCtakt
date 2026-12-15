@@ -192,7 +192,9 @@ constexpr int kTouchG    = kGridX + 2;                      // 1325 / 1326: touc
 constexpr int kBrwClear  = kTouchG + 2;                     // 1327: toggle: Cur Inst without sample
 constexpr int kWPlay     = kBrwClear + 1;                   // 1328: display: playhead on WAVE (view position)
 constexpr int kEPlay     = kBrwClear + 2;                   // 1329: display: playhead on VOL ENV
-constexpr int kNumParams = kEPlay + 1;
+// 0.29
+constexpr int kCcMap     = kEPlay + 1;                      // 1330: CC numbers of the table: MPCtakt / Digitakt II
+constexpr int kNumParams = kCcMap + 1;
 constexpr double kPrevMaxSec = 30.0;                        // preview: the first 30 s of a file
 constexpr int kNoParam   = -1;
 enum KitState { ksNone = 0, ksLoaded, ksSaved, ksEmpty, ksBadFile, ksMissing, ksNoFolder, ksWriteErr };
@@ -486,6 +488,7 @@ public:
             addParam(mpc::boolParam("brclear", "Clear", false));
             disp(mpc::floatParam("wplay", "H WPlay", 0.0f, 1.0f, 0.0f, "", 4));
             disp(mpc::floatParam("eplay", "H EPlay", 0.0f, 1.0f, 0.0f, "", 4));
+            addParam(mpc::choiceParam("ccMap", "CC Map", {"MPCtakt", "Digitakt"}, 0));
             for (bool& a : touchArmed_) a = true;
             for (auto& m : ccMap_) m.store(kNoParam);
         }
@@ -621,6 +624,7 @@ public:
     // the worker only tells the MPC.
     void parameterChanged(int index, float plain) override
     {
+        { const int ps = pushSlot(index); if (ps >= 0) { pushChanged(ps, plain); return; } }
         if (!tInternal() && learnArmed_.load(std::memory_order_relaxed) && learnable(index)) lastTouched_.store(index, std::memory_order_release);
         if (index != kKitBank && index != kKitProg) return;
         const int b = index == kKitBank ? (int)std::lround(plain) : (int)std::lround(get(kKitBank));
@@ -1261,13 +1265,13 @@ private:
         const float b[6] = { get(kBrwUp), get(kBrwOpen), get(kBrwLoad), get(kBrwFav), get(kBrwEnter), get(kBrwClear) };
         const int knob = (int)std::lround(get(kBrwKnob));
         if (stateLoaded_.load(std::memory_order_acquire) || !brwBaseline_)
-        { brwBaseline_ = true; for (int q = 0; q < 6; ++q) { brwBtn_[q] = b[q]; brwPb_[q].last = b[q]; } brwKnobLast_ = knob; return; }
-        if (pushed(brwPb_[0], b[0])) brwUp();
-        if (pushed(brwPb_[1], b[1])) brwOpen();
-        if (pushed(brwPb_[2], b[2])) brwLoadInto(std::min(std::max(curInst_.load(), 0), kInst - 1));
-        if (pushed(brwPb_[3], b[3])) brwToggleFav();
+        { brwBaseline_ = true; for (int q = 0; q < 6; ++q) brwBtn_[q] = b[q]; pushSync(psUp, psClear); brwKnobLast_ = knob; return; }
+        if (took(psUp)) brwUp();
+        if (took(psOpen)) brwOpen();
+        if (took(psLoad)) brwLoadInto(std::min(std::max(curInst_.load(), 0), kInst - 1));
+        if (took(psFav)) brwToggleFav();
         if (b[4] != brwBtn_[4]) { brwBtn_[4] = b[4]; brwOpen(); }   // data-wheel push: the MPC flips it, every change counts
-        if (pushed(brwPb_[5], b[5]))   // 0.26: Clear: the current pad without sample
+        if (took(psClear))   // 0.26: Clear: the current pad without sample
         {
             const int ci = std::min(std::max(curInst_.load(), 0), kInst - 1);
             set(pidx(pSample, ci), 0.0f); notifyHostParameterChanged(pidx(pSample, ci));
@@ -1393,11 +1397,26 @@ private:
             default: return -1;
         }
     }
+    // 0.29: the same settings on the Digitakt II's CC numbers where it has them (Tune 16, Start 20, Length 21,
+    // Sample Level 23, Amp Attack 79 / Hold 80 / Decay 81 / Sustain 82 / Release 83, Volume 89, Pan 90, Mute 94),
+    // the others on free numbers (Play 17 = Reverse, Slot 19 = Sample, 102..108).
+    static int tableSyncDt(int cc)
+    {
+        switch (cc)
+        {
+            case 19: return 0;  case 89: return 1;  case 16: return 2;  case 20: return 3;  case 21: return 4;
+            case 79: return 5;  case 81: return 6;  case 82: return 7;  case 83: return 8;  case 17: return 9;
+            case 103: return 10; case 94: return 12; case 102: return 13; case 90: return 14; case 104: return 15;
+            case 105: return 16; case 106: return 17; case 107: return 18; case 108: return 19; case 23: return 20;
+            case 80: return 21;
+            default: return -1;
+        }
+    }
     static bool& tInternal() { static thread_local bool t = false; return t; }
     bool learnable(int index) const
     {
         if (index < 0 || index >= numParams() || !param(index).automatable) return false;
-        return index != kLearn && index != kLearnClr && index != kKitLoad && index != kKitSave && index != kCcRx && index != kCcTarget && index != gProto;
+        return index != kLearn && index != kLearnClr && index != kKitLoad && index != kKitSave && index != kCcRx && index != kCcTarget && index != kCcMap && index != gProto;
     }
     static bool ccUsable(int cc) { return cc != 0 && cc != 32 && cc < 120; }
     // audio thread: only atomic stores (setNormalised), no allocation
@@ -1407,7 +1426,7 @@ private:
         const float v = (float)value / 127.0f;
         const int learnt = ccMap_[cc].load(std::memory_order_acquire);
         if (learnt >= 0) { setNormalised(learnt, v); return; }
-        const int j = tableSync(cc);
+        const int j = get(kCcMap) >= 0.5f ? tableSyncDt(cc) : tableSync(cc);
         if (j < 0) return;
         setNormalised(get(kCcTarget) >= 0.5f ? proxyIdx(j) : realIdx(j, ch), v);
     }
@@ -1422,15 +1441,15 @@ private:
     {
         const float bl = get(kLearn), bc = get(kLearnClr);
         if (stateLoaded_.load(std::memory_order_acquire) || !learnBaseline_)
-        { learnBaseline_ = true; lastLearnBtn_[0] = bl; lastLearnBtn_[1] = bc; learnPb_[0].last = bl; learnPb_[1].last = bc; return; }
+        { learnBaseline_ = true; lastLearnBtn_[0] = bl; lastLearnBtn_[1] = bc; pushSync(psLearn, psLearnClr); return; }
         lastLearnBtn_[0] = bl; lastLearnBtn_[1] = bc;
-        if (pushed(learnPb_[1], bc))
+        if (took(psLearnClr))
         {
             for (auto& m : ccMap_) m.store(kNoParam);
             learnArmed_.store(false);
             setLearnText("Learn cleared");
         }
-        if (pushed(learnPb_[0], bl))
+        if (took(psLearn))
         {
             const bool arm = !learnArmed_.load();
             learnArmed_.store(arm);
@@ -1515,7 +1534,7 @@ private:
         // A project / preset was just loaded: its values are the new reference, nothing is triggered by them.
         if (stateLoaded_.load(std::memory_order_acquire) || !kitBaseline_)
         {
-            kitBaseline_ = true; lastBtn_[0] = btnLoad; lastBtn_[1] = btnSave; kitPb_[0].last = btnLoad; kitPb_[1].last = btnSave; lastSel_ = (bank << 8) | prog; selPending_ = false;
+            kitBaseline_ = true; lastBtn_[0] = btnLoad; lastBtn_[1] = btnSave; pushSync(psKitLoad, psKitSave); lastSel_ = (bank << 8) | prog; selPending_ = false;
             kitNameSel_ = lastSel_; kitNamesDirty_ = false;   // Kit Name is taken as loaded too
             return;
         }
@@ -1541,8 +1560,8 @@ private:
         // Load Kit / Save Kit: every change of the button counts (pressed or released, on / off): the MPC's toggle
         // buttons do not always take back a value the plugin resets, so a press is never lost (0.18.1).
         lastBtn_[0] = btnLoad; lastBtn_[1] = btnSave;
-        if (pushed(kitPb_[0], btnLoad)) { selPending_ = false; lastSel_ = (bank << 8) | prog; loadKit(bank, prog); }
-        if (pushed(kitPb_[1], btnSave)) saveKit(bank, prog);
+        if (took(psKitLoad)) { selPending_ = false; lastSel_ = (bank << 8) | prog; loadKit(bank, prog); }
+        if (took(psKitSave)) saveKit(bank, prog);
         // Auto Load: turning Kit Prog / Kit Bank loads that kit once the knob rests for 0.4 s
         const int sel = (bank << 8) | prog;
         if (sel != lastSel_) { lastSel_ = sel; selPending_ = true; selAt_ = now; }
@@ -2898,19 +2917,36 @@ private:
     std::atomic<int> lastCc_{0};
     bool  kitBaseline_ = false, selPending_ = false;
     float lastBtn_[2] = {0.0f, 0.0f};
-    // 0.27: action buttons are push buttons (the skin wraps them in ResetOnGestureEnd: on while the finger is down).
-    // A press acts on 0 -> 1; the release does nothing, unless the button stayed on for more than 1.5 s, which means
-    // it is still latching (an old skin, a Q-Link, automation): then that change acts too, so no press is lost.
-    struct PushBtn { float last = 0.0f; std::chrono::steady_clock::time_point at{}; };
-    static bool pushed(PushBtn& b, float v)
+    // 0.28: push buttons. The skin draws them as keys whose handle is wrapped in ResetOnGestureEnd, so a tap is
+    // 0 -> 1 -> 0 within a few milliseconds: too fast for the worker to see by reading the value. Every change is
+    // therefore counted as it arrives (parameterChanged, any thread): a press is 0 -> 1; a release does nothing, unless
+    // the button stayed on for more than 1.5 s (it is latching: an old skin, a Q-Link, automation), then it counts too.
+    // The worker takes the presses with took(); a state load or the first pass only records the count.
+    enum PushSlot { psKitLoad = 0, psKitSave, psLearn, psLearnClr, psUp, psOpen, psLoad, psFav, psClear, kNumPush };
+    static int pushSlot(int index)
     {
-        if (v == b.last) return false;
-        const auto now = std::chrono::steady_clock::now();
-        const bool rise = v > b.last, latched = now - b.at > std::chrono::milliseconds(1500);
-        b.last = v; b.at = now;
-        return rise || latched;
+        switch (index)
+        {
+            case kKitLoad: return psKitLoad; case kKitSave: return psKitSave; case kLearn: return psLearn;
+            case kLearnClr: return psLearnClr; case kBrwUp: return psUp; case kBrwOpen: return psOpen;
+            case kBrwLoad: return psLoad; case kBrwFav: return psFav; case kBrwClear: return psClear;
+            default: return -1;
+        }
     }
-    PushBtn kitPb_[2], brwPb_[6], learnPb_[2];
+    struct PushState { std::atomic<int> on{0}; std::atomic<int64_t> riseMs{0}; std::atomic<uint32_t> count{0}; uint32_t seen = 0; };
+    PushState push_[kNumPush];
+    static int64_t nowMs() { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+    void pushChanged(int slot, float plain)
+    {
+        PushState& b = push_[slot];
+        const int v = plain >= 0.5f ? 1 : 0, prev = b.on.exchange(v);
+        if (v == prev) return;
+        const int64_t t = nowMs();
+        if (v) { b.riseMs.store(t); b.count.fetch_add(1); }
+        else if (t - b.riseMs.load() > 1500) b.count.fetch_add(1);
+    }
+    bool took(int slot) { const uint32_t c = push_[slot].count.load(); if (c == push_[slot].seen) return false; push_[slot].seen = c; return true; }
+    void pushSync(int first, int last) { for (int k = first; k <= last; ++k) push_[k].seen = push_[k].count.load(); }
     int   lastSel_ = 0;
     std::chrono::steady_clock::time_point selAt_{};
     std::atomic<int> kitStateProg_{0};

@@ -83,6 +83,19 @@ file was loaded from) and the drives (`/media/*` on the MPC, `/Volumes/*` on a M
 - **BROWSE**: Browse is the only control of the page that takes the data wheel; **Clear** (in place of Open) leaves
   the current pad without sample. Cur Inst shows `-` when its pad has no sample. Page BROWSE 2 removed (its code stays).
 
+## 0.29
+- **Push buttons that show the press**: red while the finger is down, grey again when it lifts (Button
+  `gestureBehaviour` Hold + `ResetOnGestureEnd`). Presses are counted as they arrive (parameterChanged), so a tap
+  shorter than the worker's pass is no longer lost (UP did nothing in 0.28).
+- **CC Map** (page MIDI): MPCtakt (the 0.19 table) or **Digitakt** (Digitakt II numbers: Tune 16, Start 20, Length 21,
+  Sample Level 23 -> Gain, Amp Attack 79, Hold 80 -> Sus Time, Decay 81, Sustain 82, Release 83, Volume 89, Pan 90,
+  Mute 94; Play 17 -> Reverse, Slot 19 -> Sample; Solo 102, Mode 103, Choke 104, Mono 105, curves 106..108). The page
+  shows both tables.
+- **Function keys**: PAD (EDIT, WAVE, VOL ENV) · BROWSE · KITS · MIX (LEVEL, PITCH, PAN, GAIN, MUTE, SOLO) ·
+  ROUTE (OUT, CHOKE, MONO, SAMPLE) · SETUP (MIDI, MAIN, EDIT 2, DIAG).
+- The data wheel still needs a touch on Browse (or a cursor key) when BROWSE opens: a skin cannot choose which control
+  has the focus when a page opens.
+
 ## 0.28
 - **Push buttons look like buttons**: Load Kit, Save Kit, MIDI Learn, Clear Learn, Up, Load, Fav, Clear are drawn as
   plain keys (image Button, `gestureBehaviour` Instant, handle in `ResetOnGestureEnd`) instead of on/off switches;

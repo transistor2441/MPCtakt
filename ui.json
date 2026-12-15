@@ -4,7 +4,7 @@
   "pages": [
     {
       "name": "EDIT",
-      "key": "EDIT",
+      "key": "PAD",
       "controls": [
         {
           "param": "Cur Pad",
@@ -78,48 +78,8 @@
       ]
     },
     {
-      "name": "EDIT 2",
-      "key": "EDIT",
-      "controls": [
-        {
-          "param": "Cur Pad",
-          "widget": "knob"
-        },
-        {
-          "param": "Choke",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Mono",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Gain",
-          "widget": "knob"
-        },
-        {
-          "param": "A Curve",
-          "widget": "knob"
-        },
-        {
-          "param": "D Curve",
-          "widget": "knob"
-        },
-        {
-          "param": "R Curve",
-          "widget": "knob"
-        },
-        {
-          "param": "Sus Time",
-          "widget": "knob"
-        }
-      ]
-    },
-    {
       "name": "WAVE",
-      "key": "WAVE",
+      "key": "PAD",
       "controls": [
         {
           "widget": "empty"
@@ -183,7 +143,7 @@
     },
     {
       "name": "VOL ENV",
-      "key": "WAVE",
+      "key": "PAD",
       "controls": [
         {
           "widget": "empty"
@@ -343,222 +303,6 @@
         {
           "param": "Auto Load",
           "widget": "switch"
-        }
-      ]
-    },
-    {
-      "name": "MIDI",
-      "key": "KITS",
-      "controls": [
-        {
-          "param": "CC Rx",
-          "widget": "switch"
-        },
-        {
-          "param": "CC Target",
-          "widget": "switch"
-        },
-        {
-          "param": "MIDI Learn",
-          "widget": "switch"
-        },
-        {
-          "param": "Clear Learn",
-          "widget": "switch"
-        }
-      ]
-    },
-    {
-      "name": "MAIN",
-      "key": "KITS",
-      "controls": [
-        {
-          "param": "Proto",
-          "widget": "knob"
-        },
-        {
-          "param": "Base Note",
-          "widget": "knob"
-        },
-        {
-          "param": "Learn Base",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Master",
-          "widget": "knob"
-        },
-        {
-          "param": "Sync",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Samples",
-          "widget": "knob"
-        },
-        {
-          "param": "Follow",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Hold (s)",
-          "widget": "knob"
-        },
-        {
-          "param": "Align",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Sel Notes",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Pad Rule",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Redraw",
-          "widget": "knob",
-          "overlay": "menu"
-        }
-      ]
-    },
-    {
-      "name": "DIAG",
-      "key": "KITS",
-      "controls": [
-        {
-          "param": "Last Sel",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Ofs0 Play",
-          "widget": "knob"
-        },
-        {
-          "param": "OfsX Play",
-          "widget": "knob"
-        },
-        {
-          "param": "Off0 Play",
-          "widget": "knob"
-        },
-        {
-          "param": "OffX Play",
-          "widget": "knob"
-        },
-        {
-          "param": "On Tick",
-          "widget": "knob"
-        },
-        {
-          "param": "Tick Dist",
-          "widget": "knob"
-        },
-        {
-          "param": "Pressure",
-          "widget": "knob"
-        },
-        {
-          "param": "Live Notes",
-          "widget": "knob"
-        },
-        {
-          "param": "Seq Notes",
-          "widget": "knob"
-        },
-        {
-          "param": "PC In",
-          "widget": "knob"
-        },
-        {
-          "param": "CC In",
-          "widget": "knob"
-        },
-        {
-          "param": "Last CC",
-          "widget": "knob"
-        },
-        {
-          "param": "Probes",
-          "widget": "knob"
-        }
-      ]
-    },
-    {
-      "name": "SAMPLE",
-      "key": "MIX",
-      "controls": [
-        {
-          "param": "Sample 13",
-          "widget": "knob"
-        },
-        {
-          "param": "Sample 14",
-          "widget": "knob"
-        },
-        {
-          "param": "Sample 15",
-          "widget": "knob"
-        },
-        {
-          "param": "Sample 16",
-          "widget": "knob"
-        },
-        {
-          "param": "Sample 09",
-          "widget": "knob"
-        },
-        {
-          "param": "Sample 10",
-          "widget": "knob"
-        },
-        {
-          "param": "Sample 11",
-          "widget": "knob"
-        },
-        {
-          "param": "Sample 12",
-          "widget": "knob"
-        },
-        {
-          "param": "Sample 05",
-          "widget": "knob"
-        },
-        {
-          "param": "Sample 06",
-          "widget": "knob"
-        },
-        {
-          "param": "Sample 07",
-          "widget": "knob"
-        },
-        {
-          "param": "Sample 08",
-          "widget": "knob"
-        },
-        {
-          "param": "Sample 01",
-          "widget": "knob"
-        },
-        {
-          "param": "Sample 02",
-          "widget": "knob"
-        },
-        {
-          "param": "Sample 03",
-          "widget": "knob"
-        },
-        {
-          "param": "Sample 04",
-          "widget": "knob"
         }
       ]
     },
@@ -843,94 +587,8 @@
       ]
     },
     {
-      "name": "OUT",
-      "key": "ROUTE",
-      "controls": [
-        {
-          "param": "Out 13",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Out 14",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Out 15",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Out 16",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Out 09",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Out 10",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Out 11",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Out 12",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Out 05",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Out 06",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Out 07",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Out 08",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Out 01",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Out 02",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Out 03",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Out 04",
-          "widget": "knob",
-          "overlay": "menu"
-        }
-      ]
-    },
-    {
       "name": "MUTE",
-      "key": "ROUTE",
+      "key": "MIX",
       "controls": [
         {
           "param": "Mute 13",
@@ -1016,7 +674,7 @@
     },
     {
       "name": "SOLO",
-      "key": "ROUTE",
+      "key": "MIX",
       "controls": [
         {
           "param": "Solo 13",
@@ -1095,6 +753,92 @@
         },
         {
           "param": "Solo 04",
+          "widget": "knob",
+          "overlay": "menu"
+        }
+      ]
+    },
+    {
+      "name": "OUT",
+      "key": "ROUTE",
+      "controls": [
+        {
+          "param": "Out 13",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 14",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 15",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 16",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 09",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 10",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 11",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 12",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 05",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 06",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 07",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 08",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 01",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 02",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 03",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 04",
           "widget": "knob",
           "overlay": "menu"
         }
@@ -1269,6 +1013,266 @@
           "param": "Mono 04",
           "widget": "knob",
           "overlay": "menu"
+        }
+      ]
+    },
+    {
+      "name": "SAMPLE",
+      "key": "ROUTE",
+      "controls": [
+        {
+          "param": "Sample 13",
+          "widget": "knob"
+        },
+        {
+          "param": "Sample 14",
+          "widget": "knob"
+        },
+        {
+          "param": "Sample 15",
+          "widget": "knob"
+        },
+        {
+          "param": "Sample 16",
+          "widget": "knob"
+        },
+        {
+          "param": "Sample 09",
+          "widget": "knob"
+        },
+        {
+          "param": "Sample 10",
+          "widget": "knob"
+        },
+        {
+          "param": "Sample 11",
+          "widget": "knob"
+        },
+        {
+          "param": "Sample 12",
+          "widget": "knob"
+        },
+        {
+          "param": "Sample 05",
+          "widget": "knob"
+        },
+        {
+          "param": "Sample 06",
+          "widget": "knob"
+        },
+        {
+          "param": "Sample 07",
+          "widget": "knob"
+        },
+        {
+          "param": "Sample 08",
+          "widget": "knob"
+        },
+        {
+          "param": "Sample 01",
+          "widget": "knob"
+        },
+        {
+          "param": "Sample 02",
+          "widget": "knob"
+        },
+        {
+          "param": "Sample 03",
+          "widget": "knob"
+        },
+        {
+          "param": "Sample 04",
+          "widget": "knob"
+        }
+      ]
+    },
+    {
+      "name": "MIDI",
+      "key": "SETUP",
+      "controls": [
+        {
+          "param": "CC Rx",
+          "widget": "switch"
+        },
+        {
+          "param": "CC Target",
+          "widget": "switch"
+        },
+        {
+          "param": "MIDI Learn",
+          "widget": "switch"
+        },
+        {
+          "param": "Clear Learn",
+          "widget": "switch"
+        },
+        {
+          "param": "CC Map",
+          "widget": "switch"
+        }
+      ]
+    },
+    {
+      "name": "MAIN",
+      "key": "SETUP",
+      "controls": [
+        {
+          "param": "Proto",
+          "widget": "knob"
+        },
+        {
+          "param": "Base Note",
+          "widget": "knob"
+        },
+        {
+          "param": "Learn Base",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Master",
+          "widget": "knob"
+        },
+        {
+          "param": "Sync",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Samples",
+          "widget": "knob"
+        },
+        {
+          "param": "Follow",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Hold (s)",
+          "widget": "knob"
+        },
+        {
+          "param": "Align",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Sel Notes",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Pad Rule",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Redraw",
+          "widget": "knob",
+          "overlay": "menu"
+        }
+      ]
+    },
+    {
+      "name": "EDIT 2",
+      "key": "SETUP",
+      "controls": [
+        {
+          "param": "Cur Pad",
+          "widget": "knob"
+        },
+        {
+          "param": "Choke",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mono",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Gain",
+          "widget": "knob"
+        },
+        {
+          "param": "A Curve",
+          "widget": "knob"
+        },
+        {
+          "param": "D Curve",
+          "widget": "knob"
+        },
+        {
+          "param": "R Curve",
+          "widget": "knob"
+        },
+        {
+          "param": "Sus Time",
+          "widget": "knob"
+        }
+      ]
+    },
+    {
+      "name": "DIAG",
+      "key": "SETUP",
+      "controls": [
+        {
+          "param": "Last Sel",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Ofs0 Play",
+          "widget": "knob"
+        },
+        {
+          "param": "OfsX Play",
+          "widget": "knob"
+        },
+        {
+          "param": "Off0 Play",
+          "widget": "knob"
+        },
+        {
+          "param": "OffX Play",
+          "widget": "knob"
+        },
+        {
+          "param": "On Tick",
+          "widget": "knob"
+        },
+        {
+          "param": "Tick Dist",
+          "widget": "knob"
+        },
+        {
+          "param": "Pressure",
+          "widget": "knob"
+        },
+        {
+          "param": "Live Notes",
+          "widget": "knob"
+        },
+        {
+          "param": "Seq Notes",
+          "widget": "knob"
+        },
+        {
+          "param": "PC In",
+          "widget": "knob"
+        },
+        {
+          "param": "CC In",
+          "widget": "knob"
+        },
+        {
+          "param": "Last CC",
+          "widget": "knob"
+        },
+        {
+          "param": "Probes",
+          "widget": "knob"
         }
       ]
     }
