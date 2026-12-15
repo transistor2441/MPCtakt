@@ -639,7 +639,14 @@ public:
         }
         if (index == kPcIn || index == kCcIn || index == kLastCc || index == kProbes)
         {
-            const unsigned v = index == kPcIn ? pcIn_.load() : index == kCcIn ? ccIn_.load() : index == kLastCc ? (unsigned)lastCc_.load() : probeAsks_.load();
+            if (index == kLastCc)   // 0.28: "ch13 cc18 = 64" (MIDI channel 1..16)
+            {
+                const int l = lastCc_.load(); char b[40];
+                if (ccIn_.load() == 0) std::snprintf(b, sizeof b, "-");
+                else std::snprintf(b, sizeof b, "ch%d cc%d = %d", ((l >> 16) & 15) + 1, (l >> 8) & 127, l & 127);
+                out = b; return true;
+            }
+            const unsigned v = index == kPcIn ? pcIn_.load() : index == kCcIn ? ccIn_.load() : probeAsks_.load();
             out = std::to_string(v % 10000); return true;
         }
         if (index == kKitState)
@@ -2634,7 +2641,8 @@ private:
         }
         else if (e.isController())
         {
-            ccIn_.fetch_add(1, std::memory_order_relaxed); lastCc_.store(e.controller(), std::memory_order_relaxed);
+            ccIn_.fetch_add(1, std::memory_order_relaxed);
+            lastCc_.store((e.channel() << 16) | (e.controller() << 8) | e.controllerValue(), std::memory_order_relaxed);   // 0.28: channel, CC, value
             ccEvent_.store((e.controller() << 8) | (e.channel() << 4) | 1, std::memory_order_release);   // for MIDI Learn
             ccEventCount_.fetch_add(1, std::memory_order_acq_rel);
             applyCc(e.channel(), e.controller(), e.controllerValue());

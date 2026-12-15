@@ -83,6 +83,13 @@ file was loaded from) and the drives (`/media/*` on the MPC, `/Volumes/*` on a M
 - **BROWSE**: Browse is the only control of the page that takes the data wheel; **Clear** (in place of Open) leaves
   the current pad without sample. Cur Inst shows `-` when its pad has no sample. Page BROWSE 2 removed (its code stays).
 
+## 0.28
+- **Push buttons look like buttons**: Load Kit, Save Kit, MIDI Learn, Clear Learn, Up, Load, Fav, Clear are drawn as
+  plain keys (image Button, `gestureBehaviour` Instant, handle in `ResetOnGestureEnd`) instead of on/off switches;
+  the key never looks latched. Feedback: Kit State, the browser's info line, Learn Info.
+- **DIAG / Last CC** shows the channel, the controller and the value of the last CC received (`ch13 cc18 = 64`).
+- MIDI out: not possible, the MPC discards MIDI sent by plugins (SDK: host-contract, FAQ).
+
 ## 0.27
 - **MPC program import (.xpm)**: the browser lists `.xpm` files; selecting one shows how many pads it holds, **Load**
   (or the wheel push) puts pads A01..A16 into the 16 instruments: sample, tune (coarse + fine), volume (as Gain), pan,

@@ -181,6 +181,18 @@ def text_png(out, name, text, w, h, size, colour=TXT, bg=(0, 0, 0, 0), align="le
     im.save(os.path.join(out, name))
 
 
+def button_png(out, name, text, w, h):
+    """a push button: rounded key with its name (0.28)"""
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle([1, 1, w - 2, h - 2], radius=12, fill=(0x3a, 0x3a, 0x40, 0xff), outline=(0x8a, 0x8a, 0x92, 0xff), width=3)
+    fn = font(30)
+    tw = d.textlength(text, font=fn)
+    bb = d.textbbox((0, 0), text, font=fn)
+    d.text(((w - tw) / 2, (h - (bb[3] + bb[1])) / 2), text, fill=(0xf0, 0xf0, 0xf0, 0xff), font=fn)
+    im.save(os.path.join(out, name))
+
+
 def make_pngs(out):
     wave = Image.new("RGBA", (COLW, GH * 2 * WLEVELS), (0, 0, 0, 0))
     d = ImageDraw.Draw(wave)
@@ -571,20 +583,32 @@ def main():
                 comps.append(P(label("learn info", "Value", prm("Learn Info"), rect(40, 200, 1200, 50), 34.0, "ffffffff")))
                 comps.append(P(image("cc table", "0", rect(40, 262, 1200, 356), "tk_cctable.png")))
                 done.append("MIDI +2")
-        # 0.27: action buttons are push buttons: ResetOnGestureEnd puts them back to off when the finger lifts
-        # (the plugin acts on the press; see PushBtn in MPCtakt.cpp)
-        push = {prm(n) for n in ("Load Kit", "Save Kit", "MIDI Learn", "Clear Learn", "Up", "Open", "Load", "Fav", "Clear")}
+        # 0.28: action buttons are plain push buttons: an image Button (no switch look) whose handle is wrapped in
+        # ResetOnGestureEnd (back to off when the finger lifts); the plugin acts on the press (see PushBtn in
+        # MPCtakt.cpp). Both images show the same button, so it never looks latched even where the reset is not done.
+        push_names = ("Load Kit", "Save Kit", "MIDI Learn", "Clear Learn", "Up", "Open", "Load", "Fav", "Clear")
+        push = {prm(n): n for n in push_names}
+        buttons = {}
         npush = 0
         for t in tabs:
             for e in get(get(t, "componentDefinition"), "componentsData"):
                 try:
                     m = get(get(e, "handle remapping"), "map")
+                    cd = get(e, "componentData")
                 except KeyError:
                     continue
-                for i, kv in enumerate(m):
+                for kv in m:
                     v = get(kv, "value")
-                    if v in push:
-                        set_(kv, "value", "ResetOnGestureEnd/" + v); npush += 1
+                    if v in push and get(kv, "key") == "Data" and get(cd, "type") == "toggle":
+                        set_(kv, "value", "ResetOnGestureEnd/" + v)
+                        b = get(get(e, "bounds"), "bounds").split()
+                        w, h = int(b[2]), int(b[3])
+                        img = "tk_btn_%s.png" % push[v].lower().replace(" ", "_")
+                        buttons[img] = (push[v], w - 24, min(h - 20, 84))
+                        set_(cd, "type", "Button")
+                        set_(cd, "data", P({"version": 2, "onImage": img, "offImage": img, "buttonId": 1,
+                                            "numButtonsInGroup": 1, "handleName": "Data", "gestureBehaviour": "Instant"}))
+                        npush += 1
         done.append("push buttons %d" % npush)
         # knobBrowse = knobUni whose Enter (data-wheel push) toggles Brw Enter instead of opening the knob overlay
         defs = get(get(get(tui, "pageData"), "componentDefinitions"), "localComponentDefinitions")
@@ -609,6 +633,8 @@ def main():
         with open(tui_path, "w", encoding="utf-8") as f:
             f.write(dump(tui) + "\n")
         make_pngs(tmp)
+        for img, (text, w, h) in buttons.items():
+            button_png(tmp, img, text.upper(), w, h)
         fill_qlinks(os.path.join(tmp, "Q-Links.json"), tui, idx)
         skins = os.path.join(project, "skins")
         if os.path.isdir(skins):

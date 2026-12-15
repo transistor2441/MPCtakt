@@ -27694,10 +27694,15 @@
               "componentData": {
                 "version": 1,
                 "name": "Clear",
-                "type": "toggle",
+                "type": "Button",
                 "data": {
-                  "version": 1,
-                  "handleName": "Data"
+                  "version": 2,
+                  "onImage": "tk_btn_clear.png",
+                  "offImage": "tk_btn_clear.png",
+                  "buttonId": 1,
+                  "numButtonsInGroup": 1,
+                  "handleName": "Data",
+                  "gestureBehaviour": "Instant"
                 }
               },
               "handle remapping": {
@@ -27723,10 +27728,15 @@
               "componentData": {
                 "version": 1,
                 "name": "Up",
-                "type": "toggle",
+                "type": "Button",
                 "data": {
-                  "version": 1,
-                  "handleName": "Data"
+                  "version": 2,
+                  "onImage": "tk_btn_up.png",
+                  "offImage": "tk_btn_up.png",
+                  "buttonId": 1,
+                  "numButtonsInGroup": 1,
+                  "handleName": "Data",
+                  "gestureBehaviour": "Instant"
                 }
               },
               "handle remapping": {
@@ -27752,10 +27762,15 @@
               "componentData": {
                 "version": 1,
                 "name": "Load",
-                "type": "toggle",
+                "type": "Button",
                 "data": {
-                  "version": 1,
-                  "handleName": "Data"
+                  "version": 2,
+                  "onImage": "tk_btn_load.png",
+                  "offImage": "tk_btn_load.png",
+                  "buttonId": 1,
+                  "numButtonsInGroup": 1,
+                  "handleName": "Data",
+                  "gestureBehaviour": "Instant"
                 }
               },
               "handle remapping": {
@@ -27810,10 +27825,15 @@
               "componentData": {
                 "version": 1,
                 "name": "Fav",
-                "type": "toggle",
+                "type": "Button",
                 "data": {
-                  "version": 1,
-                  "handleName": "Data"
+                  "version": 2,
+                  "onImage": "tk_btn_fav.png",
+                  "offImage": "tk_btn_fav.png",
+                  "buttonId": 1,
+                  "numButtonsInGroup": 1,
+                  "handleName": "Data",
+                  "gestureBehaviour": "Instant"
                 }
               },
               "handle remapping": {
@@ -28834,10 +28854,15 @@
               "componentData": {
                 "version": 1,
                 "name": "Load Kit",
-                "type": "toggle",
+                "type": "Button",
                 "data": {
-                  "version": 1,
-                  "handleName": "Data"
+                  "version": 2,
+                  "onImage": "tk_btn_load_kit.png",
+                  "offImage": "tk_btn_load_kit.png",
+                  "buttonId": 1,
+                  "numButtonsInGroup": 1,
+                  "handleName": "Data",
+                  "gestureBehaviour": "Instant"
                 }
               },
               "handle remapping": {
@@ -28863,10 +28888,15 @@
               "componentData": {
                 "version": 1,
                 "name": "Save Kit",
-                "type": "toggle",
+                "type": "Button",
                 "data": {
-                  "version": 1,
-                  "handleName": "Data"
+                  "version": 2,
+                  "onImage": "tk_btn_save_kit.png",
+                  "offImage": "tk_btn_save_kit.png",
+                  "buttonId": 1,
+                  "numButtonsInGroup": 1,
+                  "handleName": "Data",
+                  "gestureBehaviour": "Instant"
                 }
               },
               "handle remapping": {
@@ -29210,10 +29240,15 @@
               "componentData": {
                 "version": 1,
                 "name": "MIDI Learn",
-                "type": "toggle",
+                "type": "Button",
                 "data": {
-                  "version": 1,
-                  "handleName": "Data"
+                  "version": 2,
+                  "onImage": "tk_btn_midi_learn.png",
+                  "offImage": "tk_btn_midi_learn.png",
+                  "buttonId": 1,
+                  "numButtonsInGroup": 1,
+                  "handleName": "Data",
+                  "gestureBehaviour": "Instant"
                 }
               },
               "handle remapping": {
@@ -29239,10 +29274,15 @@
               "componentData": {
                 "version": 1,
                 "name": "Clear Learn",
-                "type": "toggle",
+                "type": "Button",
                 "data": {
-                  "version": 1,
-                  "handleName": "Data"
+                  "version": 2,
+                  "onImage": "tk_btn_clear_learn.png",
+                  "offImage": "tk_btn_clear_learn.png",
+                  "buttonId": 1,
+                  "numButtonsInGroup": 1,
+                  "handleName": "Data",
+                  "gestureBehaviour": "Instant"
                 }
               },
               "handle remapping": {
