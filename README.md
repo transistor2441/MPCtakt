@@ -2,7 +2,7 @@
 
 Drum sampler plugin for Akai MPC standalone (target: MPC Live III), by transistor2441.
 
-**Status: PROTOTYPE 0.19.4** - 16 sample instruments, played by MIDI notes. Not the final product.
+**Status: PROTOTYPE 0.19.5** - 16 sample instruments, played by MIDI notes. Not the final product.
 
 ## What it does now
 - 16 instruments, 4 voices each, velocity, sample-accurate note-on.
@@ -77,15 +77,16 @@ Sus Time, Release, Reverse, Mode, the three curves, Gain, Pan, Choke, Mono. Not 
   no longer changes what a saved project plays (projects saved before 0.18 still load by number).
 - DIAG shows PC In, CC In, Last CC (what the MPC really sends to the plugin) and Probes.
 
-## Redraw of the pictures (0.18)
-MAIN > **Redraw**: how WAVE and VOL ENV are pushed again when the page opens. *Flip* (default): 0.25 s and 0.9 s after
-the page opens (0.19.1: the MPC seems to draw the page before its pictures are ready), every column shows a neighbour
-frame (one step of height, 0.19.2; empty columns are left alone, 0.19.3; the envelope only where the waveform
-below it is empty, 0.19.4) for 0.1 s, then its own, so the MPC sees a real change. 1.2 s after a project is loaded, the pictures saved with it are
-checked against the sound and redrawn if they differ (0.19.1). *Flip 3s*: also every 3 s (the picture blinks).
-*Rebuild*: asks the MPC to rebuild the page. *Hair*: the 0.17 method. DIAG > **Probes** counts how many times the MPC
-asked the page probe: if it stays at 0 when opening WAVE, the MPC does not tell the plugin that a page opened, and only
-Flip 3s can help.
+## Redraw of the pictures (0.18 .. 0.19.5)
+The MPC draws WAVE / VOL ENV before their pictures are ready and then redraws only what changes, so when a page opens
+(the MPC asks the text of a probe parameter) the plugin changes the pictures for 0.1 s and back. MAIN > **Redraw**:
+- *Flip x2* (default): 0.25 s and 0.9 s after the page opens, every non-empty waveform column goes one step lower for
+  0.1 s; the envelope over it is redrawn with it, so it is only touched where the waveform below is empty (0.19.4).
+- *Flip x1*: the same, once, 0.5 s after the page opens.
+- *Flip 1 col*: x2, but a single column of each picture (to test whether the MPC then redraws the whole picture).
+- *Hair*: values sent again with a hair of change (0.17; did not redraw).
+1.2 s after a project is loaded, the pictures saved with it are checked against the sound and recomputed if they
+differ (0.19.1). DIAG > **Probes** counts the page openings the MPC reported.
 
 ## Pages WAVE and VOL ENV (0.17)
 Both pictures read left to right in playing order: with Reverse, WAVE shows the file mirrored (S on the left).

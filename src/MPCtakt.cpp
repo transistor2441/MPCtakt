@@ -378,7 +378,7 @@ public:
             disp(mpc::intParam("ccIn", "CC In", 0, 9999, 0));
             disp(mpc::intParam("lastCc", "Last CC", 0, 127, 0));
             disp(mpc::intParam("probes", "Probes", 0, 9999, 0));
-            addParam(mpc::choiceParam("redraw", "Redraw", {"Hair", "Flip", "Flip 3s", "Rebuild"}, 1));
+            addParam(mpc::choiceParam("redraw", "Redraw", {"Hair", "Flip x2", "Flip x1", "Flip 1 col"}, 1));   // 0.19.5: test choices
             addParam(mpc::choiceParam("autoLoad", "Auto Load", {"Off", "On"}, 1));
             disp(mpc::intParam("kitName", "Kit Name", 0, 128 * 129, 1));
             addParam(mpc::choiceParam("ccRx", "CC Rx", {"Off", "On"}, 1));
@@ -1526,10 +1526,12 @@ private:
         if (pageOpened_.exchange(false, std::memory_order_acq_rel))
         {
             force = true;
-            if (redraw == 1 || redraw == 2) { flipAt_[0] = now + std::chrono::milliseconds(250); flipAt_[1] = now + std::chrono::milliseconds(900); }
-            if (redraw == 3 && now >= rebuildQuiet_) { requestDisplayUpdate(); rebuildQuiet_ = now + std::chrono::seconds(2); nextResend_ = now + std::chrono::milliseconds(300); }
+            // Flip x2: 0.25 s and 0.9 s after the page opens; Flip x1: once, 0.5 s after; Flip 1 col: x2 but a single
+            // column of each picture (if the MPC then redraws the whole picture, nothing visible blinks)
+            if (redraw == 1 || redraw == 3) { flipAt_[0] = now + std::chrono::milliseconds(250); flipAt_[1] = now + std::chrono::milliseconds(900); }
+            if (redraw == 2) flipAt_[0] = now + std::chrono::milliseconds(500);
         }
-        if (now >= nextResend_) { force = true; flip = flip || redraw == 2; nextResend_ = now + std::chrono::seconds(3); }
+        if (now >= nextResend_) { force = true; nextResend_ = now + std::chrono::seconds(3); }
         if (force) forceFlip_ = !forceFlip_;
         if (flip) { flipping_ = true; flipUntil_ = now + std::chrono::milliseconds(100); }
 
@@ -1703,10 +1705,12 @@ private:
         };
         // 0.19.4: the envelope strips lie over the waveform strips; when a waveform column is flipped the MPC redraws
         // that spot, envelope included, so an envelope column is flipped only where its waveform column is empty.
+        const bool oneCol = redraw == 3;
         auto push = [&](int base, int n, const int* want, int* shown, int levels, const int* under) {
+            bool flipped = false;
             for (int c = 0; c < n; ++c)
             {
-                if (flip && under && under[c] % kWLevels > 0)
+                if (flip && ((under && under[c] % kWLevels > 0) || (oneCol && (flipped || under))))
                 {
                     if (want[c] != shown[c]) { shown[c] = want[c]; set(base + c, (float)want[c]); notifyHostParameterChanged(base + c); }
                 }
@@ -1714,7 +1718,7 @@ private:
                 {
                     const int nb = neighbour(want[c], levels);
                     if (nb < 0) { if (want[c] != shown[c]) { shown[c] = want[c]; set(base + c, (float)want[c]); notifyHostParameterChanged(base + c); } continue; }
-                    set(base + c, (float)nb); notifyHostParameterChanged(base + c); shown[c] = -1;
+                    set(base + c, (float)nb); notifyHostParameterChanged(base + c); shown[c] = -1; flipped = true;
                 }
                 else if (want[c] != shown[c]) { shown[c] = want[c]; set(base + c, (float)want[c]); notifyHostParameterChanged(base + c); }
                 else if (force) nudgeAndNotify(base + c);
