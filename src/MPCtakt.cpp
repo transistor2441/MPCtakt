@@ -1685,21 +1685,27 @@ private:
         // ---- report the columns that changed (all of them, with a hair of change, when forced) ----
         if (flipping_ && !flip && now < flipUntil_) return;   // columns show the other frame for a moment
         flipping_ = flipping_ && flip;
-        auto push = [&](int base, int n, const int* want, int* shown) {
+        // the flip shows a neighbour frame (one step of height, same colour), not an empty column: barely visible
+        // (0.19.2: the 0.19.1 flip to an empty frame made the pictures blink)
+        auto neighbour = [](int f, int levels) {
+            if (levels > 0) { const int h = f % levels; return h > 0 ? f - 1 : f + 1; }   // wave: colour * levels + height
+            return f > 0 ? f - 1 : f + 1;                                                   // envelope
+        };
+        auto push = [&](int base, int n, const int* want, int* shown, int levels) {
             for (int c = 0; c < n; ++c)
             {
                 if (flip)   // another frame now; the real one at the next pass after flipUntil_ (shown = -1)
                 {
-                    set(base + c, (float)(want[c] == 0 ? 1 : 0)); notifyHostParameterChanged(base + c); shown[c] = -1;
+                    set(base + c, (float)neighbour(want[c], levels)); notifyHostParameterChanged(base + c); shown[c] = -1;
                 }
                 else if (want[c] != shown[c]) { shown[c] = want[c]; set(base + c, (float)want[c]); notifyHostParameterChanged(base + c); }
                 else if (force) nudgeAndNotify(base + c);
             }
         };
-        push(kWaveCol0, kWCols, wantWave_, shownCol_);
-        push(kEnvCol0, kWCols, wantEnv_, shownCol_ + kWCols);
-        push(kEGWave0, kWCols, wantEGWave_, shownEnvG_);
-        push(kEGEnv0, kWCols, wantEGEnv_, shownEnvG_ + kWCols);
+        push(kWaveCol0, kWCols, wantWave_, shownCol_, kWLevels);
+        push(kEnvCol0, kWCols, wantEnv_, shownCol_ + kWCols, 0);
+        push(kEGWave0, kWCols, wantEGWave_, shownEnvG_, kWLevels);
+        push(kEGEnv0, kWCols, wantEGEnv_, shownEnvG_ + kWCols, 0);
     }
 
     void setPlain(int index, float plain) { set(index, std::min(param(index).max, std::max(param(index).min, plain))); }

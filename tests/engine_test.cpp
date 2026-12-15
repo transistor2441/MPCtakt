@@ -556,7 +556,7 @@ int main()
       r.p.formatValue(r.idx("probew"), 0.0f, nm); std::this_thread::sleep_for(std::chrono::milliseconds(290));
       const int f1 = wc(50);
       std::this_thread::sleep_for(std::chrono::milliseconds(250));
-      CHECK(f1 != f0 && wc(50) == f0 && txtOf("probes") >= 1, "Redraw Flip (0.25 s after the page opens): frame %d -> %d -> %d, probes counted", f0, f1, wc(50));
+      CHECK(f1 != f0 && std::abs(f1 - f0) == 1 && wc(50) == f0 && txtOf("probes") >= 1, "Redraw Flip (0.25 s after the page opens): frame %d -> %d -> %d, probes counted", f0, f1, wc(50));
       // a loaded project with a stale picture: computed again 1.2 s after the load
       std::this_thread::sleep_for(std::chrono::milliseconds(500));
       r.setP("wc050", (float)(f0 == 3 ? 7 : 3)); r.p.loadExtraState(nullptr, 0);
