@@ -1482,6 +1482,7 @@ private:
     {
         const int ci = std::min(std::max(curInst_.load(), 0), kInst - 1);
         const Sample* sm = published_[ci].load(std::memory_order_acquire);
+        if (stateLoaded_.load(std::memory_order_acquire)) return;   // a state was just loaded: wait for syncEditor to take it
 
         if (waveFromLoad_)
         {
@@ -1498,6 +1499,7 @@ private:
             loadKeyPending_ = true;
             nextResend_ = now + std::chrono::milliseconds(800);
             recheckAt_ = now + std::chrono::milliseconds(1200);   // then check the pictures against the sound (0.19.1)
+            flipAt_[0] = flipAt_[1] = {}; flipping_ = false;
             return;
         }
 
@@ -1509,6 +1511,8 @@ private:
         bool force = false, flip = false;
         // 0.19.1: the pictures taken from a loaded project may be stale (saved by another version, or before a sample
         // was there): 1.2 s after a load they are computed again; only the columns that differ are rewritten.
+        if (recheckAt_.time_since_epoch().count() != 0 && now >= recheckAt_ && sm == nullptr && get(pidx(pSample, ci)) >= 0.5f)
+            recheckAt_ = now + std::chrono::milliseconds(300);   // its sample is still loading: check once it is there
         if (recheckAt_.time_since_epoch().count() != 0 && now >= recheckAt_)
         {
             recheckAt_ = {};
