@@ -1687,16 +1687,24 @@ private:
         flipping_ = flipping_ && flip;
         // the flip shows a neighbour frame (one step of height, same colour), not an empty column: barely visible
         // (0.19.2: the 0.19.1 flip to an empty frame made the pictures blink)
+        // 0.19.3: an empty column is left alone (nothing to draw; flipping it drew a dot or bar along the whole picture),
+        // an envelope segment (frame = 1 + hi*(hi+1)/2 + lo) grows by one step at one end, never wraps.
         auto neighbour = [](int f, int levels) {
-            if (levels > 0) { const int h = f % levels; return h > 0 ? f - 1 : f + 1; }   // wave: colour * levels + height
-            return f > 0 ? f - 1 : f + 1;                                                   // envelope
+            if (levels > 0) { const int h = f % levels; return h > 0 ? f - 1 : -1; }      // wave: colour * levels + height
+            if (f <= 0) return -1;                                                          // envelope: frame 0 = nothing
+            int hi = 0; while ((hi + 1) * (hi + 2) / 2 <= f - 1) ++hi;
+            int lo = f - 1 - hi * (hi + 1) / 2;
+            if (lo > 0) --lo; else if (hi < kELevels - 1) ++hi; else return -1;
+            return 1 + hi * (hi + 1) / 2 + lo;
         };
         auto push = [&](int base, int n, const int* want, int* shown, int levels) {
             for (int c = 0; c < n; ++c)
             {
                 if (flip)   // another frame now; the real one at the next pass after flipUntil_ (shown = -1)
                 {
-                    set(base + c, (float)neighbour(want[c], levels)); notifyHostParameterChanged(base + c); shown[c] = -1;
+                    const int nb = neighbour(want[c], levels);
+                    if (nb < 0) { if (want[c] != shown[c]) { shown[c] = want[c]; set(base + c, (float)want[c]); notifyHostParameterChanged(base + c); } continue; }
+                    set(base + c, (float)nb); notifyHostParameterChanged(base + c); shown[c] = -1;
                 }
                 else if (want[c] != shown[c]) { shown[c] = want[c]; set(base + c, (float)want[c]); notifyHostParameterChanged(base + c); }
                 else if (force) nudgeAndNotify(base + c);
