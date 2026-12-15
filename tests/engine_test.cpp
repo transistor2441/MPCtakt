@@ -45,7 +45,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 1303, "1303 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 1306, "1306 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -526,7 +526,8 @@ int main()
       r.setP("kitProg", 6.0f); press("kitLoad"); w(); w();
       CHECK((int)G("kitState") == ksMissing && (int)G("smp03") == 0, "a missing sample is reported (Missing smp) and left empty");
       r.setP("kitProg", 7.0f); press("kitLoad"); w(); w();
-      CHECK((int)G("kitState") == ksEmpty, "an empty slot is reported");
+      CHECK((int)G("kitState") == ksEmpty && (int)G("smp01") == 0 && (int)G("smp16") == 0 && std::fabs(G("pit03")) < 0.01f,
+            "an empty slot is reported and empties the instruments (0.22)");
       r.p.setKitsDirForTest("/home/claude/mpctakt/Content/Kits"); w();
       for (int k = 1; k <= 3; ++k) { r.setP("kitBank", 0.0f); r.setP("kitProg", (float)k); press("kitLoad"); w(); w();
         CHECK((int)G("kitState") == ksLoaded, "demo kit %d of Content/Kits loads (state %d)", k, (int)G("kitState")); }
@@ -629,6 +630,14 @@ int main()
       // tap on a file: selected and played at once
       tap("tlx", "tly", 6, 8);
       CHECK(std::fabs(G("brsel") - (1.0f - 6.0f / 7.0f)) < 1e-3f && txt("brinfo").find(" s ") != std::string::npos, "a tap on line 7 selects it and plays it (%.3f)", G("brsel"));
+      // slide the finger: the list scrolls, nothing opens or plays (0.22)
+      { const std::string before = txt("brow1");
+        r.setP("tlx", 0.5f); r.setP("tly", 0.30f); w(); r.setP("tly", 0.30f + 4.0f / 8.0f); w(); w(); r.setP("tlx", 0.0f); r.setP("tly", 0.0f); w();
+        CHECK(txt("brow1") != before && txt("brow1") == "04 HatC.wav" && txt("brpath").find("Samples") != std::string::npos,
+              "sliding up 4 lines scrolls the list (%s -> %s)", before.c_str(), txt("brow1").c_str());
+        r.setP("tlx", 0.5f); r.setP("tly", 0.80f); w(); r.setP("tly", 0.80f - 4.0f / 8.0f); w(); w(); r.setP("tlx", 0.0f); r.setP("tly", 0.0f); w();
+        CHECK(txt("brow1") == before, "sliding down scrolls back (%s)", txt("brow1").c_str()); }
+      tap("tlx", "tly", 6, 8);   // select and play 06 again
       // Pad Load: the next pad hit loads the selected file (silently), the following one plays
       r.setP("padload", 1.0f); w();
       r.clear(); r.run(2205, { noteOn(4, 127) }); w(); w();
@@ -654,6 +663,14 @@ int main()
       CHECK(txt("brpath") == ext && std::fabs(G("brsel") - (1.0f - 1.0f / 7.0f)) < 1e-3f, "Up comes back with the folder selected");
       tap("tpx", "tpy", 1, 8);
       CHECK(txt("brpath").find("/Sub") != std::string::npos, "a tap on a place goes there");
+      tap("tux", "tuy", 0, 1);
+      CHECK(txt("brpath") == ext, "the UP button goes to the parent folder (%s)", txt("brpath").c_str());
+      tap("tpx", "tpy", 1, 8);
+      // the data-wheel push on Browse: a folder opens, a file is loaded into Cur Inst
+      { press("brup"); w(); r.setP("brknob", G("brknob") + 1.0f); w(); r.setP("curInst", 9.0f); w(); w(); press("brenter"); w(); w();
+        CHECK((int)G("smp09") >= 17, "wheel push on a file loads it into Cur Inst (%d)", (int)G("smp09"));
+        r.setP("brknob", G("brknob") - 1.0f); w(); press("brenter"); w();
+        CHECK(txt("brpath").find("/Sub") != std::string::npos, "wheel push on a folder opens it (%s)", txt("brpath").c_str()); }
       std::string cfg; tk::readFile("/home/claude/mpctakt/Content/browser.json", cfg);
       CHECK(cfg.find(ext + "/Sub") != std::string::npos, "favourites and the last folder are kept in Content/browser.json");
       press("brup"); w(); r.setP("brknob", G("brknob") + 1.0f); w(); r.setP("curInst", 2.0f); w(); w(); press("brload"); w(); w();

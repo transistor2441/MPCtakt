@@ -25,6 +25,7 @@ Usage (from the SDK root), whenever ui.json or the parameter list changes:
     python3 tools/build.py plugins/MPCtakt                 # now copies skins/ into the plugin
 Needs Python 3.9+ and Pillow.
 """
+import copy
 import json
 import os
 import shutil
@@ -89,6 +90,14 @@ def dump(o, ind=0):
             return "[]"
         return "[\n" + ",\n".join(sp + "  " + dump(v, ind + 1) for v in o) + "\n" + sp + "]"
     return json.dumps(o)
+
+
+def set_(p, key, value):
+    for i, (k, v) in enumerate(p):
+        if k == key:
+            p[i] = (k, value)
+            return
+    raise KeyError(key)
 
 
 def get(p, key):
@@ -250,6 +259,11 @@ def make_pngs(out):
     for k in range(1, BROWS):
         d.line([(0, BRH * k), (im.width, BRH * k)], fill=(0x34, 0x34, 0x38, 0xff))
     im.save(os.path.join(out, "tk_brplaces.png"))
+    im = Image.new("RGBA", (104, 33), (0x3a, 0x3a, 0x40, 0xff))
+    d = ImageDraw.Draw(im)
+    d.polygon([(10, 16), (24, 6), (24, 26)], fill=(0xff, 0xff, 0xff, 0xff))
+    d.text((32, 4), "UP", fill=(0xff, 0xff, 0xff, 0xff), font=font(21))
+    im.save(os.path.join(out, "tk_brup.png"))
     # fixed texts
     text_png(out, "tk_t_zoom.png", "zoom", GX - 4, ZH, 15)
     text_png(out, "tk_t_db.png", "dB", GX - 4, 24, 16, align="right")
@@ -365,15 +379,17 @@ def page_browse(prm):
     c = [image("list bg", "0", rect(BX, BY, BW, BRH * BROWS), "tk_brbg.png"),
          # the bar: puck centre = top + 17 + (1 - value) * 7 lines
          xypad("selection", FIXED_MID, prm("Brw Sel"), "tk_brsel.png", rect(BX, BY + BRH // 2 - 17, BW, BRH * (BROWS - 1) + 34)),
-         label("folder", "Value", prm("Brw Path"), rect(BX, 2, 560, 32), 21.0, "ffc8c8cc"),
+         image("up button", "0", rect(BX, 1, 104, 33), "tk_brup.png"),
+         xypad("touch up", "ResetOnGestureEnd/" + prm("TU X"), "ResetOnGestureEnd/" + prm("TU Y"), "tk_none.png", rect(BX, 0, 110, 35)),
+         label("folder", "Value", prm("Brw Path"), rect(BX + 116, 2, 460, 32), 21.0, "ffc8c8cc"),
          label("info", "Value", prm("Brw Info"), rect(BX + 580, 2, 1240 - 580, 32), 19.0, "ffffd34a")]
     for k in range(BROWS):
-        c.append(label("line %d" % (k + 1), "Value", prm("Row %d" % (k + 1)), rect(BX + 12, BY + BRH * k, BW - 16, BRH), 24.0, "ffffffff"))
+        c.append(label("line %d" % (k + 1), "Value", prm("Row %d" % (k + 1)), rect(BX + 12, BY + BRH * k, BW - 16, BRH), 30.0, "ffffffff"))
     c.append(xypad("touch list", "ResetOnGestureEnd/" + prm("TL X"), "ResetOnGestureEnd/" + prm("TL Y"), "tk_none.png",
                    rect(BX, BY, BW, BRH * BROWS)))
     c.append(image("places bg", "0", rect(PX, BY, PW, BRH * BROWS), "tk_brplaces.png"))
     for k in range(BROWS):
-        c.append(label("place %d" % (k + 1), "Value", prm("Place %d" % (k + 1)), rect(PX + 10, BY + BRH * k, PW - 14, BRH), 21.0, "ffffffff"))
+        c.append(label("place %d" % (k + 1), "Value", prm("Place %d" % (k + 1)), rect(PX + 10, BY + BRH * k, PW - 14, BRH), 27.0, "ffffffff"))
     c.append(xypad("touch places", "ResetOnGestureEnd/" + prm("TP X"), "ResetOnGestureEnd/" + prm("TP Y"), "tk_none.png",
                    rect(PX, BY, PW, BRH * BROWS)))
     return c
@@ -454,11 +470,26 @@ def main():
                 for e in page_browse(prm):
                     comps.append(P(e))
                 done.append("BROWSE +%d" % len(page_browse(prm)))
+                # the Browse knob is a "knobBrowse": the data-wheel push toggles Brw Enter (open the folder / load the file)
+                for e in comps:
+                    cd = get(e, "componentData")
+                    if get(cd, "name") == "Browse":
+                        set_(cd, "type", "knobBrowse")
             if get(t, "tabName") == "MIDI":
                 comps = get(get(t, "componentDefinition"), "componentsData")
                 comps.append(P(label("learn info", "Value", prm("Learn Info"), rect(40, 200, 1200, 50), 34.0, "ffffffff")))
                 comps.append(P(image("cc table", "0", rect(40, 262, 1200, 356), "tk_cctable.png")))
                 done.append("MIDI +2")
+        # knobBrowse = knobUni whose Enter (data-wheel push) toggles Brw Enter instead of opening the knob overlay
+        defs = get(get(get(tui, "pageData"), "componentDefinitions"), "localComponentDefinitions")
+        if not any(get(d, "key") == "knobBrowse" for d in defs):
+            uni = next(d for d in defs if get(d, "key") == "knobUni")
+            kb = copy.deepcopy(uni)
+            set_(kb, "key", "knobBrowse")
+            for a in get(get(kb, "value"), "actions"):
+                if get(a, "onAction") == "Enter Pressed":
+                    set_(a, "handler", "Toggle Switch"); set_(a, "handleName", prm("Brw Enter")); set_(a, "additionalData", "")
+            defs.append(kb)
         # Integer parameters stepped one by one on the knobs and the data wheel: the MPC ignores the plugin's integer
         # steps and turns a parameter in 1/100ths of its range, so Kit Prog 1..128 skipped values (0.18.2).
         # replacementStrings make it discrete; its strings replace the value text (so the kit name is shown by the

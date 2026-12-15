@@ -115,7 +115,7 @@ constexpr int kEZoom     = kWYZoom + 1;                     // 801: ENV zoom x
 constexpr int kEPos      = kEZoom + 1;                      // 802: ENV view centre (fraction of the time span)
 constexpr int kEYZoom    = kEPos + 1;                       // 803: ENV zoom y (waveform only)
 constexpr int kHR        = kEYZoom + 1;                     // 804: handle R (end of the release), ENV view position
-constexpr int kTouchPads = 17;                              // WAVE: zoom x, zoom y, S, E; ENV: zoom x, zoom y, A, D, R, Sus, A/D/R curve; 13, 14: pan (0.16)
+constexpr int kTouchPads = 18;                              // WAVE: zoom x, zoom y, S, E; ENV: zoom x, zoom y, A, D, R, Sus, A/D/R curve; 13, 14: pan (0.16)
 constexpr int kTouch0    = kHR + 1;                         // 805..830: touch X / Y of surfaces 0..12 (ResetOnGestureEnd)
 constexpr int kEGWave0   = kTouch0 + 2 * 13;                 // 831..1022: ENV page waveform columns
 constexpr int kEGEnv0    = kEGWave0 + kWCols;               // 1023..1214: ENV page envelope columns
@@ -178,7 +178,9 @@ constexpr int kPlace0    = kTouchL + 2;                     // 1291..1298: displ
 constexpr int kTouchP    = kPlace0 + kPlaces;               // 1299 / 1300: touch surface of the places
 constexpr int kPadLoad   = kTouchP + 2;                     // 1301: Pad Load: the next pad hit loads the selected file into its pad
 constexpr int kBrwFav    = kTouchP + 3;                     // 1302: toggle: the current folder in / out of the favourites
-constexpr int kNumParams = kBrwFav + 1;
+constexpr int kBrwEnter  = kBrwFav + 1;                     // 1303 (0.22): toggle, the data-wheel push on Browse: open the folder / load the file
+constexpr int kTouchU    = kBrwEnter + 1;                   // 1304 / 1305: touch surface of the UP button
+constexpr int kNumParams = kTouchU + 2;
 constexpr double kPrevMaxSec = 30.0;                        // preview: the first 30 s of a file
 constexpr int kNoParam   = -1;
 enum KitState { ksNone = 0, ksLoaded, ksSaved, ksEmpty, ksBadFile, ksMissing, ksNoFolder, ksWriteErr };
@@ -440,6 +442,9 @@ public:
             disp(mpc::floatParam("tpy", "TP Y", 0.0f, 1.0f, 0.0f, "", 4));
             addParam(mpc::choiceParam("padload", "Pad Load", {"Off", "On"}, 0));
             addParam(mpc::boolParam("brfav", "Fav", false));
+            addParam(mpc::boolParam("brenter", "Brw Enter", false));
+            disp(mpc::floatParam("tux", "TU X", 0.0f, 1.0f, 0.0f, "", 4));
+            disp(mpc::floatParam("tuy", "TU Y", 0.0f, 1.0f, 0.0f, "", 4));
             for (bool& a : touchArmed_) a = true;
             for (auto& m : ccMap_) m.store(kNoParam);
         }
@@ -1118,7 +1123,7 @@ private:
         BrwEntry e; if (!brwSelected(e)) return;
         if (e.kind == 1) { brwUp(); return; }
         if (e.dir) brwGo(e.path);
-        else brwPreview();
+        else brwLoadInto(std::min(std::max(curInst_.load(), 0), kInst - 1));   // 0.22: a file is loaded (a tap plays it)
     }
     void brwUp()
     {
@@ -1159,14 +1164,15 @@ private:
             brwInited_ = true; brwLoadConfig(); brwPlaces();
             brwGo(!brwLast_.empty() && isDir(brwLast_) ? brwLast_ : samplesDir_, std::string(), false);   // nothing written at start
         }
-        const float b[4] = { get(kBrwUp), get(kBrwOpen), get(kBrwLoad), get(kBrwFav) };
+        const float b[5] = { get(kBrwUp), get(kBrwOpen), get(kBrwLoad), get(kBrwFav), get(kBrwEnter) };
         const int knob = (int)std::lround(get(kBrwKnob));
         if (stateLoaded_.load(std::memory_order_acquire) || !brwBaseline_)
-        { brwBaseline_ = true; for (int q = 0; q < 4; ++q) brwBtn_[q] = b[q]; brwKnobLast_ = knob; return; }
+        { brwBaseline_ = true; for (int q = 0; q < 5; ++q) brwBtn_[q] = b[q]; brwKnobLast_ = knob; return; }
         if (b[0] != brwBtn_[0]) { brwBtn_[0] = b[0]; brwUp(); }
         if (b[1] != brwBtn_[1]) { brwBtn_[1] = b[1]; brwOpen(); }
         if (b[2] != brwBtn_[2]) { brwBtn_[2] = b[2]; brwLoadInto(std::min(std::max(curInst_.load(), 0), kInst - 1)); }
         if (b[3] != brwBtn_[3]) { brwBtn_[3] = b[3]; brwToggleFav(); }
+        if (b[4] != brwBtn_[4]) { brwBtn_[4] = b[4]; brwOpen(); }   // data-wheel push
         // Pad Load: a pad hit posted by the audio thread
         const int pl = padLoadHit_.exchange(-1);
         if (pl >= 0) brwLoadInto(pl);
@@ -1178,15 +1184,42 @@ private:
         }
         else if ((knob < 24 || knob > 103) && now - brwKnobAt_ > std::chrono::milliseconds(500))
         { set(kBrwKnob, 64.0f); notifyHostParameterChanged(kBrwKnob); brwKnobLast_ = 64; }
-        // touch on the list: a folder opens, a file plays
+        // touch on the list (0.22): sliding the finger scrolls the list; a tap (no slide) opens a folder or plays a file
         readTouch(15, brwTouch_);
         if (brwTouch_.pressed)
         {
-            const int row = std::min(kBrwRows - 1, std::max(0, (int)((1.0f - brwTouch_.y) * kBrwRows)));
-            int idx; bool dir = false;
-            { std::lock_guard<std::mutex> l(brwMx_); idx = brwTop_ + row; if (idx >= (int)brwList_.size()) idx = -1; else dir = brwList_[(size_t)idx].dir; }
-            if (idx >= 0) { brwSelect(idx, !dir); if (dir) brwOpen(); }
+            brwDragging_ = false;
+            brwPressRow_ = std::min(kBrwRows - 1, std::max(0, (int)((1.0f - brwTouch_.y) * kBrwRows)));
+            std::lock_guard<std::mutex> l(brwMx_); brwTop0_ = brwTop_;
         }
+        if (brwTouch_.down)
+        {
+            const float rows = (brwTouch_.y - brwTouch_.y0) * (float)kBrwRows;   // finger up = positive = the list goes up
+            if (!brwDragging_ && std::fabs(rows) >= 0.6f) brwDragging_ = true;
+            if (brwDragging_)
+            {
+                bool changed = false;
+                { std::lock_guard<std::mutex> l(brwMx_);
+                  const int n = (int)brwList_.size();
+                  const int top = std::max(0, std::min(std::max(0, n - kBrwRows), brwTop0_ + (int)std::lround(rows)));
+                  if (top != brwTop_)
+                  {
+                      brwTop_ = top; changed = true;
+                      brwSelIdx_ = std::max(top, std::min(top + kBrwRows - 1, brwSelIdx_));   // the bar stays in the window
+                  } }
+                if (changed) { prevStop_.store(true); padLoadArmed_.store(false); brwShow(false); }
+            }
+        }
+        else if (brwWasDown_ && !brwDragging_)   // released without sliding: a tap
+        {
+            int idx; bool dir = false;
+            { std::lock_guard<std::mutex> l(brwMx_); idx = brwTop_ + brwPressRow_; if (idx >= (int)brwList_.size()) idx = -1; else dir = brwList_[(size_t)idx].dir; }
+            if (idx >= 0) { if (dir) { brwSelect(idx, false); brwPrevPending_ = false; brwOpen(); } else brwSelect(idx, true); }
+        }
+        brwWasDown_ = brwTouch_.down;
+        // UP button (always on screen)
+        readTouch(17, upTouch_);
+        if (upTouch_.pressed) brwUp();
         // touch on the places
         readTouch(16, plcTouch_);
         if (plcTouch_.pressed)
@@ -1399,7 +1432,7 @@ private:
     {
         const std::string dir = kitsDir_ + "/" + tk::bankFolder(bank);
         const std::string file = tk::findKitFile(dir, prog);
-        if (file.empty()) { setKitState(ksEmpty, prog); return ksEmpty; }
+        if (file.empty()) { clearKit(); setKitState(ksEmpty, prog); return ksEmpty; }   // 0.22: an empty slot = empty instruments
         std::string text; tk::Json j;
         if (!tk::readFile(dir + "/" + file, text) || !tk::JsonReader(text).parse(j) || j.t != tk::Json::T::Obj)
         { mpc::log("MPCtakt: kit %s: not a kit file", file.c_str()); setKitState(ksBadFile, prog); return ksBadFile; }
@@ -1462,6 +1495,23 @@ private:
         const KitState st = missing ? ksMissing : ksLoaded;
         setKitState(st, prog);
         return st;
+    }
+
+    // An empty kit slot (0.22): every instrument without sample, every kit setting back to its default. Notes playing
+    // finish with their old sample.
+    void clearKit()
+    {
+        const bool notify = notifying();
+        int nk = 0; const KitKey* keys = kitKeys(nk);
+        for (int i = 0; i < kInst; ++i)
+        {
+            for (int q = 0; q < nk; ++q) { const int idx = keys[q].index(i); set(idx, param(idx).def); if (notify) notifyHostParameterChanged(idx); }
+            lastRev_[i] = false;
+            set(pidx(pSample, i), 0.0f); if (notify) notifyHostParameterChanged(pidx(pSample, i));
+            Sample* old = published_[i].exchange(nullptr, std::memory_order_acq_rel);
+            lenFrames_[i].store(0); loadedIdx_[i] = 0;
+            if (old) retired_.push_back({old, std::chrono::steady_clock::now()});
+        }
     }
 
     // Save the 16 instruments as kit (bank, prog): overwrites the kit in that slot (its old file is kept as .bak),
@@ -1767,7 +1817,7 @@ private:
 
     // touch surfaces: pads 0..12 at kTouch0, 13..14 at kTouchB0 (added in 0.16)
     struct Touch { bool down = false, pressed = false, grabbed = false; int which = -1; float x = 0, y = 0, x0 = 0, y0 = 0, h0 = 0; double z0 = 0, v00 = 0, p0 = 0; };
-    static int touchIndex(int pad) { return pad < 13 ? kTouch0 + 2 * pad : pad < 15 ? kTouchB0 + 2 * (pad - 13) : pad == 15 ? kTouchL : kTouchP; }   // 15: BROWSE list (0.20), 16: places (0.21)
+    static int touchIndex(int pad) { return pad < 13 ? kTouch0 + 2 * pad : pad < 15 ? kTouchB0 + 2 * (pad - 13) : pad == 15 ? kTouchL : pad == 16 ? kTouchP : kTouchU; }   // 15: BROWSE list (0.20), 16: places (0.21)
     void readTouch(int pad, Touch& t)
     {
         const float x = get(touchIndex(pad)), y = get(touchIndex(pad) + 1);
@@ -2551,7 +2601,10 @@ private:
     std::vector<BrwEntry> brwList_;
     std::string brwDir_, brwInfo_;                      // brwDir_ "" = places
     int   brwSelIdx_ = 0, brwTop_ = 0, brwKnobLast_ = 64, brwSeq_ = 0;
-    float brwBtn_[4] = {0, 0, 0, 0};
+    float brwBtn_[5] = {0, 0, 0, 0, 0};
+    bool  brwDragging_ = false, brwWasDown_ = false;
+    int   brwTop0_ = 0, brwPressRow_ = 0;
+    Touch upTouch_;
     std::vector<BrwEntry> brwPlaces_;                   // under brwMx_
     std::vector<std::string> brwFavs_, brwRecent_;      // worker thread
     std::string brwLast_;

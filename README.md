@@ -2,7 +2,7 @@
 
 Drum sampler plugin for Akai MPC standalone (target: MPC Live III), by transistor2441.
 
-**Status: PROTOTYPE 0.21** - 16 sample instruments, played by MIDI notes. Not the final product.
+**Status: PROTOTYPE 0.22** - 16 sample instruments, played by MIDI notes. Not the final product.
 
 ## What it does now
 - 16 instruments, 4 voices each, velocity, sample-accurate note-on.
@@ -46,13 +46,17 @@ Page **BROWSE** (after VOL ENV). On top: the current folder, and the selected fi
 just done. Left: 8 lines: `..` (the parent folder), the folders in brackets, then the .wav files, with a blue bar on the
 selected line. Right: 8 **places**: the samples folder, favourite folders (`*`), recent folders (`>`, the last ones a
 file was loaded from) and the drives (`/media/*` on the MPC, `/Volumes/*` on a Mac).
-- **Touch**: a tap on a folder (or on `..`) opens it; a tap on a file selects it and plays it at once; a tap on a place
-  goes there.
-- **Browse** knob (or the data wheel once it is selected): one line per step; the file plays once the knob rests
-  (0.25 s). **Open** / **Up** buttons do the same as the taps.
+- **Touch**: sliding the finger up or down scrolls the list (0.22); a tap (no slide) on a folder (or on `..`) opens it,
+  on a file selects it and plays it at once; a tap on a place goes there. The **UP** button (top left, always on
+  screen) goes to the parent folder.
+- **Browse** knob (or the data wheel once Browse is selected; touching the list does not take the wheel away): one line
+  per step; the file plays once the knob rests (0.25 s). **Pushing the data wheel** on Browse opens the selected folder
+  or loads the selected file into Cur Inst (0.22). **Open** does the same; **Up** = the UP button.
 - **Preview** (Auto Prev On): played once at Prev Level on the main output, without touching any instrument or the notes
   playing (the first 30 s of a file). Moving to another line stops it.
 - **Load**: the selected file goes into Cur Inst.
+- Bigger texts (0.22): lines 30 pt, places 27 pt.
+- The MPC's Shift key is not sent to plugins, so Shift + wheel / Shift + pad cannot be used.
 - **Pad Load** On: after a file was selected, the next pad hit loads it into that pad instead of playing (the
   following hits play it). So: turn the knob or tap a file, hear it, hit the pad it should go to; repeat. Pad Load stays
   On until switched off. Bank C pads (Sel Notes) work too, silently.
@@ -92,6 +96,8 @@ Sus Time, Release, Reverse, Mode, the three curves, Gain, Pan, Choke, Mono. Not 
   Load Kit / Save Kit act on every press (0.18.1: each change of the button counts, so no press is lost).
   Save Kit overwrites the kit of that slot (its previous file is kept as `.json.bak`) or creates `NNN Kit NNN.json`;
   rename the file on the desktop to name the kit (keep the number in front).
+- Loading an **empty slot** (Auto Load, Load Kit or Program Change) empties the 16 instruments and puts every kit
+  setting back to its default (0.22), to start a new kit.
 - **Program Change** n loads kit n+1 of the bank given by **Bank Select**: CC0 (default), CC32, or CC0 x 128 + CC32
   (setting Bank CC). PC Rx Off ignores Program Change. During playback the samples of the new kit are read first, then
   all settings and samples switch together; notes already playing finish with their old sample (hot swap).
