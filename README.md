@@ -2,7 +2,7 @@
 
 Drum sampler plugin for Akai MPC standalone (target: MPC Live III), by transistor2441.
 
-**Status: PROTOTYPE 0.20** - 16 sample instruments, played by MIDI notes. Not the final product.
+**Status: PROTOTYPE 0.21** - 16 sample instruments, played by MIDI notes. Not the final product.
 
 ## What it does now
 - 16 instruments, 4 voices each, velocity, sample-accurate note-on.
@@ -41,19 +41,26 @@ debounced 300 ms) / `Both` / `Timer` (requestDisplayUpdate twice a second). Save
 Mute, Solo, Pan (L50..C..R50, balance), Choke group (Off, Grp 1..8: a hit fades the other members out in 2 ms),
 Mono (sums a stereo sample). Pages MUTE / SOLO / PAN / CHOKE / MONO, and on EDIT (Pan, Mute, Solo) / EDIT 2 (Choke, Mono).
 
-## Sample browser and preview (0.20)
-Page **BROWSE** (after VOL ENV): the current folder on top, 8 lines (folders in brackets first, then the .wav files), a
-blue bar on the selected line, and on the right the selected file (length, rate, channels).
-- **Places** (Up from the samples folder): the samples folder of MPCtakt and the drives (`/media/*` on the MPC,
-  `/Volumes/*` on a Mac).
-- **Browse** knob: one line per step (the plugin puts the knob back in the middle when it rests near an end). A **tap** on
-  a line selects it; a tap on the selected line opens the folder or plays the file again. **Open** / **Up** do the same
-  with buttons.
-- **Preview**: with Auto Prev On, a file is played once 0.25 s after it is selected, at Prev Level, on the main output,
-  without touching any instrument or the notes playing (the first 30 s of a file). Moving to another line stops it.
-- **Load** puts the selected file into Cur Inst: the file is read first, then switched; notes already playing finish
-  with the old sample (hot swap). A file outside the samples folder joins the list of samples (the Sample setting)
-  after the folder's own files, up to 127 in all; projects and kits keep its full path.
+## Sample browser and preview (0.20, reworked after the MPC's own browser in 0.21)
+Page **BROWSE** (after VOL ENV). On top: the current folder, and the selected file (length, rate, channels) or what was
+just done. Left: 8 lines: `..` (the parent folder), the folders in brackets, then the .wav files, with a blue bar on the
+selected line. Right: 8 **places**: the samples folder, favourite folders (`*`), recent folders (`>`, the last ones a
+file was loaded from) and the drives (`/media/*` on the MPC, `/Volumes/*` on a Mac).
+- **Touch**: a tap on a folder (or on `..`) opens it; a tap on a file selects it and plays it at once; a tap on a place
+  goes there.
+- **Browse** knob (or the data wheel once it is selected): one line per step; the file plays once the knob rests
+  (0.25 s). **Open** / **Up** buttons do the same as the taps.
+- **Preview** (Auto Prev On): played once at Prev Level on the main output, without touching any instrument or the notes
+  playing (the first 30 s of a file). Moving to another line stops it.
+- **Load**: the selected file goes into Cur Inst.
+- **Pad Load** On: after a file was selected, the next pad hit loads it into that pad instead of playing (the
+  following hits play it). So: turn the knob or tap a file, hear it, hit the pad it should go to; repeat. Pad Load stays
+  On until switched off. Bank C pads (Sel Notes) work too, silently.
+- **Fav**: the current folder in / out of the favourites (4 at most). Favourites, recent folders and the last folder
+  opened are kept in `Content/browser.json` (the browser opens where it was left).
+- Loading is a hot swap: the file is read first, then switched; notes already playing finish with the old sample. A file
+  outside the samples folder joins the list of samples (the Sample setting) after the folder's own files, up to 127 in
+  all; projects and kits keep its full path.
 - Not yet: cold swap (prepare several changes, then apply), replacing several instruments at once, other formats than
   WAV, a search by similarity.
 

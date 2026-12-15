@@ -245,14 +245,11 @@ def make_pngs(out):
         d.line([(0, BRH * k), (BW, BRH * k)], fill=(0x2a, 0x2a, 0x2e, 0xff))
     im.save(os.path.join(out, "tk_brbg.png"))
     Image.new("RGBA", (BW, 34), (0x2f, 0x5f, 0xb0, 0xff)).save(os.path.join(out, "tk_brsel.png"))
-    im = Image.new("RGBA", (1260 - BX - BW - 16, BRH * BROWS), (0x23, 0x23, 0x26, 0xff))
+    im = Image.new("RGBA", (1260 - BX - BW - 16, BRH * BROWS), (0x26, 0x26, 0x2a, 0xff))
     d = ImageDraw.Draw(im)
-    d.text((10, 8), "Selected file", fill=TXT, font=font(17))
-    tips = ["Browse: one line per step", "Tap: select (and preview)", "Tap again: open / play", "Up: parent folder",
-            "Load: into Cur Inst", "[name] = folder"]
-    for i, t in enumerate(tips):
-        d.text((10, 110 + 26 * i), t, fill=(0x8a, 0x8a, 0x8e, 0xff), font=font(15, bold=False))
-    im.save(os.path.join(out, "tk_brinfo.png"))
+    for k in range(1, BROWS):
+        d.line([(0, BRH * k), (im.width, BRH * k)], fill=(0x34, 0x34, 0x38, 0xff))
+    im.save(os.path.join(out, "tk_brplaces.png"))
     # fixed texts
     text_png(out, "tk_t_zoom.png", "zoom", GX - 4, ZH, 15)
     text_png(out, "tk_t_db.png", "dB", GX - 4, 24, 16, align="right")
@@ -360,18 +357,25 @@ BX, BW, BY, BRH, BROWS = 20, 880, 36, 36, 8   # list: x, width, top, line height
 
 
 def page_browse(prm):
-    """the folder, 8 lines (Value labels: their texts come from the plugin), the bar on the selected line, the info of
-    the selected file, a touch surface over the list"""
+    """after the MPC's browser: the folder and the selected file's info on top, 8 lines (Value labels: their texts come
+    from the plugin) with a bar on the selected one, and on the right 8 places (favourites, recent folders, drives);
+    a touch surface over each list"""
+    PX = BX + BW + 16
+    PW = 1260 - PX
     c = [image("list bg", "0", rect(BX, BY, BW, BRH * BROWS), "tk_brbg.png"),
          # the bar: puck centre = top + 17 + (1 - value) * 7 lines
          xypad("selection", FIXED_MID, prm("Brw Sel"), "tk_brsel.png", rect(BX, BY + BRH // 2 - 17, BW, BRH * (BROWS - 1) + 34)),
-         label("folder", "Value", prm("Brw Path"), rect(BX, 2, 1240, 32), 22.0, "ffc8c8cc")]
+         label("folder", "Value", prm("Brw Path"), rect(BX, 2, 560, 32), 21.0, "ffc8c8cc"),
+         label("info", "Value", prm("Brw Info"), rect(BX + 580, 2, 1240 - 580, 32), 19.0, "ffffd34a")]
     for k in range(BROWS):
         c.append(label("line %d" % (k + 1), "Value", prm("Row %d" % (k + 1)), rect(BX + 12, BY + BRH * k, BW - 16, BRH), 24.0, "ffffffff"))
-    c.append(image("info bg", "0", rect(BX + BW + 16, BY, 1260 - BX - BW - 16, BRH * BROWS), "tk_brinfo.png"))
-    c.append(label("info", "Value", prm("Brw Info"), rect(BX + BW + 26, BY + 40, 1260 - BX - BW - 36, 36), 19.0, "ffffffff"))
     c.append(xypad("touch list", "ResetOnGestureEnd/" + prm("TL X"), "ResetOnGestureEnd/" + prm("TL Y"), "tk_none.png",
                    rect(BX, BY, BW, BRH * BROWS)))
+    c.append(image("places bg", "0", rect(PX, BY, PW, BRH * BROWS), "tk_brplaces.png"))
+    for k in range(BROWS):
+        c.append(label("place %d" % (k + 1), "Value", prm("Place %d" % (k + 1)), rect(PX + 10, BY + BRH * k, PW - 14, BRH), 21.0, "ffffffff"))
+    c.append(xypad("touch places", "ResetOnGestureEnd/" + prm("TP X"), "ResetOnGestureEnd/" + prm("TP Y"), "tk_none.png",
+                   rect(PX, BY, PW, BRH * BROWS)))
     return c
 
 

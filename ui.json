@@ -228,10 +228,6 @@
           "widget": "empty"
         },
         {
-          "param": "Cur Inst",
-          "widget": "knob"
-        },
-        {
           "param": "Browse",
           "widget": "knob"
         },
@@ -248,15 +244,19 @@
           "widget": "switch"
         },
         {
+          "param": "Pad Load",
+          "widget": "switch"
+        },
+        {
+          "param": "Fav",
+          "widget": "switch"
+        },
+        {
           "param": "Auto Prev",
           "widget": "switch"
         },
         {
           "param": "Prev Level",
-          "widget": "knob"
-        },
-        {
-          "param": "Sample",
           "widget": "knob"
         }
       ]

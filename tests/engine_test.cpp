@@ -45,7 +45,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 1291, "1291 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 1303, "1303 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -606,47 +606,65 @@ int main()
       cc(0, 74, 0); w();
       CHECK(G("rel03") < 1.0f, "learnt CCs come back with the project state (%.0f)", G("rel03")); }
 
-    { Rig r; settle();   // 0.20: browser (list, Browse knob, touch, preview, Load, folders, files from elsewhere)
+    { Rig r; settle();   // 0.20 / 0.21: browser (list, "..", Browse knob, touch, preview, Load, Pad Load, places, favourites)
       auto w = [&] { std::this_thread::sleep_for(std::chrono::milliseconds(60)); };
       auto G = [&](const char* id) { return r.p.get(r.idx(id)); };
       auto press = [&](const char* id) { r.setP(id, G(id) >= 0.5f ? 0.0f : 1.0f); };
       auto txt = [&](const char* id) { std::string t; r.p.formatValue(r.idx(id), G(id), t); return t; };
+      auto tap = [&](const char* x, const char* y, int row, int rows) { r.setP(x, 0.5f); r.setP(y, 1.0f - ((float)row + 0.5f) / (float)rows); w(); r.setP(x, 0.0f); r.setP(y, 0.0f); w(); };
+      std::system("rm -f /home/claude/mpctakt/Content/browser.json");
       w(); w();
-      CHECK(txt("brow1") == "01 Kick.wav" && txt("brow8") == "08 TomHi.wav" && std::fabs(G("brsel") - 1.0f) < 1e-4f, "browser starts in the samples folder (%s / %s)", txt("brow1").c_str(), txt("brow8").c_str());
+      CHECK(txt("brow1") == "..   (up)" && txt("brow2") == "01 Kick.wav" && std::fabs(G("brsel") - (1.0f - 1.0f / 7.0f)) < 1e-3f,
+            "browser opens the samples folder, \"..\" first, the first file selected (%s / %s)", txt("brow1").c_str(), txt("brow2").c_str());
+      CHECK(txt("bplace1") == "Samples (MPCtakt)", "places start with the samples folder (%s)", txt("bplace1").c_str());
       r.setP("brknob", 67.0f); w();
-      CHECK(std::fabs(G("brsel") - (1.0f - 3.0f / 7.0f)) < 1e-3f, "Browse +3 moves the bar to line 4 (%.3f)", G("brsel"));
+      CHECK(std::fabs(G("brsel") - (1.0f - 4.0f / 7.0f)) < 1e-3f, "Browse +3 moves the bar 3 lines (%.3f)", G("brsel"));
       std::this_thread::sleep_for(std::chrono::milliseconds(400));
-      CHECK(txt("brinfo").find(" s ") != std::string::npos, "the file is previewed: %s", txt("brinfo").c_str());
+      CHECK(txt("brinfo").find(" s ") != std::string::npos, "the file is previewed once the knob rests: %s", txt("brinfo").c_str());
       r.clear(); r.run(4410);
       CHECK(r.peak(0, 4410) > 0.01f, "the preview sounds on the main output without a note (%.3f)", r.peak(0, 4410));
       r.setP("hold", 0.0f); r.setP("curInst", 2.0f); w(); w();
       press("brload"); w(); w();
       CHECK((int)G("smp02") == 4, "Load puts 04 into instrument 2 (%d)", (int)G("smp02"));
-      std::this_thread::sleep_for(std::chrono::milliseconds(700));
-      CHECK(std::fabs(G("brknob") - 64.0f) < 0.5f || G("brknob") <= 103.0f, "Browse knob stays usable");
-      // touch: tap line 6 selects it, a second tap plays it again
-      r.setP("tlx", 0.5f); r.setP("tly", 1.0f - 5.5f / 8.0f); w(); r.setP("tlx", 0.0f); r.setP("tly", 0.0f); w();
-      CHECK(std::fabs(G("brsel") - (1.0f - 5.0f / 7.0f)) < 1e-3f, "a tap on line 6 selects it (%.3f)", G("brsel"));
-      // Up: the places
-      press("brup"); w(); w();
-      CHECK(txt("brpath") == "Places" && txt("brow1") == "[Samples (MPCtakt)]", "Up from the samples folder shows the places (%s)", txt("brow1").c_str());
-      // a folder elsewhere, with a sub-folder and a file
+      // tap on a file: selected and played at once
+      tap("tlx", "tly", 6, 8);
+      CHECK(std::fabs(G("brsel") - (1.0f - 6.0f / 7.0f)) < 1e-3f && txt("brinfo").find(" s ") != std::string::npos, "a tap on line 7 selects it and plays it (%.3f)", G("brsel"));
+      // Pad Load: the next pad hit loads the selected file (silently), the following one plays
+      r.setP("padload", 1.0f); w();
+      r.clear(); r.run(2205, { noteOn(4, 127) }); w(); w();
+      const float silentPeak = r.peak(0, 2205);
+      CHECK((int)G("smp05") == 6 && txt("brinfo") == "loaded into pad 05", "Pad Load: the pad hit loads 06 into pad 5 (%d, %s)", (int)G("smp05"), txt("brinfo").c_str());
+      r.clear(); r.run(2205, { noteOn(4, 127) });
+      CHECK(r.peak(0, 2205) > 0.01f, "the next hit plays it (%.3f, first hit %.3f)", r.peak(0, 2205), silentPeak);
+      r.setP("padload", 0.0f); w();
+      // "..": up to the drives
+      r.setP("brknob", G("brknob") - 20.0f); w(); std::this_thread::sleep_for(std::chrono::milliseconds(300));
+      tap("tlx", "tly", 0, 8);
+      CHECK(txt("brpath") == "Drives" && txt("brow1") == "[Samples (MPCtakt)]", "\"..\" from the samples folder shows the drives (%s)", txt("brow1").c_str());
+      // a folder elsewhere, with a sub-folder and a file; favourites
       const std::string ext = "/home/claude/scratch/brw_test";
       std::system(("rm -rf '" + ext + "' && mkdir -p '" + ext + "/Sub' && cp '/home/claude/mpctakt/Content/Samples/03 Clap.wav' '" + ext + "/Zap.wav'").c_str());
       r.p.browseForTest(ext); w();
-      CHECK(txt("brow1") == "[Sub]" && txt("brow2") == "Zap.wav", "folders first, then .wav files (%s, %s)", txt("brow1").c_str(), txt("brow2").c_str());
-      press("bropen"); w();
-      CHECK(txt("brpath").find("/Sub") != std::string::npos, "Open enters a folder (%s)", txt("brpath").c_str());
+      CHECK(txt("brow2") == "[Sub]" && txt("brow3") == "Zap.wav", "folders first, then .wav files (%s, %s)", txt("brow2").c_str(), txt("brow3").c_str());
+      tap("tlx", "tly", 1, 8);
+      CHECK(txt("brpath").find("/Sub") != std::string::npos, "one tap opens a folder (%s)", txt("brpath").c_str());
+      press("brfav"); w();
+      CHECK(txt("bplace2") == "* Sub", "Fav adds the folder to the places (%s)", txt("bplace2").c_str());
       press("brup"); w();
-      CHECK(txt("brpath") == ext && std::fabs(G("brsel") - 1.0f) < 1e-3f, "Up comes back with the folder selected");
-      r.setP("brknob", G("brknob") + 1.0f); w(); press("brload"); w(); w();
+      CHECK(txt("brpath") == ext && std::fabs(G("brsel") - (1.0f - 1.0f / 7.0f)) < 1e-3f, "Up comes back with the folder selected");
+      tap("tpx", "tpy", 1, 8);
+      CHECK(txt("brpath").find("/Sub") != std::string::npos, "a tap on a place goes there");
+      std::string cfg; tk::readFile("/home/claude/mpctakt/Content/browser.json", cfg);
+      CHECK(cfg.find(ext + "/Sub") != std::string::npos, "favourites and the last folder are kept in Content/browser.json");
+      press("brup"); w(); r.setP("brknob", G("brknob") + 1.0f); w(); r.setP("curInst", 2.0f); w(); w(); press("brload"); w(); w();
+      CHECK(txt("bplace3") == "> brw_test", "the folder of a loaded file joins the recent places (%s)", txt("bplace3").c_str());
       CHECK((int)G("smp02") == 17 && (int)G("samples") == 17, "a file from elsewhere joins the list as number 17 (%d)", (int)G("smp02"));
-      std::string sn; r.p.formatValue(r.idx("smp02"), 17.0f, sn);
       std::vector<uint8_t> st; r.p.saveExtraState(st);
       const std::string blob(st.begin(), st.end());
-      CHECK(blob.find(ext + "/Zap.wav") != std::string::npos, "the project stores its full path (Sample shows %s)", sn.c_str());
+      CHECK(blob.find(ext + "/Zap.wav") != std::string::npos, "the project stores its full path");
       Rig r2; settle(); r2.p.loadExtraState(st.data(), st.size()); std::this_thread::sleep_for(std::chrono::milliseconds(100));
-      CHECK((int)r2.p.get(r2.idx("smp02")) == 17, "a new instance finds it again by its path (%d)", (int)r2.p.get(r2.idx("smp02"))); }
+      CHECK((int)r2.p.get(r2.idx("smp02")) == 17, "a new instance finds it again by its path (%d)", (int)r2.p.get(r2.idx("smp02")));
+      std::system("rm -f /home/claude/mpctakt/Content/browser.json"); }
 
     { Rig r; settle();   // Reverse on page ENV: the sound as played (the kick's attack is at the right of the file)
       auto w = [&] { std::this_thread::sleep_for(std::chrono::milliseconds(60)); };
@@ -676,6 +694,8 @@ int main()
       double per = ms / 300.0, budget = 128.0 / 44100.0 * 1000.0;
       CHECK(per < budget * 0.5, "64 simultaneous voices: %.3f ms per 128-frame block = %.1f%% of the %.2f ms budget (desktop CPU)", per, 100 * per / budget, budget); }
 
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    std::system("rm -f /home/claude/mpctakt/Content/browser.json");   // written by the browser of the instances above
     std::printf("\n%s (%d failure%s)\n", failures ? "FAILED" : "ALL PASSED", failures, failures == 1 ? "" : "s");
     return failures ? 1 : 0;
 }
