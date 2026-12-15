@@ -201,6 +201,68 @@
       ]
     },
     {
+      "name": "DIAG",
+      "controls": [
+        {
+          "param": "Last Sel",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Ofs0 Play",
+          "widget": "knob"
+        },
+        {
+          "param": "OfsX Play",
+          "widget": "knob"
+        },
+        {
+          "param": "Off0 Play",
+          "widget": "knob"
+        },
+        {
+          "param": "OffX Play",
+          "widget": "knob"
+        },
+        {
+          "param": "On Tick",
+          "widget": "knob"
+        },
+        {
+          "param": "Tick Dist",
+          "widget": "knob"
+        },
+        {
+          "param": "Pressure",
+          "widget": "knob"
+        },
+        {
+          "param": "Live Notes",
+          "widget": "knob"
+        },
+        {
+          "param": "Seq Notes",
+          "widget": "knob"
+        },
+        {
+          "param": "PC In",
+          "widget": "knob"
+        },
+        {
+          "param": "CC In",
+          "widget": "knob"
+        },
+        {
+          "param": "Last CC",
+          "widget": "knob"
+        },
+        {
+          "param": "Probes",
+          "widget": "knob"
+        }
+      ]
+    },
+    {
       "name": "EDIT 2",
       "controls": [
         {
@@ -357,68 +419,6 @@
         {
           "param": "Clear Learn",
           "widget": "switch"
-        }
-      ]
-    },
-    {
-      "name": "DIAG",
-      "controls": [
-        {
-          "param": "Last Sel",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Ofs0 Play",
-          "widget": "knob"
-        },
-        {
-          "param": "OfsX Play",
-          "widget": "knob"
-        },
-        {
-          "param": "Off0 Play",
-          "widget": "knob"
-        },
-        {
-          "param": "OffX Play",
-          "widget": "knob"
-        },
-        {
-          "param": "On Tick",
-          "widget": "knob"
-        },
-        {
-          "param": "Tick Dist",
-          "widget": "knob"
-        },
-        {
-          "param": "Pressure",
-          "widget": "knob"
-        },
-        {
-          "param": "Live Notes",
-          "widget": "knob"
-        },
-        {
-          "param": "Seq Notes",
-          "widget": "knob"
-        },
-        {
-          "param": "PC In",
-          "widget": "knob"
-        },
-        {
-          "param": "CC In",
-          "widget": "knob"
-        },
-        {
-          "param": "Last CC",
-          "widget": "knob"
-        },
-        {
-          "param": "Probes",
-          "widget": "knob"
         }
       ]
     },

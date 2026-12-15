@@ -2,7 +2,7 @@
 
 Drum sampler plugin for Akai MPC standalone (target: MPC Live III), by transistor2441.
 
-**Status: PROTOTYPE 0.19** - 16 sample instruments, played by MIDI notes. Not the final product.
+**Status: PROTOTYPE 0.19.1** - 16 sample instruments, played by MIDI notes. Not the final product.
 
 ## What it does now
 - 16 instruments, 4 voices each, velocity, sample-accurate note-on.
@@ -78,8 +78,10 @@ Sus Time, Release, Reverse, Mode, the three curves, Gain, Pan, Choke, Mono. Not 
 - DIAG shows PC In, CC In, Last CC (what the MPC really sends to the plugin) and Probes.
 
 ## Redraw of the pictures (0.18)
-MAIN > **Redraw**: how WAVE and VOL ENV are pushed again when the page opens. *Flip* (default): every column shows
-another frame for 60 ms, then its own, so the MPC sees a real change. *Flip 3s*: also every 3 s (the picture blinks).
+MAIN > **Redraw**: how WAVE and VOL ENV are pushed again when the page opens. *Flip* (default): 0.25 s and 0.9 s after
+the page opens (0.19.1: the MPC seems to draw the page before its pictures are ready), every column shows another frame
+for 0.1 s, then its own, so the MPC sees a real change. 1.2 s after a project is loaded, the pictures saved with it are
+checked against the sound and redrawn if they differ (0.19.1). *Flip 3s*: also every 3 s (the picture blinks).
 *Rebuild*: asks the MPC to rebuild the page. *Hair*: the 0.17 method. DIAG > **Probes** counts how many times the MPC
 asked the page probe: if it stays at 0 when opening WAVE, the MPC does not tell the plugin that a page opened, and only
 Flip 3s can help.

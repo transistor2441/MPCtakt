@@ -1497,6 +1497,7 @@ private:
             lastFine_[0] = getNormalised(kSFine); lastFine_[1] = getNormalised(kEFine);
             loadKeyPending_ = true;
             nextResend_ = now + std::chrono::milliseconds(800);
+            recheckAt_ = now + std::chrono::milliseconds(1200);   // then check the pictures against the sound (0.19.1)
             return;
         }
 
@@ -1506,15 +1507,27 @@ private:
         // Rebuild = when a page opens, ask the MPC to rebuild the page (once, then quiet for 2 s).
         const int redraw = (int)std::lround(get(kRedraw));
         bool force = false, flip = false;
+        // 0.19.1: the pictures taken from a loaded project may be stale (saved by another version, or before a sample
+        // was there): 1.2 s after a load they are computed again; only the columns that differ are rewritten.
+        if (recheckAt_.time_since_epoch().count() != 0 && now >= recheckAt_)
+        {
+            recheckAt_ = {};
+            graphKey_[0].clear(); graphKey_[1].clear(); dispKey_.clear(); pwSample_ = nullptr; pwW_ = -1.0;
+            for (double& k : peKey_) k = -1.0;
+        }
+        // 0.19.1: the MPC seems to draw a page before its pictures are ready and then only redraws what changes, so
+        // the flip is done 0.25 s and 0.9 s after the page opened (not at once).
+        for (auto& t : flipAt_)
+            if (t.time_since_epoch().count() != 0 && now >= t) { t = {}; flip = true; force = true; }
         if (pageOpened_.exchange(false, std::memory_order_acq_rel))
         {
             force = true;
-            if (redraw == 1 || redraw == 2) flip = true;
+            if (redraw == 1 || redraw == 2) { flipAt_[0] = now + std::chrono::milliseconds(250); flipAt_[1] = now + std::chrono::milliseconds(900); }
             if (redraw == 3 && now >= rebuildQuiet_) { requestDisplayUpdate(); rebuildQuiet_ = now + std::chrono::seconds(2); nextResend_ = now + std::chrono::milliseconds(300); }
         }
         if (now >= nextResend_) { force = true; flip = flip || redraw == 2; nextResend_ = now + std::chrono::seconds(3); }
         if (force) forceFlip_ = !forceFlip_;
-        if (flip) { flipping_ = true; flipUntil_ = now + std::chrono::milliseconds(60); }
+        if (flip) { flipping_ = true; flipUntil_ = now + std::chrono::milliseconds(100); }
 
         Region g = regionOf(ci, sm);
         EnvShape e = envOf(ci, g.outMs);
@@ -2138,6 +2151,7 @@ private:
     // redraw (0.18): columns flipped to another frame, then restored
     std::chrono::steady_clock::time_point flipUntil_{}, rebuildQuiet_{};
     bool  flipping_ = false;
+    std::chrono::steady_clock::time_point flipAt_[2]{}, recheckAt_{};
 };
 
 #ifndef MPCTAKT_NO_ENTRY
