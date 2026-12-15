@@ -45,7 +45,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 1307, "1307 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 1327, "1327 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -683,6 +683,55 @@ int main()
       CHECK(blob.find(ext + "/Zap.wav") != std::string::npos, "the project stores its full path");
       Rig r2; settle(); r2.p.loadExtraState(st.data(), st.size()); std::this_thread::sleep_for(std::chrono::milliseconds(100));
       CHECK((int)r2.p.get(r2.idx("smp02")) == 17, "a new instance finds it again by its path (%d)", (int)r2.p.get(r2.idx("smp02")));
+      std::system("rm -f /home/claude/mpctakt/Content/browser.json"); }
+
+    {   // 0.24: file formats (WAV variants, AIFF / AIFC, FLAC, MP3, Ogg Vorbis) against the original WAV
+        dsp::WavData ref; tk::loadAudio("/home/claude/mpctakt/Content/Samples/03 Clap.wav", ref, 60.0);
+        const char* files[] = {"a16.aiff", "a24.aiff", "sowt.aifc", "f32.aifc", "x.flac", "x.mp3", "x.ogg", "ad.wav", "st48.wav"};
+        for (const char* f : files)
+        {
+            dsp::WavData w; const bool ok = tk::loadAudio(std::string("/home/claude/mpctakt/tests/formats/") + f, w, 60.0);
+            // lossless: the samples match; lossy (MP3, Ogg) and resampled (48 kHz): the 5 ms loudness envelope matches
+            double best = 0.0;
+            if (ok && w.numFrames() > 100)
+            {
+                auto env = [](const dsp::WavData& d) { std::vector<double> e; const size_t win = (size_t)(0.005 * d.sampleRate);
+                    for (size_t i = 0; i + win <= d.numFrames(); i += win) { double a = 0; for (size_t j = i; j < i + win; ++j) a += d.channels[0][j] * d.channels[0][j]; e.push_back(std::sqrt(a / (double)win)); } return e; };
+                const std::vector<double> ea = env(ref), eb = env(w);
+                for (int lag = 0; lag < 8; ++lag)
+                {
+                    double xy = 0, xx = 0, yy = 0;
+                    for (size_t i = 0; i < ea.size() && i + (size_t)lag < eb.size(); ++i) { xy += ea[i] * eb[i + (size_t)lag]; xx += ea[i] * ea[i]; yy += eb[i + (size_t)lag] * eb[i + (size_t)lag]; }
+                    if (xx > 0 && yy > 0) best = std::max(best, xy / std::sqrt(xx * yy));
+                }
+            }
+            CHECK(ok && best > 0.95, "format %s: read (%zu frames, %.0f Hz, %d ch), correlation %.3f", f, w.numFrames(), w.sampleRate, w.numChannels(), best);
+        }
+        dsp::WavData lim; tk::loadAudio("/home/claude/mpctakt/tests/formats/x.mp3", lim, 0.05);
+        CHECK(lim.numFrames() > 0 && lim.numFrames() <= (size_t)(0.05 * lim.sampleRate) + 1152, "maxSec limits the decoding (%zu frames)", lim.numFrames());
+        CHECK(tk::isAudioFile("A.FLAC") && tk::isAudioFile("b.aif") && !tk::isAudioFile("c.txt") && tk::stripExt("01 Kick.flac") == "01 Kick", "file names: formats and names");
+    }
+
+    { Rig r; settle();   // 0.24: the browser lists every format and loads a FLAC into an instrument
+      auto w = [&] { std::this_thread::sleep_for(std::chrono::milliseconds(80)); };
+      auto G = [&](const char* id) { return r.p.get(r.idx(id)); };
+      auto txt = [&](const char* id) { std::string t; r.p.formatValue(r.idx(id), G(id), t); return t; };
+      r.p.browseForTest("/home/claude/mpctakt/tests/formats"); w();
+      std::string all; for (int k = 1; k <= 8; ++k) { char id[8]; std::snprintf(id, 8, "brow%d", k); all += txt(id) + "|"; }
+      CHECK(all.find("x.flac") != std::string::npos && all.find("a16.aiff") != std::string::npos, "the browser lists AIFF, FLAC... (%s)", all.c_str());
+      int row = -1; for (int k = 1; k <= 8; ++k) { char id[8]; std::snprintf(id, 8, "brow%d", k); if (txt(id) == "x.flac") row = k - 1; }
+      r.setP("hold", 0.0f); r.setP("curInst", 4.0f); w(); w();
+      r.setP("tlx", 0.5f); r.setP("tly", 1.0f - ((float)row + 0.5f) / 8.0f); w(); r.setP("tlx", 0.0f); r.setP("tly", 0.0f); w(); w();
+      CHECK(txt("brinfo").find("FLAC") == 0, "the info names the format (%s)", txt("brinfo").c_str());
+      r.setP("brload", G("brload") >= 0.5f ? 0.0f : 1.0f); w(); w(); w();
+      std::string nm; r.p.formatValue(r.idx("instname"), 0.0f, nm);
+      r.clear(); r.run(4410, { noteOn(3, 127) });
+      CHECK(nm == "04   x" && r.peak(0, 4410) > 0.01f, "a FLAC file plays on instrument 4 (%s, %.3f)", nm.c_str(), r.peak(0, 4410));
+      // BROWSE 2: a tap on pad 6 of the grid (2nd column, 2nd row from the bottom) loads the selected file there
+      r.setP("tgx", (1.5f) / 4.0f); r.setP("tgy", (1.5f) / 4.0f); w(); r.setP("tgx", 0.0f); r.setP("tgy", 0.0f); w(); w(); w();
+      std::string p6; r.p.formatValue(r.idx("padname06"), 0.0f, p6);
+      CHECK(p6 == "06 x" && (int)G("curInst") == 6 && std::fabs(G("gridx") - 1.0f / 3.0f) < 1e-3f && std::fabs(G("gridy") - 1.0f / 3.0f) < 1e-3f,
+            "BROWSE 2: a tap on pad 6 loads the file there and makes it Cur Inst (%s, %d)", p6.c_str(), (int)G("curInst"));
       std::system("rm -f /home/claude/mpctakt/Content/browser.json"); }
 
     { Rig r; settle();   // Reverse on page ENV: the sound as played (the kick's attack is at the right of the file)

@@ -262,6 +262,67 @@
       ]
     },
     {
+      "name": "BROWSE 2",
+      "controls": [
+        {
+          "widget": "empty"
+        },
+        {
+          "widget": "empty"
+        },
+        {
+          "widget": "empty"
+        },
+        {
+          "widget": "empty"
+        },
+        {
+          "widget": "empty"
+        },
+        {
+          "widget": "empty"
+        },
+        {
+          "widget": "empty"
+        },
+        {
+          "widget": "empty"
+        },
+        {
+          "param": "Browse",
+          "widget": "knob"
+        },
+        {
+          "param": "Open",
+          "widget": "switch"
+        },
+        {
+          "param": "Up",
+          "widget": "switch"
+        },
+        {
+          "param": "Load",
+          "widget": "switch"
+        },
+        {
+          "param": "Cur Inst",
+          "widget": "knob"
+        },
+        {
+          "param": "Fav",
+          "widget": "switch"
+        },
+        {
+          "param": "Auto Prev",
+          "widget": "switch"
+        },
+        {
+          "param": "Prev Level",
+          "widget": "knob"
+        }
+      ]
+    },
+    {
       "name": "DIAG",
       "controls": [
         {

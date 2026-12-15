@@ -2,7 +2,7 @@
 
 Drum sampler plugin for Akai MPC standalone (target: MPC Live III), by transistor2441.
 
-**Status: PROTOTYPE 0.23** - 16 sample instruments, played by MIDI notes. Not the final product.
+**Status: PROTOTYPE 0.24** - 16 sample instruments, played by MIDI notes. Not the final product.
 
 ## What it does now
 - 16 instruments, 4 voices each, velocity, sample-accurate note-on.
@@ -71,6 +71,24 @@ file was loaded from) and the drives (`/media/*` on the MPC, `/Volumes/*` on a M
   all; projects and kits keep its full path.
 - Not yet: cold swap (prepare several changes, then apply), replacing several instruments at once, other formats than
   WAV, a search by similarity.
+
+## File formats (0.24)
+WAV (also ADPCM, A-law, mu-law... through dr_wav), AIFF / AIFC (8 to 32-bit, sowt, 32 / 64-bit float), FLAC, MP3 and
+Ogg Vorbis, at any sample rate (resampled when loaded). Only the first 60 s of a file are read (30 s for a preview), so
+a long MP3 never fills the memory. The browser lists every format; its info line names it.
+Decoders: dr_flac, dr_mp3, dr_wav (David Reid, public domain or MIT-0) and stb_vorbis (Sean Barrett, public domain or
+MIT), in `src/third_party/`.
+
+## Page BROWSE 2 (0.24, after XLN Audio's XO)
+The same list as BROWSE on the left (shared: same folder, same selection), and the **16 pads** on the right, laid out
+like the MPC's pads (pad 1 bottom left), each with its sample's name; the Cur Inst pad is highlighted. **A tap on a pad
+loads the selected file into it** (no Pad Load, no hardware pad to hit) and makes it Cur Inst; with a folder selected
+the tap only selects the pad. BROWSE stays as it was.
+
+## Q-Links (0.24)
+The pages with empty slots used to leave Q-Links 9..16 unused. They now reach what is otherwise only touched: WAVE:
+W Zoom, W Pos, W Y Zoom, Start, End, Attack, Decay, Release; VOL ENV: E Zoom, E Pos, E Y Zoom, Level, Gain, Pitch,
+Start Pos, End Pos; BROWSE / BROWSE 2 / KITS / MIDI: Sample, Level, Pitch, Gain, Pan, Kit Bank / Prog, Master...
 
 ## MIDI CC and MIDI Learn (0.19)
 Page **MIDI**: CC Rx (On / Off), CC Target, MIDI Learn, Clear Learn; the state of Learn and the CC table are shown on

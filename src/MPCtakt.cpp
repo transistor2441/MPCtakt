@@ -24,6 +24,7 @@
 #include "mpc_plugin.h"
 #include "tk_env.h"
 #include "tk_kit.h"
+#include "tk_audio.h"
 #include "dsp/wav.h"
 #include "../common/mpctakt_bus.h"
 
@@ -115,7 +116,7 @@ constexpr int kEZoom     = kWYZoom + 1;                     // 801: ENV zoom x
 constexpr int kEPos      = kEZoom + 1;                      // 802: ENV view centre (fraction of the time span)
 constexpr int kEYZoom    = kEPos + 1;                       // 803: ENV zoom y (waveform only)
 constexpr int kHR        = kEYZoom + 1;                     // 804: handle R (end of the release), ENV view position
-constexpr int kTouchPads = 18;                              // WAVE: zoom x, zoom y, S, E; ENV: zoom x, zoom y, A, D, R, Sus, A/D/R curve; 13, 14: pan (0.16)
+constexpr int kTouchPads = 19;                              // WAVE: zoom x, zoom y, S, E; ENV: zoom x, zoom y, A, D, R, Sus, A/D/R curve; 13, 14: pan (0.16)
 constexpr int kTouch0    = kHR + 1;                         // 805..830: touch X / Y of surfaces 0..12 (ResetOnGestureEnd)
 constexpr int kEGWave0   = kTouch0 + 2 * 13;                 // 831..1022: ENV page waveform columns
 constexpr int kEGEnv0    = kEGWave0 + kWCols;               // 1023..1214: ENV page envelope columns
@@ -181,7 +182,12 @@ constexpr int kBrwFav    = kTouchP + 3;                     // 1302: toggle: the
 constexpr int kBrwEnter  = kBrwFav + 1;                     // 1303 (0.22): toggle, the data-wheel push on Browse: open the folder / load the file
 constexpr int kTouchU    = kBrwEnter + 1;                   // 1304 / 1305: touch surface of the UP button
 constexpr int kInstName  = kTouchU + 2;                     // 1306 (0.23): display, text = "05  HatO" (or "empty") on WAVE / VOL ENV
-constexpr int kNumParams = kInstName + 1;
+// 0.24: page BROWSE 2 (after XO): the list and a 4 x 4 grid of the pads; a tap on a pad loads the selected file there
+constexpr int kPadName0  = kInstName + 1;                   // 1307..1322: display, text = "05 HatO" (pad 5 and its sample)
+constexpr int kGridX     = kPadName0 + kInst;               // 1323: display: column of Cur Inst in the grid (0..1)
+constexpr int kGridY     = kGridX + 1;                      // 1324: display: row of Cur Inst (0 = bottom row, pads 1..4)
+constexpr int kTouchG    = kGridX + 2;                      // 1325 / 1326: touch surface of the grid
+constexpr int kNumParams = kTouchG + 2;
 constexpr double kPrevMaxSec = 30.0;                        // preview: the first 30 s of a file
 constexpr int kNoParam   = -1;
 enum KitState { ksNone = 0, ksLoaded, ksSaved, ksEmpty, ksBadFile, ksMissing, ksNoFolder, ksWriteErr };
@@ -463,6 +469,15 @@ public:
             disp(mpc::floatParam("tux", "TU X", 0.0f, 1.0f, 0.0f, "", 4));
             disp(mpc::floatParam("tuy", "TU Y", 0.0f, 1.0f, 0.0f, "", 4));
             disp(mpc::intParam("instname", "Inst Name", 0, 100000, 0));
+            for (int k = 0; k < kInst; ++k)
+            {
+                char id[16], nm[16]; std::snprintf(id, sizeof id, "padname%02d", k + 1); std::snprintf(nm, sizeof nm, "Pad Name %02d", k + 1);
+                disp(mpc::intParam(id, nm, 0, 100000, 0));
+            }
+            disp(mpc::floatParam("gridx", "Grid X", 0.0f, 1.0f, 0.0f, "", 4));
+            disp(mpc::floatParam("gridy", "Grid Y", 0.0f, 1.0f, 0.0f, "", 4));
+            disp(mpc::floatParam("tgx", "TG X", 0.0f, 1.0f, 0.0f, "", 4));
+            disp(mpc::floatParam("tgy", "TG Y", 0.0f, 1.0f, 0.0f, "", 4));
             for (bool& a : touchArmed_) a = true;
             for (auto& m : ccMap_) m.store(kNoParam);
         }
@@ -588,7 +603,7 @@ public:
             if (files_[k] == path || (dir == samplesDir_ && tk::lower(files_[k]) == tk::lower(base))) return (int)k + 1;
         if ((int)files_.size() >= kMaxSamples) return 0;
         FILE* f = std::fopen(path.c_str(), "rb"); if (!f) return 0; std::fclose(f);
-        names_.push_back(base.size() > 4 ? base.substr(0, base.size() - 4) : base);   // names_ first: formatValue reads it
+        names_.push_back(tk::stripExt(base));   // names_ first: formatValue reads it
         files_.push_back(path);
         return (int)files_.size();
     }
@@ -711,6 +726,15 @@ public:
         {
             char b[16]; const int v = (int)std::lround(plain * 50.0f);
             if (v == 0) std::snprintf(b, sizeof b, "C"); else std::snprintf(b, sizeof b, "%s%d", v < 0 ? "L" : "R", std::abs(v));
+            out = b; return true;
+        }
+        if (index >= kPadName0 && index < kPadName0 + kInst)
+        {
+            const int i = index - kPadName0;
+            const int k = (int)std::lround(get(pidx(pSample, i)));
+            char b[64];
+            if (k >= 1 && k <= (int)names_.size()) std::snprintf(b, sizeof b, "%02d %s", i + 1, names_[(size_t)k - 1].substr(0, 24).c_str());
+            else std::snprintf(b, sizeof b, "%02d  -", i + 1);
             out = b; return true;
         }
         if (index == kInstName)
@@ -956,12 +980,7 @@ private:
             while (dirent* e = readdir(d))
             {
                 std::string nm = e->d_name;
-                if (nm.size() > 4 && nm[0] != '.')
-                {
-                    std::string ext = nm.substr(nm.size() - 4);
-                    for (char& c : ext) c = (char)std::tolower((unsigned char)c);
-                    if (ext == ".wav") list.push_back(nm);
-                }
+                if (nm.size() > 4 && nm[0] != '.' && tk::isAudioFile(nm)) list.push_back(nm);   // 0.24: more formats
             }
             closedir(d);
             std::sort(list.begin(), list.end(), [](const std::string& a, const std::string& b) {
@@ -977,8 +996,7 @@ private:
         files_.reserve(kMaxSamples); names_.reserve(kMaxSamples);
         for (const std::string& f : files_)
         {
-            std::string nm = f.substr(0, f.size() - 4);
-            names_.push_back(nm);
+            names_.push_back(tk::stripExt(f));
         }
         mpc::log("MPCtakt: %d samples in %s", (int)files_.size(), root.c_str());
     }
@@ -991,7 +1009,7 @@ private:
     // data wheel) moves one line per step and plays the file once it rests. Load puts the file into Cur Inst; with Pad
     // Load On, the next pad hit after a new selection loads the file into that pad instead of playing (then the pad plays
     // normally). Favourites, recent folders and the last folder are kept in Content/browser.json.
-    static bool isWav(const std::string& n) { return n.size() > 4 && tk::lower(n.substr(n.size() - 4)) == ".wav"; }
+    static bool isWav(const std::string& n) { return tk::isAudioFile(n); }   // 0.24: every format MPCtakt reads
     static std::string baseName(const std::string& p) { const size_t k = p.find_last_of('/'); return k == std::string::npos ? p : p.substr(k + 1); }
     static std::string parentOf(const std::string& p) { const size_t k = p.find_last_of('/'); return (k == std::string::npos || k == 0) ? std::string() : p.substr(0, k); }
     static bool isDir(const std::string& p)
@@ -1247,6 +1265,33 @@ private:
         // UP button (always on screen)
         readTouch(17, upTouch_);
         if (upTouch_.pressed) brwUp();
+        // BROWSE 2 (0.24): the pad grid. A tap on a pad loads the selected file there (a folder: the pad just becomes Cur
+        // Inst); the pad becomes Cur Inst either way. The grid is laid out like the MPC's pads: pad 1 bottom left.
+        readTouch(18, gridTouch_);
+        if (gridTouch_.down && std::fabs(gridTouch_.x - gridTouch_.x0) + std::fabs(gridTouch_.y - gridTouch_.y0) > 0.08f) gridMoved_ = true;
+        if (gridTouch_.pressed) gridMoved_ = false;
+        if (!gridTouch_.down && gridWasDown_ && !gridMoved_)
+        {
+            const int col = std::min(3, std::max(0, (int)(gridTouch_.x0 * 4.0f)));
+            const int rowTop = std::min(3, std::max(0, (int)((1.0f - gridTouch_.y0) * 4.0f)));
+            const int pad = (3 - rowTop) * 4 + col;
+            BrwEntry e;
+            if (brwSelected(e) && !e.dir) brwLoadInto(pad);
+            set(kCurInst, (float)(pad + 1)); notifyHostParameterChanged(kCurInst);
+        }
+        gridWasDown_ = gridTouch_.down;
+        {   // grid texts and the Cur Inst highlight, rewritten when a sample or Cur Inst changes
+            int key = std::min(std::max(curInst_.load(), 0), kInst - 1);
+            for (int i = 0; i < kInst; ++i) key = key * 31 + (int)std::lround(get(pidx(pSample, i)));
+            if (key != gridKey_ || force_grid_)
+            {
+                gridKey_ = key; force_grid_ = false; gridSeq_ = (gridSeq_ + 1) % 100000;
+                for (int i = 0; i < kInst; ++i) { set(kPadName0 + i, (float)gridSeq_); notifyHostParameterChanged(kPadName0 + i); }
+                const int ci = std::min(std::max(curInst_.load(), 0), kInst - 1);
+                set(kGridX, (float)(ci % 4) / 3.0f); notifyHostParameterChanged(kGridX);
+                set(kGridY, (float)(ci / 4) / 3.0f); notifyHostParameterChanged(kGridY);   // pad 1..4 = bottom row = 0
+            }
+        }
         // touch on the places
         readTouch(16, plcTouch_);
         if (plcTouch_.pressed)
@@ -1853,7 +1898,7 @@ private:
 
     // touch surfaces: pads 0..12 at kTouch0, 13..14 at kTouchB0 (added in 0.16)
     struct Touch { bool down = false, pressed = false, grabbed = false; int which = -1; float x = 0, y = 0, x0 = 0, y0 = 0, h0 = 0; double z0 = 0, v00 = 0, p0 = 0; };
-    static int touchIndex(int pad) { return pad < 13 ? kTouch0 + 2 * pad : pad < 15 ? kTouchB0 + 2 * (pad - 13) : pad == 15 ? kTouchL : pad == 16 ? kTouchP : kTouchU; }   // 15: BROWSE list (0.20), 16: places (0.21)
+    static int touchIndex(int pad) { return pad < 13 ? kTouch0 + 2 * pad : pad < 15 ? kTouchB0 + 2 * (pad - 13) : pad == 15 ? kTouchL : pad == 16 ? kTouchP : pad == 17 ? kTouchU : kTouchG; }   // 15: BROWSE list (0.20), 16: places (0.21)
     void readTouch(int pad, Touch& t)
     {
         const float x = get(touchIndex(pad)), y = get(touchIndex(pad) + 1);
@@ -2322,10 +2367,12 @@ private:
     {
         dsp::WavData w;
         const std::string path = !file.empty() && file[0] == '/' ? file : samplesDir_ + "/" + file;
-        if (!dsp::loadWav(path, w) || w.numFrames() == 0) { mpc::log("MPCtakt: cannot load %s", path.c_str()); return nullptr; }
+        // 0.24: WAV, AIFF, FLAC, MP3, Ogg Vorbis (tk_audio.h); only the first maxSec seconds are decoded
+        if (!tk::loadAudio(path, w, maxSec + 0.1) || w.numFrames() == 0) { mpc::log("MPCtakt: cannot load %s", path.c_str()); return nullptr; }
         if (info)
         {
-            char b[96]; std::snprintf(b, sizeof b, "%.2f s   %.1f kHz   %s", (double)w.numFrames() / w.sampleRate, w.sampleRate / 1000.0, w.numChannels() >= 2 ? "stereo" : "mono");
+            std::string fmt = tk::extOf(path); for (char& c : fmt) c = (char)std::toupper((unsigned char)c);
+            char b[96]; std::snprintf(b, sizeof b, "%s   %.2f s   %.1f kHz   %s", fmt.c_str(), (double)w.numFrames() / w.sampleRate, w.sampleRate / 1000.0, w.numChannels() >= 2 ? "stereo" : "mono");
             *info = b;
         }
         const double sr = (double)sampleRate_.load();
@@ -2648,7 +2695,9 @@ private:
     float brwBtn_[5] = {0, 0, 0, 0, 0};
     bool  brwDragging_ = false, brwWasDown_ = false;
     int   brwTop0_ = 0, brwPressRow_ = 0;
-    Touch upTouch_;
+    Touch upTouch_, gridTouch_;
+    bool  gridWasDown_ = false, gridMoved_ = false, force_grid_ = true;
+    int   gridKey_ = -1, gridSeq_ = 0;
     std::vector<BrwEntry> brwPlaces_;                   // under brwMx_
     std::vector<std::string> brwFavs_, brwRecent_;      // worker thread
     std::string brwLast_;

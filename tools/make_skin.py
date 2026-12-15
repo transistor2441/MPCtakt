@@ -259,6 +259,24 @@ def make_pngs(out):
     for k in range(1, BROWS):
         d.line([(0, BRH * k), (im.width, BRH * k)], fill=(0x34, 0x34, 0x38, 0xff))
     im.save(os.path.join(out, "tk_brplaces.png"))
+    # page BROWSE 2
+    im = Image.new("RGBA", (LW2, BRH * BROWS), (0x1a, 0x1a, 0x1c, 0xff))
+    d = ImageDraw.Draw(im)
+    for k in range(1, BROWS):
+        d.line([(0, BRH * k), (LW2, BRH * k)], fill=(0x2a, 0x2a, 0x2e, 0xff))
+    im.save(os.path.join(out, "tk_brbg2.png"))
+    Image.new("RGBA", (LW2, 34), (0x2f, 0x5f, 0xb0, 0xff)).save(os.path.join(out, "tk_brsel2.png"))
+    im = Image.new("RGBA", (GCW * 4, GCH * 4), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    for i in range(16):
+        col, row_top = i % 4, 3 - i // 4
+        x, y = GCW * col, GCH * row_top
+        d.rounded_rectangle([x + 3, y + 3, x + GCW - 4, y + GCH - 4], radius=6, fill=(0x2a, 0x2a, 0x30, 0xff), outline=(0x44, 0x44, 0x4c, 0xff))
+    im.save(os.path.join(out, "tk_grid.png"))
+    im = Image.new("RGBA", (GCW, GCH), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle([1, 1, GCW - 2, GCH - 2], radius=7, fill=(0x2f, 0x5f, 0xb0, 0xff), outline=(0xff, 0xd3, 0x4a, 0xff), width=2)
+    im.save(os.path.join(out, "tk_gridcur.png"))
     im = Image.new("RGBA", (104, 33), (0x3a, 0x3a, 0x40, 0xff))
     d = ImageDraw.Draw(im)
     d.polygon([(10, 16), (24, 6), (24, 26)], fill=(0xff, 0xff, 0xff, 0xff))
@@ -395,6 +413,34 @@ def page_browse(prm):
     return c
 
 
+# ---- page BROWSE 2 (0.24, after XO): the list on the left, the 16 pads on the right ------------------------------
+GX2, GY2, GCW, GCH = 620, 36, 160, 72   # grid: left, top, cell width, cell height (4 x 4, pad 1 bottom left)
+LW2 = GX2 - BX - 16                     # width of the list
+
+
+def page_browse2(prm):
+    c = [image("list bg", "0", rect(BX, BY, LW2, BRH * BROWS), "tk_brbg2.png"),
+         xypad("selection", FIXED_MID, prm("Brw Sel"), "tk_brsel2.png", rect(BX, BY + BRH // 2 - 17, LW2, BRH * (BROWS - 1) + 34)),
+         image("up button", "0", rect(BX, 1, 104, 33), "tk_brup.png"),
+         xypad("touch up", "ResetOnGestureEnd/" + prm("TU X"), "ResetOnGestureEnd/" + prm("TU Y"), "tk_none.png", rect(BX, 0, 110, 35)),
+         label("folder", "Value", prm("Brw Path"), rect(BX + 116, 2, 440, 32), 22.0, "ffc8c8cc"),
+         label("info", "Value", prm("Brw Info"), rect(BX + 566, 0, 1260 - BX - 566, 36), 28.0, "ffffd34a")]
+    for k in range(BROWS):
+        c.append(label("line %d" % (k + 1), "Value", prm("Row %d" % (k + 1)), rect(BX + 10, BY + BRH * k, LW2 - 14, BRH), 28.0, "ffffffff"))
+    c.append(xypad("touch list", "ResetOnGestureEnd/" + prm("TL X"), "ResetOnGestureEnd/" + prm("TL Y"), "tk_none.png",
+                   rect(BX, BY, LW2, BRH * BROWS)))
+    c.append(image("grid bg", "0", rect(GX2, GY2, GCW * 4, GCH * 4), "tk_grid.png"))
+    # the Cur Inst highlight: puck centre = left + w/2 + x * 3 cells, top + h/2 + (1 - y) * 3 cells
+    c.append(xypad("grid cur", prm("Grid X"), prm("Grid Y"), "tk_gridcur.png", rect(GX2, GY2, GCW * 4, GCH * 4)))
+    for i in range(16):
+        col, row_top = i % 4, 3 - i // 4
+        c.append(label("pad %d" % (i + 1), "Value", prm("Pad Name %02d" % (i + 1)),
+                       rect(GX2 + GCW * col + 8, GY2 + GCH * row_top + 18, GCW - 12, 36), 21.0, "ffffffff"))
+    c.append(xypad("touch grid", "ResetOnGestureEnd/" + prm("TG X"), "ResetOnGestureEnd/" + prm("TG Y"), "tk_none.png",
+                   rect(GX2, GY2, GCW * 4, GCH * 4)))
+    return c
+
+
 def page_wave(prm):
     c = page_common(prm, "Probe W")
     c += db_labels(prm, ["dB W Top", "dB W Half", "dB W Qtr"])
@@ -427,6 +473,35 @@ def page_env(prm):
         c.append(xypad("strip handle %d" % i, FIXED_MID, prm(h), img, rect(x, GY - VH // 2, VW, GH + VH)))
         c.append(touch_pad(prm, 9 + i, rect(x, GY, VW, GH)))
     return c
+
+
+# Q-Links (0.24): the pages with empty slots (WAVE, VOL ENV, BROWSE, KITS, MIDI...) left Q-Links 9..16 unused. They get
+# the settings that are otherwise only reached by touch on that page, then common instrument settings.
+QL_EXTRA = {
+    "WAVE": ["W Zoom", "W Pos", "W Y Zoom", "Start", "End", "Attack", "Decay", "Release"],
+    "VOL ENV": ["E Zoom", "E Pos", "E Y Zoom", "Level", "Gain", "Pitch", "Start Pos", "End Pos"],
+    "BROWSE": ["Cur Inst", "Sample", "Level", "Pitch", "Gain", "Pan", "Kit Bank", "Kit Prog"],
+    "BROWSE 2": ["Sample", "Level", "Pitch", "Gain", "Pan", "Kit Bank", "Kit Prog", "Master"],
+    "KITS": ["Level", "Pitch", "Gain", "Pan", "Start", "End", "Master", "Sus Level"],
+    "MIDI": ["Cur Inst", "Level", "Pitch", "Gain", "Pan", "Start", "End", "Master", "Sample", "Kit Bank", "Kit Prog", "Sus Level"],
+}
+QL_DEFAULT = ["Cur Inst", "Level", "Pitch", "Gain", "Pan", "Start", "End", "Master"]
+
+
+def fill_qlinks(path, tui, idx):
+    q = load_pairs(path)
+    names = [get(t, "tabName") for t in get(get(tui, "pageData"), "tabs")]
+    for m in get(get(q, "Screen Mode Q-Links"), "map"):
+        tab = get(m, "Tab")
+        name = names[tab - 1] if 0 < tab <= len(names) else ""
+        ql = get(m, "Q-Links")
+        used = {v for _, v in ql if v >= 0}
+        extra = [idx[n] for n in QL_EXTRA.get(name, QL_DEFAULT) if n in idx and idx[n] not in used]
+        for i, (k, v) in enumerate(ql):
+            if v < 0 and extra:
+                ql[i] = (k, extra.pop(0))
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(dump(q) + "\n")
 
 
 def main():
@@ -475,6 +550,15 @@ def main():
                     cd = get(e, "componentData")
                     if get(cd, "name") == "Browse":
                         set_(cd, "type", "knobBrowse")
+            if get(t, "tabName") == "BROWSE 2":
+                comps = get(get(t, "componentDefinition"), "componentsData")
+                for e in page_browse2(prm):
+                    comps.append(P(e))
+                done.append("BROWSE 2 +%d" % len(page_browse2(prm)))
+                for e in comps:
+                    cd = get(e, "componentData")
+                    if get(cd, "name") == "Browse":
+                        set_(cd, "type", "knobBrowse")
             if get(t, "tabName") == "MIDI":
                 comps = get(get(t, "componentDefinition"), "componentsData")
                 comps.append(P(label("learn info", "Value", prm("Learn Info"), rect(40, 200, 1200, 50), 34.0, "ffffffff")))
@@ -503,6 +587,7 @@ def main():
         with open(tui_path, "w", encoding="utf-8") as f:
             f.write(dump(tui) + "\n")
         make_pngs(tmp)
+        fill_qlinks(os.path.join(tmp, "Q-Links.json"), tui, idx)
         skins = os.path.join(project, "skins")
         if os.path.isdir(skins):
             shutil.rmtree(skins)
