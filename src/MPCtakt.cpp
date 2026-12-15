@@ -1701,10 +1701,16 @@ private:
             if (lo > 0) --lo; else if (hi < kELevels - 1) ++hi; else return -1;
             return 1 + hi * (hi + 1) / 2 + lo;
         };
-        auto push = [&](int base, int n, const int* want, int* shown, int levels) {
+        // 0.19.4: the envelope strips lie over the waveform strips; when a waveform column is flipped the MPC redraws
+        // that spot, envelope included, so an envelope column is flipped only where its waveform column is empty.
+        auto push = [&](int base, int n, const int* want, int* shown, int levels, const int* under) {
             for (int c = 0; c < n; ++c)
             {
-                if (flip)   // another frame now; the real one at the next pass after flipUntil_ (shown = -1)
+                if (flip && under && under[c] % kWLevels > 0)
+                {
+                    if (want[c] != shown[c]) { shown[c] = want[c]; set(base + c, (float)want[c]); notifyHostParameterChanged(base + c); }
+                }
+                else if (flip)   // another frame now; the real one at the next pass after flipUntil_ (shown = -1)
                 {
                     const int nb = neighbour(want[c], levels);
                     if (nb < 0) { if (want[c] != shown[c]) { shown[c] = want[c]; set(base + c, (float)want[c]); notifyHostParameterChanged(base + c); } continue; }
@@ -1714,10 +1720,10 @@ private:
                 else if (force) nudgeAndNotify(base + c);
             }
         };
-        push(kWaveCol0, kWCols, wantWave_, shownCol_, kWLevels);
-        push(kEnvCol0, kWCols, wantEnv_, shownCol_ + kWCols, 0);
-        push(kEGWave0, kWCols, wantEGWave_, shownEnvG_, kWLevels);
-        push(kEGEnv0, kWCols, wantEGEnv_, shownEnvG_ + kWCols, 0);
+        push(kWaveCol0, kWCols, wantWave_, shownCol_, kWLevels, nullptr);
+        push(kEnvCol0, kWCols, wantEnv_, shownCol_ + kWCols, 0, wantWave_);
+        push(kEGWave0, kWCols, wantEGWave_, shownEnvG_, kWLevels, nullptr);
+        push(kEGEnv0, kWCols, wantEGEnv_, shownEnvG_ + kWCols, 0, wantEGWave_);
     }
 
     void setPlain(int index, float plain) { set(index, std::min(param(index).max, std::max(param(index).min, plain))); }
