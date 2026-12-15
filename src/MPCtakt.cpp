@@ -26,6 +26,7 @@
 #include "tk_kit.h"
 #include "tk_audio.h"
 #include "tk_xpm.h"
+#include "tk_fx.h"
 #include "dsp/wav.h"
 #include "../common/mpctakt_bus.h"
 
@@ -194,12 +195,24 @@ constexpr int kWPlay     = kBrwClear + 1;                   // 1328: display: pl
 constexpr int kEPlay     = kBrwClear + 2;                   // 1329: display: playhead on VOL ENV
 // 0.29
 constexpr int kCcMap     = kEPlay + 1;                      // 1330: CC numbers of the table: MPCtakt / Digitakt II
-constexpr int kNumParams = kCcMap + 1;
+// 0.30: per-instrument effects (filter, 4-band EQ, 2 LFOs): kNumFx settings x 16 instruments, then their EDIT mirrors
+enum FxSet {
+    fsType = 0, fsCut, fsRes, fsDrive,                                       // filter
+    fsEq0 = 4,                                                              // band b: fsEq0 + 4b + (type, freq, width, gain)
+    fsLfo0 = 20,                                                            // LFO l: fsLfo0 + 8l + (wave, speed, mult, depth, dest, mode, fade, phase)
+    kNumFx = 36 };
+enum LfoField { lfWave = 0, lfSpeed, lfMult, lfDepth, lfDest, lfMode, lfFade, lfPhase, kNumLfoFields };
+enum LfoDest { ldOff = 0, ldPitch, ldLevel, ldPan, ldCut, ldRes, ldDrive, ldStart, ldEq1G, ldEq2G, ldEq3G, ldEq4G,
+               ldEq1F, ldEq2F, ldEq3F, ldEq4F, ldOthSpeed, ldOthDepth, kNumLfoDests };
+constexpr int kFxBase    = kCcMap + 1;                       // 1331..1906
+constexpr int kEFx       = kFxBase + kNumFx * kInst;         // 1907..1942: EDIT mirrors
+inline int fxIdx(int s, int inst) { return kFxBase + s * kInst + inst; }
+constexpr int kNumParams = kEFx + kNumFx;
 constexpr double kPrevMaxSec = 30.0;                        // preview: the first 30 s of a file
 constexpr int kNoParam   = -1;
 enum KitState { ksNone = 0, ksLoaded, ksSaved, ksEmpty, ksBadFile, ksMissing, ksNoFolder, ksWriteErr };
 constexpr float kSusInf  = 10000.0f;                        // Sus Time at the top of its range = until the note-off / the end
-constexpr int kSyncCount = 11 + 1 + 5 + 3 + 1 + 1;          // settings mirrored by the EDIT page: 11 pages + Out + 5 extras + 3 curves + Gain + Sus Time
+constexpr int kSyncCount = 11 + 1 + 5 + 3 + 1 + 1 + kNumFx; // settings mirrored by the EDIT page: 11 pages + Out + 5 extras + 3 curves + Gain + Sus Time + effects (0.30)
 constexpr int kMaxBlock  = 1024;                            // largest block routed to buses (hosts use 32..512)
 inline int pidx(Page p, int inst) { return kPageBase + (int)p * kInst + inst; }
 inline int eidx(Page p) { return kEditBase + 1 + (int)p; }  // editor proxy of a setting
@@ -212,7 +225,8 @@ inline int realIdx(int j, int inst)
     if (j < kNumPages + 6) return kAlign + 13 + (j - kNumPages - 1) * 16 + inst;            // extras
     if (j < kNumPages + 9) return kCurveBase + (j - kNumPages - 6) * 16 + inst;              // curves
     if (j == kNumPages + 9) return kGainBase + inst;                                           // gain
-    return kSusTime0 + inst;                                                                   // sustain time
+    if (j == kNumPages + 10) return kSusTime0 + inst;                                          // sustain time
+    return fxIdx(j - kNumPages - 11, inst);                                                    // effects (0.30)
 }
 inline int proxyIdx(int j)
 {
@@ -221,8 +235,10 @@ inline int proxyIdx(int j)
     if (j < kNumPages + 6) return kAlign + 13 + 5 * 16 + (j - kNumPages - 1);
     if (j < kNumPages + 9) return kECurve + (j - kNumPages - 6);                             // curve mirrors
     if (j == kNumPages + 9) return kEGain;
-    return kESusTime;
+    if (j == kNumPages + 10) return kESusTime;
+    return kEFx + (j - kNumPages - 11);
 }
+constexpr int kSyncFx0 = kNumPages + 11;   // sync index of the first effect setting
 
 const char* const kPageShort[kNumPages] = { "Sample", "Level", "Pitch", "Start", "End", "Attack", "Decay",
                                             "Sustain", "Release", "Reverse", "Mode" };
@@ -489,6 +505,9 @@ public:
             disp(mpc::floatParam("wplay", "H WPlay", 0.0f, 1.0f, 0.0f, "", 4));
             disp(mpc::floatParam("eplay", "H EPlay", 0.0f, 1.0f, 0.0f, "", 4));
             addParam(mpc::choiceParam("ccMap", "CC Map", {"MPCtakt", "Digitakt"}, 0));
+            for (int fs = 0; fs < kNumFx; ++fs)
+                for (int i = 0; i < kInst; ++i) addParam(fxParam(fs, i));
+            for (int fs = 0; fs < kNumFx; ++fs) addParam(fxParam(fs, -1));
             for (bool& a : touchArmed_) a = true;
             for (auto& m : ccMap_) m.store(kNoParam);
         }
@@ -530,6 +549,7 @@ public:
         for (int i = 0; i < kInst; ++i)
             for (int v = 0; v < kVoicesPerInst; ++v) killVoice(voices_[i][v]);
         snapRamps_ = true;
+        for (int k = 0; k < kInst; ++k) { filt_[k].clear(); eq_[k].clear(); tail_[k] = 0; pitchMod_[k] = 1.0f; }
         std::memset(delayL_, 0, sizeof delayL_); std::memset(delayR_, 0, sizeof delayR_); delayN_ = 0;
     }
 
@@ -822,6 +842,7 @@ public:
         playing_.store(ctx.transport.valid && ctx.transport.playing, std::memory_order_relaxed);
         blockPpqValid_ = ctx.transport.valid && ctx.transport.ppqValid && ctx.transport.tempoValid && ctx.transport.bpm > 1.0;
         blockPpq_ = ctx.transport.ppqPos; blockBpm_ = ctx.transport.bpm; blockSr_ = ctx.sampleRate > 0 ? ctx.sampleRate : 44100.0;
+        blockTempo_ = ctx.transport.valid && ctx.transport.tempoValid && ctx.transport.bpm > 1.0 ? ctx.transport.bpm : 120.0;
         base_ = (int)std::lround(get(gBase));
         const float masterTarget = get(gMaster);
 
@@ -859,6 +880,11 @@ public:
             snapRamps_ = false;
         }
 
+        // 0.30: voices are rendered per instrument into scratch buffers, then each instrument goes through its effects
+        {
+            const int m = std::min(n, kMaxBlock);
+            for (int k = 0; k < kInst; ++k) { std::memset(scrL_[k], 0, sizeof(float) * (size_t)m); std::memset(scrR_[k], 0, sizeof(float) * (size_t)m); voiced_[k] = false; }
+        }
         int cursor = 0;
         for (int e = 0; e < ctx.numMidiEvents; ++e)
         {
@@ -868,6 +894,7 @@ public:
             handleMidi(ev, takeLive(ev));
         }
         if (cursor < n) render(outL, outR, cursor, n);
+        fxStage(outL, outR, std::min(n, kMaxBlock));
 
         renderPreview(outL, outR, n);
 
@@ -925,6 +952,53 @@ public:
     }
 
 private:
+    // 0.30: one effect setting, for instrument inst (0..15) or the EDIT mirror (-1)
+    static void fxName(int fs, char* id, char* nm)
+    {
+        static const char* fid[4] = {"fty", "fcut", "fres", "fdrv"}, *fnm[4] = {"F Type", "Cutoff", "Reso", "Drive"};
+        static const char* eid[4] = {"ty", "fq", "wd", "gn"}, *enm[4] = {"Type", "Freq", "Width", "Gain"};
+        static const char* lid[8] = {"wav", "spd", "mul", "dep", "dst", "mod", "fad", "sph"};
+        static const char* lnm[8] = {"Wave", "Speed", "Mult", "Depth", "Dest", "Mode", "Fade", "Phase"};
+        if (fs < fsEq0) { std::snprintf(id, 16, "%s", fid[fs]); std::snprintf(nm, 16, "%s", fnm[fs]); }
+        else if (fs < fsLfo0) { const int b = (fs - fsEq0) / 4, f = (fs - fsEq0) % 4; std::snprintf(id, 16, "eq%d%s", b + 1, eid[f]); std::snprintf(nm, 16, "EQ%d %s", b + 1, enm[f]); }
+        else { const int l = (fs - fsLfo0) / 8, f = (fs - fsLfo0) % 8; std::snprintf(id, 16, "l%d%s", l + 1, lid[f]); std::snprintf(nm, 16, "L%d %s", l + 1, lnm[f]); }
+    }
+    static mpc::Param fxParam(int fs, int inst)
+    {
+        char id[16], nm[16]; fxName(fs, id, nm);
+        char pid[24], pnm[24];
+        if (inst >= 0) { std::snprintf(pid, sizeof pid, "%s%02d", id, inst + 1); std::snprintf(pnm, sizeof pnm, "%s %02d", nm, inst + 1); }
+        else { std::snprintf(pid, sizeof pid, "e_%s", id); std::snprintf(pnm, sizeof pnm, "%s", nm); }
+        auto logf = [&](float lo, float hi, float def, const char* unit, int dec) { mpc::Param q = mpc::floatParam(pid, pnm, lo, hi, def, unit, dec); q.logarithmic = true; return q; };
+        if (fs == fsType)  return mpc::choiceParam(pid, pnm, {"Off", "LP 12", "LP 24", "HP 12", "HP 24", "BP", "Notch", "Ladder", "Comb +", "Comb -", "Vowel", "Phaser"}, 0);
+        if (fs == fsCut)   return logf(20.0f, 20000.0f, 20000.0f, "Hz", 0);
+        if (fs == fsRes)   return mpc::floatParam(pid, pnm, 0.0f, 100.0f, 0.0f, "%", 0);
+        if (fs == fsDrive) return mpc::floatParam(pid, pnm, 0.0f, 100.0f, 0.0f, "%", 0);
+        if (fs < fsLfo0)
+        {
+            static const float defF[4] = {80.0f, 400.0f, 2000.0f, 8000.0f};
+            const int b = (fs - fsEq0) / 4, f = (fs - fsEq0) % 4;
+            if (f == 0) return mpc::choiceParam(pid, pnm, {"Off", "Peak", "Lo Shelf", "Hi Shelf", "HP", "LP", "BP", "Notch"}, 0);
+            if (f == 1) return logf(20.0f, 20000.0f, defF[b], "Hz", 0);
+            if (f == 2) return logf(0.1f, 18.0f, 0.71f, "Q", 2);
+            return mpc::floatParam(pid, pnm, -18.0f, 18.0f, 0.0f, "dB", 1);
+        }
+        const int f = (fs - fsLfo0) % 8;
+        switch (f)
+        {
+            case lfWave:  return mpc::choiceParam(pid, pnm, {"Tri", "Sine", "Square", "Saw", "Exp", "Ramp", "Random"}, 0);
+            case lfSpeed: return mpc::floatParam(pid, pnm, -64.0f, 63.0f, 16.0f, "", 1);
+            case lfMult:  return mpc::choiceParam(pid, pnm, {"1", "2", "4", "8", "16", "32", "64", "128", "256", "512", "1k", "2k"}, 3);
+            case lfDepth: return mpc::floatParam(pid, pnm, -64.0f, 63.0f, 0.0f, "", 1);
+            case lfDest:  return mpc::choiceParam(pid, pnm, {"Off", "Pitch", "Level", "Pan", "Cutoff", "Reso", "Drive", "Start",
+                                                             "EQ1 Gain", "EQ2 Gain", "EQ3 Gain", "EQ4 Gain", "EQ1 Freq", "EQ2 Freq",
+                                                             "EQ3 Freq", "EQ4 Freq", "Oth Speed", "Oth Depth"}, 0);
+            case lfMode:  return mpc::choiceParam(pid, pnm, {"Free", "Trig", "Hold", "One", "Half"}, 0);
+            case lfFade:  return mpc::floatParam(pid, pnm, -64.0f, 63.0f, 0.0f, "", 1);
+            default:      return mpc::floatParam(pid, pnm, 0.0f, 127.0f, 0.0f, "", 0);
+        }
+    }
+
     // Transparent below 0.9, smoothly limited to +-1.0 above (no digital overs when many pads play together).
     // browser preview (0.20): one sample played once on the main output, at Prev Level, with 2 ms fades; the sample is
     // posted by the worker (a reference is already held for this voice) and given back to the worker's retired list.
@@ -1394,22 +1468,37 @@ private:
             case 29: return 10; case 9: return 12;  case 15: return 13; case 10: return 14; case 30: return 15;
             case 31: return 16; case 25: return 17; case 26: return 18; case 27: return 19; case 19: return 20;
             case 23: return 21;
-            default: return -1;
+            case 70: return kSyncFx0 + fsType; case 74: return kSyncFx0 + fsCut; case 71: return kSyncFx0 + fsRes; case 75: return kSyncFx0 + fsDrive;
+            default: return fxCc(cc);
         }
+    }
+    // 0.30: shared by both maps: EQ on 33..48 (band 1..4: type, freq, width, gain), LFO 1 on 102..109 and LFO 2 on
+    // 110..117 in the Digitakt's order (speed, mult, fade, dest, wave, start phase, mode, depth)
+    static int fxCc(int cc)
+    {
+        if (cc >= 33 && cc <= 48) return kSyncFx0 + fsEq0 + (cc - 33);
+        if (cc >= 102 && cc <= 117)
+        {
+            static const int order[8] = {lfSpeed, lfMult, lfFade, lfDest, lfWave, lfPhase, lfMode, lfDepth};
+            const int l = (cc - 102) / 8;
+            return kSyncFx0 + fsLfo0 + 8 * l + order[(cc - 102) % 8];
+        }
+        return -1;
     }
     // 0.29: the same settings on the Digitakt II's CC numbers where it has them (Tune 16, Start 20, Length 21,
     // Sample Level 23, Amp Attack 79 / Hold 80 / Decay 81 / Sustain 82 / Release 83, Volume 89, Pan 90, Mute 94),
-    // the others on free numbers (Play 17 = Reverse, Slot 19 = Sample, 102..108).
+    // the others on free numbers (Play 17 = Reverse, Slot 19 = Sample, 84..88, 91, 92); 0.30: filter 74 / 75 / 76 as on the Digitakt, drive 57.
     static int tableSyncDt(int cc)
     {
         switch (cc)
         {
             case 19: return 0;  case 89: return 1;  case 16: return 2;  case 20: return 3;  case 21: return 4;
             case 79: return 5;  case 81: return 6;  case 82: return 7;  case 83: return 8;  case 17: return 9;
-            case 103: return 10; case 94: return 12; case 102: return 13; case 90: return 14; case 104: return 15;
-            case 105: return 16; case 106: return 17; case 107: return 18; case 108: return 19; case 23: return 20;
+            case 85: return 10; case 94: return 12; case 84: return 13; case 90: return 14; case 86: return 15;
+            case 87: return 16; case 88: return 17; case 91: return 18; case 92: return 19; case 23: return 20;
             case 80: return 21;
-            default: return -1;
+            case 76: return kSyncFx0 + fsType; case 74: return kSyncFx0 + fsCut; case 75: return kSyncFx0 + fsRes; case 57: return kSyncFx0 + fsDrive;
+            default: return fxCc(cc);
         }
     }
     static bool& tInternal() { static thread_local bool t = false; return t; }
@@ -1481,10 +1570,14 @@ private:
     // "Bank 000/001 Name.json" (see tk_kit.h). Program Change n loads kit n+1 of the bank set by Bank Select.
     // A kit holds the sound of the 16 instruments (sample by file name, level, pitch, start / end, envelope, curves,
     // gain, pan, choke, mono); not the mixer state (Out, Mute, Solo).
-    struct KitKey { const char* key; int (*index)(int inst); };
+    struct KitKey
+    {
+        const char* key; int (*fn)(int inst); int fx = -1;   // fx >= 0: an effect setting (0.30)
+        int index(int inst) const { return fx >= 0 ? fxIdx(fx, inst) : fn(inst); }
+    };
     static const KitKey* kitKeys(int& n)
     {
-        static const KitKey k[] = {
+        static const KitKey base[] = {
             {"level",     [](int i) { return pidx(pLevel, i); }},    {"pitch",     [](int i) { return pidx(pPitch, i); }},
             {"start",     [](int i) { return pidx(pStart, i); }},    {"end",       [](int i) { return pidx(pEnd, i); }},
             {"attack",    [](int i) { return pidx(pAttack, i); }},   {"decay",     [](int i) { return pidx(pDecay, i); }},
@@ -1494,7 +1587,21 @@ private:
             {"d_curve",   [](int i) { return cidx(cDecay, i); }},    {"r_curve",   [](int i) { return cidx(cRelease, i); }},
             {"gain",      [](int i) { return kGainBase + i; }},      {"pan",       [](int i) { return xidx(xPan, i); }},
             {"choke",     [](int i) { return xidx(xChoke, i); }},    {"mono",      [](int i) { return xidx(xMono, i); }} };
-        n = (int)(sizeof k / sizeof k[0]); return k;
+        constexpr int nb = (int)(sizeof base / sizeof base[0]);
+        // 0.30: the effect settings, keyed by their parameter id without the instrument number ("fcut", "eq2gn", "l1spd")
+        static char names[kNumFx][16];
+        static KitKey all[nb + kNumFx];
+        static const bool built = [] {
+            for (int q = 0; q < nb; ++q) all[q] = base[q];
+            for (int fs = 0; fs < kNumFx; ++fs)
+            {
+                char nm[16]; fxName(fs, names[fs], nm);
+                all[nb + fs] = KitKey{names[fs], nullptr, fs};
+            }
+            return true;
+        }();
+        (void)built;
+        n = nb + kNumFx; return all;
     }
 
     void setupKits()
@@ -2735,6 +2842,11 @@ private:
                         if (voices_[j][v].active && voices_[j][v].stealLeft == 0) voices_[j][v].stealLeft = kStealFrames;
 
         double st = (double)get(pidx(pStart, k)), en = (double)get(pidx(pEnd, k));
+        for (int l = 0; l < 2; ++l)   // 0.30: LFO -> Start moves the start point (half the file at full depth)
+        {
+            if ((int)std::lround(get(fxIdx(fsLfo0 + 8 * l + lfDest, k))) == ldStart) st += 0.5 * (double)lfoVal_[k][l];
+            lfoTrig_[k][l] = true;
+        }
         st = std::min(std::max(st, 0.0), 1.0); en = std::min(std::max(en, 0.0), 1.0);
         // Start is where playing begins: Start < End forwards; with Reverse, Start is the right-hand point (0.13).
         double a = std::min(st, en) * s->frames, b = std::max(st, en) * s->frames;
@@ -2756,8 +2868,108 @@ private:
         vo.env.reset(); vo.env.noteOn();
     }
 
+    // 0.30: effects of each instrument, in control chunks of 16 frames: LFOs, then filter (drive first), EQ, LFO level
+    // and pan, then Mute / Solo / Pan ramps, into the main output or the instrument's bus.
+    void fxStage(float* outL, float* outR, int n)
+    {
+        const double sr = blockSr_;
+        const double barSec = 240.0 / blockTempo_;
+        static const int multOf[12] = {1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048};
+        for (int k = 0; k < kInst; ++k)
+        {
+            // settings of this block
+            const int ftype = (int)std::lround(get(fxIdx(fsType, k)));
+            const float cut = get(fxIdx(fsCut, k)), res = get(fxIdx(fsRes, k)) * 0.01f, drv = get(fxIdx(fsDrive, k)) * 0.01f;
+            int eqT[4]; float eqF[4], eqQ[4], eqG[4]; bool anyEq = false;
+            for (int b = 0; b < 4; ++b)
+            {
+                eqT[b] = (int)std::lround(get(fxIdx(fsEq0 + 4 * b, k)));
+                eqF[b] = get(fxIdx(fsEq0 + 4 * b + 1, k)); eqQ[b] = get(fxIdx(fsEq0 + 4 * b + 2, k)); eqG[b] = get(fxIdx(fsEq0 + 4 * b + 3, k));
+                anyEq |= eqT[b] != tk::eqOff;
+            }
+            int lw[2], lm[2], ld[2]; float lspd[2], ldep[2], lfad[2], lsph[2]; int lmul[2];
+            for (int l = 0; l < 2; ++l)
+            {
+                const int o = fsLfo0 + 8 * l;
+                lw[l] = (int)std::lround(get(fxIdx(o + lfWave, k))); lspd[l] = get(fxIdx(o + lfSpeed, k));
+                lmul[l] = multOf[std::min(std::max((int)std::lround(get(fxIdx(o + lfMult, k))), 0), 11)];
+                ldep[l] = get(fxIdx(o + lfDepth, k)) / 64.0f; ld[l] = (int)std::lround(get(fxIdx(o + lfDest, k)));
+                lm[l] = (int)std::lround(get(fxIdx(o + lfMode, k))); lfad[l] = get(fxIdx(o + lfFade, k)) / 64.0f;
+                lsph[l] = get(fxIdx(o + lfPhase, k)) / 128.0f;
+                if (lfoTrig_[k][l]) { lfoTrig_[k][l] = false; lfoEver_[k][l] = true; lfo_[k][l].trig(lm[l], lw[l], lsph[l]); }
+            }
+            const bool hasFx = ftype != tk::ftOff || anyEq;
+            if (voiced_[k]) tail_[k] = (int)(sr * 2.5);
+            else tail_[k] = std::max(0, tail_[k] - n);
+            if (!voiced_[k] && (tail_[k] == 0 || !hasFx))
+            {   // silent: the LFOs keep running (phase continuity), nothing else to do
+                for (int l = 0; l < 2; ++l)
+                {
+                    const double hz = (lspd[l] < 0 ? -1.0 : 1.0) * std::fabs(lspd[l]) * lmul[l] / 128.0 / barSec;
+                    const float raw = lfo_[k][l].advance(lm[l], lw[l], hz, (double)n / sr, lfoEver_[k][l]);
+                    lfoVal_[k][l] = raw * ldep[l] * lfo_[k][l].fadeGain(lfad[l]);
+                }
+                pitchMod_[k] = 1.0f;
+                for (int l = 0; l < 2; ++l) if (ld[l] == ldPitch) pitchMod_[k] *= std::pow(2.0f, lfoVal_[k][l]);
+                if (tail_[k] == 0 && tailWas_[k]) { filt_[k].clear(); eq_[k].clear(); }
+                tailWas_[k] = tail_[k] > 0;
+                continue;
+            }
+            tailWas_[k] = true;
+            const int busN = busOk_ ? std::min(std::max((int)std::lround(get(kOutBase + k)), 0), tktbus::kBuses) : 0;
+            float* tl = busN > 0 ? busL_[busN - 1] : outL;
+            float* tr = busN > 0 ? busR_[busN - 1] : outR;
+            float* sl = scrL_[k]; float* srr = scrR_[k];
+            float mods[kNumLfoDests] = {};
+            for (int c0 = 0; c0 < n; c0 += 16)
+            {
+                const int cn = std::min(16, n - c0);
+                std::fill(mods, mods + kNumLfoDests, 0.0f);
+                float levelF = 1.0f;
+                for (int l = 0; l < 2; ++l)
+                {
+                    const double speedMul = std::pow(2.0, 2.0 * (double)othSpeed_[k][l]);
+                    const double hz = (lspd[l] < 0 ? -1.0 : 1.0) * std::fabs(lspd[l]) * lmul[l] / 128.0 / barSec * speedMul;
+                    const float raw = lfo_[k][l].advance(lm[l], lw[l], hz, (double)cn / sr, lfoEver_[k][l]);
+                    const float dep = std::min(std::max(ldep[l] * (1.0f + othDepth_[k][l]), -1.0f), 1.0f) * lfo_[k][l].fadeGain(lfad[l]);
+                    const float v = raw * dep;
+                    lfoVal_[k][l] = v;
+                    if (ld[l] > ldOff && ld[l] < kNumLfoDests) mods[ld[l]] += v;
+                    if (ld[l] == ldLevel) levelF *= 1.0f + 0.5f * (v - std::fabs(dep));
+                    othSpeed_[k][1 - l] = ld[l] == ldOthSpeed ? v : 0.0f;
+                    othDepth_[k][1 - l] = ld[l] == ldOthDepth ? v : 0.0f;
+                }
+                if (ftype != tk::ftOff)
+                {
+                    const float target = std::log2(std::max(cut, 20.0f)) + 5.0f * mods[ldCut];
+                    logCut_[k] = filtOn_[k] ? logCut_[k] + (target - logCut_[k]) * 0.3f : target;
+                    filtOn_[k] = true;
+                    filt_[k].set(ftype, std::exp2((double)logCut_[k]), res + mods[ldRes], drv + mods[ldDrive], sr);
+                    filt_[k].process(sl + c0, srr + c0, cn);
+                }
+                else if (filtOn_[k]) { filtOn_[k] = false; filt_[k].set(tk::ftOff, 20000.0, 0.0f, 0.0f, sr); }
+                if (anyEq)
+                {
+                    for (int b = 0; b < 4; ++b)
+                        eq_[k].set(b, eqT[b], (double)eqF[b] * std::exp2(3.0 * (double)mods[ldEq1F + b]), (double)eqQ[b],
+                                   std::min(24.0, std::max(-24.0, (double)eqG[b] + 18.0 * (double)mods[ldEq1G + b])), sr);
+                    eq_[k].process(sl + c0, srr + c0, cn);
+                }
+                const float pm = std::min(std::max(mods[ldPan], -1.0f), 1.0f);
+                const float pl = levelF * std::min(1.0f, 1.0f - pm), pr = levelF * std::min(1.0f, 1.0f + pm);
+                for (int i = c0; i < c0 + cn; ++i)
+                {
+                    tl[i] += sl[i] * rampL_[k][i] * pl;
+                    if (tr != tl) tr[i] += srr[i] * rampR_[k][i] * pr;
+                }
+            }
+            pitchMod_[k] = std::exp2(mods[ldPitch]);   // +-1 octave at full depth, for the next block's voices
+        }
+    }
+
     void render(float* outL, float* outR, int from, int to)
     {
+        (void)outL; (void)outR;
         for (int k = 0; k < kInst; ++k)
             for (int v = 0; v < kVoicesPerInst; ++v)
             {
@@ -2767,8 +2979,10 @@ private:
                 const float* L = s->l.data();
                 const float* R = s->r.empty() ? L : s->r.data();
                 const int last = s->frames - 1;
-                float* tl = (vo.bus > 0 && busOk_) ? busL_[vo.bus - 1] : outL;
-                float* tr = (vo.bus > 0 && busOk_) ? busR_[vo.bus - 1] : outR;
+                float* tl = scrL_[k];
+                float* tr = scrR_[k];
+                const double inc = vo.inc * (double)pitchMod_[k];   // 0.30: LFO -> Pitch (updated once per block)
+                voiced_[k] = true;
                 for (int i = from; i < to; ++i)
                 {
                     const double remaining = vo.reverse ? (vo.pos - vo.regStart) : (vo.regEnd - vo.pos);
@@ -2787,14 +3001,24 @@ private:
                     const int ri = i < kMaxBlock ? i : kMaxBlock - 1;
                     float xl = sl, xr = sr;
                     if (mono_[k]) xl = xr = 0.5f * (sl + sr);
-                    tl[i] += xl * g * rampL_[k][ri]; if (tr != tl) tr[i] += xr * g * rampR_[k][ri];
-                    vo.pos += vo.reverse ? -vo.inc : vo.inc;
+                    tl[ri] += xl * g; tr[ri] += xr * g;
+                    vo.pos += vo.reverse ? -inc : inc;
                 }
             }
     }
 
     // ---- state ---------------------------------------------------------------------------------
     Voice voices_[kInst][kVoicesPerInst];
+    // 0.30: effects (audio thread)
+    float scrL_[kInst][kMaxBlock] = {}, scrR_[kInst][kMaxBlock] = {};
+    tk::Filter filt_[kInst];
+    tk::Eq     eq_[kInst];
+    tk::Lfo    lfo_[kInst][2];
+    bool  lfoTrig_[kInst][2] = {}, lfoEver_[kInst][2] = {}, voiced_[kInst] = {}, tailWas_[kInst] = {}, filtOn_[kInst] = {};
+    float lfoVal_[kInst][2] = {}, othSpeed_[kInst][2] = {}, othDepth_[kInst][2] = {}, logCut_[kInst] = {};
+    float pitchMod_[kInst] = {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1};
+    int   tail_[kInst] = {};
+    double blockTempo_ = 120.0;
     uint32_t ageCounter_ = 0;
     uint32_t playAge_ = 0, playFrames_ = 0;              // audio thread
     std::atomic<float> playPos_{0.0f}, playMs_{0.0f};

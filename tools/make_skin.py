@@ -188,7 +188,7 @@ def button_png(out, name, text, w, h, pressed=False):
     fill = BRIGHT if pressed else (0x3a, 0x3a, 0x40, 0xff)
     edge = (0xff, 0xff, 0xff, 0xff) if pressed else (0x8a, 0x8a, 0x92, 0xff)
     d.rounded_rectangle([1, 1, w - 2, h - 2], radius=12, fill=fill, outline=edge, width=3)
-    fn = font(30)
+    fn = font(20 if len(text) > 10 else 23 if len(text) > 7 else 26)
     tw = d.textlength(text, font=fn)
     bb = d.textbbox((0, 0), text, font=fn)
     d.text(((w - tw) / 2, (h - (bb[3] + bb[1])) / 2), text, fill=(0xf0, 0xf0, 0xf0, 0xff), font=fn)
@@ -249,11 +249,11 @@ def make_pngs(out):
     # MIDI page: the fixed CC tables (must match tableSync() / tableSyncDt() in src/MPCtakt.cpp); 0.29: both maps
     tab = [("Sample", 14, 19), ("Level", 7, 89), ("Pitch", 18, 16), ("Start", 16, 20), ("End", 17, 21),
            ("Attack", 20, 79), ("Decay", 21, 81), ("Sus Level", 22, 82), ("Sus Time", 23, 80), ("Release", 24, 83),
-           ("Gain", 19, 23), ("Pan", 10, 90), ("Mute", 9, 94), ("Solo", 15, 102), ("Reverse", 28, 17),
-           ("Mode", 29, 103), ("Choke", 30, 104), ("Mono", 31, 105), ("A Curve", 25, 106), ("D Curve", 26, 107),
-           ("R Curve", 27, 108)]
+           ("Gain", 19, 23), ("Pan", 10, 90), ("Mute", 9, 94), ("Solo", 15, 84), ("Reverse", 28, 17),
+           ("Mode", 29, 85), ("Choke", 30, 86), ("Mono", 31, 87), ("A Curve", 25, 88), ("D Curve", 26, 91),
+           ("R Curve", 27, 92)]
     YEL, CYA = (0xff, 0xd3, 0x4a, 0xff), (0x7f, 0xd4, 0xff, 0xff)
-    im = Image.new("RGBA", (1200, 260), (0x23, 0x23, 0x26, 0xff))
+    im = Image.new("RGBA", (1200, 250), (0x23, 0x23, 0x26, 0xff))
     d = ImageDraw.Draw(im)
     d.text((16, 6), "CC Map:", fill=TXT, font=font(18))
     d.text((108, 6), "MPCtakt", fill=YEL, font=font(18))
@@ -261,12 +261,20 @@ def make_pngs(out):
     d.text((310, 6), "  CC Target Channel: MIDI channel n = pad n;  Cur Pad: the pad shown by EDIT", fill=TXT, font=font(18, bold=False))
     for i, (nm, a, b) in enumerate(tab):
         col, row = i // 7, i % 7
-        x, y = 16 + col * 400, 36 + row * 29
-        d.text((x, y), nm, fill=(0xff, 0xff, 0xff, 0xff), font=font(21, bold=False))
-        d.text((x + 150, y), "%d" % a, fill=YEL, font=font(21))
-        d.text((x + 215, y), "%d" % b, fill=CYA, font=font(21))
-    d.text((16, 240), "CC 0 / 32 = Bank Select.  MIDI Learn: turn it on, move a control, send a CC (or the other way round).",
-           fill=TXT, font=font(15, bold=False))
+        x, y = 16 + col * 400, 32 + row * 24
+        d.text((x, y), nm, fill=(0xff, 0xff, 0xff, 0xff), font=font(19, bold=False))
+        d.text((x + 150, y), "%d" % a, fill=YEL, font=font(19))
+        d.text((x + 215, y), "%d" % b, fill=CYA, font=font(19))
+    # 0.30: effects
+    y = 204
+    xx = 16
+    for nm, a, b in (("F Type", 70, 76), ("Cutoff", 74, 74), ("Reso", 71, 75), ("Drive", 75, 57)):
+        d.text((xx, y), nm, fill=(0xff, 0xff, 0xff, 0xff), font=font(18, bold=False)); xx += d.textlength(nm, font=font(18, bold=False)) + 8
+        d.text((xx, y), "%d" % a, fill=YEL, font=font(18)); xx += 34
+        d.text((xx, y), "%d" % b, fill=CYA, font=font(18)); xx += 52
+    d.text((xx, y), "EQ 33-48: band 1..4 type, freq, width, gain", fill=(0xff, 0xff, 0xff, 0xff), font=font(18, bold=False))
+    d.text((16, 226), "LFO 1 102-109, LFO 2 110-117: speed, mult, fade, dest, wave, phase, mode, depth.   CC 0 / 32 = Bank Select.",
+           fill=TXT, font=font(16, bold=False))
     im.save(os.path.join(out, "tk_cctable.png"))
     # page BROWSE
     im = Image.new("RGBA", (BW, BRH * BROWS), (0x1a, 0x1a, 0x1c, 0xff))
@@ -586,10 +594,14 @@ def main():
                     cd = get(e, "componentData")
                     if get(cd, "name") == "Browse":
                         set_(cd, "type", "knobBrowse")
+            if get(t, "tabName") in ("FILTER", "EQ", "LFO 1", "LFO 2"):   # 0.30: which pad these pages edit
+                comps = get(get(t, "componentDefinition"), "componentsData")
+                comps.append(P(label("inst", "Value", prm("Inst Name"), rect(GX, 0, 700, 33), 26.0, "ffffffff")))
+                done.append("%s +1" % get(t, "tabName"))
             if get(t, "tabName") == "MIDI":
                 comps = get(get(t, "componentDefinition"), "componentsData")
                 comps.append(P(label("learn info", "Value", prm("Learn Info"), rect(40, 318, 1200, 44), 32.0, "ffffffff")))
-                comps.append(P(image("cc table", "0", rect(40, 366, 1200, 260), "tk_cctable.png")))
+                comps.append(P(image("cc table", "0", rect(40, 366, 1200, 250), "tk_cctable.png")))
                 done.append("MIDI +2")
         # 0.28: action buttons are plain push buttons: an image Button (no switch look) whose handle is wrapped in
         # ResetOnGestureEnd (back to off when the finger lifts); the plugin acts on the press (see PushBtn in
@@ -613,8 +625,8 @@ def main():
                         w, h = int(b[2]), int(b[3])
                         img = "tk_btn_%s.png" % push[v].lower().replace(" ", "_")
                         imgp = img.replace(".png", "_on.png")
-                        buttons[img] = (push[v], w - 24, min(h - 20, 84), False)
-                        buttons[imgp] = (push[v], w - 24, min(h - 20, 84), True)
+                        buttons[img] = (push[v], min(w - 24, 190), min(h - 20, 58), False)
+                        buttons[imgp] = (push[v], min(w - 24, 190), min(h - 20, 58), True)
                         set_(cd, "type", "Button")
                         set_(cd, "data", P({"version": 2, "onImage": imgp, "offImage": img, "buttonId": 1,
                                             "numButtonsInGroup": 1, "handleName": "Data", "gestureBehaviour": "Hold"}))

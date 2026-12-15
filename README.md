@@ -83,6 +83,29 @@ file was loaded from) and the drives (`/media/*` on the MPC, `/Volumes/*` on a M
 - **BROWSE**: Browse is the only control of the page that takes the data wheel; **Clear** (in place of Open) leaves
   the current pad without sample. Cur Inst shows `-` when its pad has no sample. Page BROWSE 2 removed (its code stays).
 
+## 0.30
+Effects per pad, edited for Cur Pad on the new **FX** key (FILTER, EQ, LFO 1, LFO 2), saved in projects and kits,
+automatable per pad (`fcut05`, `eq2gn11`, `l1spd03`...) and reachable by CC on the pad's channel.
+- **Filter** (`src/tk_fx.h`): Off, LP 12, LP 24, HP 12, HP 24, BP, Notch (state-variable, trapezoidal), Ladder (4 poles,
+  tanh feedback), Comb + / Comb - (tuned to Cutoff, Reso = feedback), Vowel (3 formants, Cutoff walks A E I O U, Reso
+  narrows them), Phaser (6 all-passes at Cutoff, Reso = feedback). Cutoff 20 Hz..20 kHz, Reso 0..100 %, Drive 0..100 %
+  (tanh before the filter).
+- **EQ** 4 bands: Off, Peak, Lo Shelf, Hi Shelf, HP, LP, BP, Notch; Freq 20 Hz..20 kHz, Width (Q 0.1..18), Gain +-18 dB.
+- **LFO 1 / LFO 2**, after the Digitakt: waves Tri, Sine, Square, Saw, Exp, Ramp, Random; Speed -64..63 x Mult
+  1..2k (cycles per bar = Speed x Mult / 128 at the host tempo, 120 BPM without one; negative runs backward); modes
+  Free, Trig (restart at each hit), Hold (keeps the value of the hit), One (one cycle), Half; Fade -64..63 (negative
+  fades in, positive fades out after each hit); Phase (start phase); Depth -64..63. Destinations: Pitch (+-1 octave),
+  Level, Pan, Cutoff (+-5 octaves), Reso, Drive, Start (at the hit), EQ1..4 Gain (+-18 dB), EQ1..4 Freq (+-3 octaves),
+  Oth Speed / Oth Depth (one LFO modulates the other).
+- Order: voices -> drive -> filter -> EQ -> LFO level / pan -> Mute / Solo / Pan -> main or bus. An effect costs nothing
+  while it is Off; a pad stops being processed 2.5 s after its last voice.
+- **CCs** (both maps): EQ 33..48, LFO 1 102..109 and LFO 2 110..117 (speed, mult, fade, dest, wave, phase, mode, depth);
+  filter 70 / 74 / 71 / 75 (MPCtakt) or 76 / 74 / 75 / 57 (Digitakt). Digitakt map: Solo, Mode, Choke, Mono and the
+  curves moved to 84..88, 91, 92.
+- **Keys**: PAD (EDIT, WAVE, VOL ENV) · FX (FILTER, EQ, LFO 1, LFO 2) · BROWSE (BROWSE, KITS) · MIX · ROUTE · SETUP.
+- Push buttons smaller (190 x 58).
+- 1943 parameters (was 1331).
+
 ## 0.29
 - **Push buttons that show the press**: red while the finger is down, grey again when it lifts (Button
   `gestureBehaviour` Hold + `ResetOnGestureEnd`). Presses are counted as they arrive (parameterChanged), so a tap

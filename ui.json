@@ -204,6 +204,194 @@
       ]
     },
     {
+      "name": "FILTER",
+      "key": "FX",
+      "controls": [
+        {
+          "param": "F Type",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Cutoff",
+          "widget": "knob"
+        },
+        {
+          "param": "Reso",
+          "widget": "knob"
+        },
+        {
+          "param": "Drive",
+          "widget": "knob"
+        },
+        {
+          "param": "Cur Pad",
+          "widget": "knob"
+        },
+        "empty",
+        "empty",
+        "empty"
+      ]
+    },
+    {
+      "name": "EQ",
+      "key": "FX",
+      "controls": [
+        {
+          "param": "EQ1 Type",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "EQ1 Freq",
+          "widget": "knob"
+        },
+        {
+          "param": "EQ1 Width",
+          "widget": "knob"
+        },
+        {
+          "param": "EQ1 Gain",
+          "widget": "knob"
+        },
+        {
+          "param": "EQ2 Type",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "EQ2 Freq",
+          "widget": "knob"
+        },
+        {
+          "param": "EQ2 Width",
+          "widget": "knob"
+        },
+        {
+          "param": "EQ2 Gain",
+          "widget": "knob"
+        },
+        {
+          "param": "EQ3 Type",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "EQ3 Freq",
+          "widget": "knob"
+        },
+        {
+          "param": "EQ3 Width",
+          "widget": "knob"
+        },
+        {
+          "param": "EQ3 Gain",
+          "widget": "knob"
+        },
+        {
+          "param": "EQ4 Type",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "EQ4 Freq",
+          "widget": "knob"
+        },
+        {
+          "param": "EQ4 Width",
+          "widget": "knob"
+        },
+        {
+          "param": "EQ4 Gain",
+          "widget": "knob"
+        }
+      ]
+    },
+    {
+      "name": "LFO 1",
+      "key": "FX",
+      "controls": [
+        {
+          "param": "L1 Speed",
+          "widget": "knob"
+        },
+        {
+          "param": "L1 Mult",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "L1 Fade",
+          "widget": "knob"
+        },
+        {
+          "param": "L1 Dest",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "L1 Wave",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "L1 Phase",
+          "widget": "knob"
+        },
+        {
+          "param": "L1 Mode",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "L1 Depth",
+          "widget": "knob"
+        }
+      ]
+    },
+    {
+      "name": "LFO 2",
+      "key": "FX",
+      "controls": [
+        {
+          "param": "L2 Speed",
+          "widget": "knob"
+        },
+        {
+          "param": "L2 Mult",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "L2 Fade",
+          "widget": "knob"
+        },
+        {
+          "param": "L2 Dest",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "L2 Wave",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "L2 Phase",
+          "widget": "knob"
+        },
+        {
+          "param": "L2 Mode",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "L2 Depth",
+          "widget": "knob"
+        }
+      ]
+    },
+    {
       "name": "BROWSE",
       "key": "BROWSE",
       "controls": [
@@ -267,7 +455,7 @@
     },
     {
       "name": "KITS",
-      "key": "KITS",
+      "key": "BROWSE",
       "controls": [
         {
           "param": "Kit Bank",

@@ -45,7 +45,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 1331, "1331 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 1943, "1943 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -810,6 +810,93 @@ int main()
       CHECK((int)G("smp05") == 0, "a release after 1.5 s acts (latching switch)");
       r.setP("smp05", 3.0f); w(); r.setP("brclear", 1.0f); r.setP("brclear", 0.0f); w(); w();   // 0.29: tap faster than the worker
       CHECK((int)G("smp05") == 0, "a tap of a few ms (press and release between two worker passes) acts"); }
+
+    {   // 0.30: effects - filter types, EQ, LFOs, EDIT mirrors, CCs, kits
+        auto rms = [](const Rig& r, size_t a, size_t b) { double e = 0; size_t c = 0; for (size_t i = a; i < b && i < r.L.size(); ++i, ++c) e += (double)r.L[i] * r.L[i] + (double)r.R[i] * r.R[i]; return c ? std::sqrt(e / (2.0 * c)) : 0.0; };
+        auto hit = [&](Rig& r, int inst, int frames) { r.clear(); r.run(frames, { noteOn(inst, 120) }); return rms(r, 0, (size_t)frames); };
+        auto quietFor = [&](Rig& r) { r.clear(); r.run(44100 * 3); };   // let the previous hit and the tails finish
+        Rig r; settle();
+        const double dry = hit(r, 1, 8820); quietFor(r);
+        r.setP("fty02", 2.0f); r.setP("fcut02", 200.0f); std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        const double lp = hit(r, 1, 8820); quietFor(r);
+        r.setP("fty02", 4.0f); r.setP("fcut02", 8000.0f);
+        const double hp = hit(r, 1, 8820); quietFor(r);
+        CHECK(dry > 0.01 && lp < dry * 0.5 && hp < dry * 0.9, "filter: LP 24 at 200 Hz (%.4f) and HP 24 at 8 kHz (%.4f) take energy from the snare (%.4f)", lp, hp, dry);
+        bool allOk = true; char bad[160] = "";
+        const char* names[] = {"", "LP12", "LP24", "HP12", "HP24", "BP", "Notch", "Ladder", "Comb+", "Comb-", "Vowel", "Phaser"};
+        for (int t = 1; t < 12; ++t)
+        {
+            r.setP("fty16", (float)t); r.setP("fcut16", 800.0f); r.setP("fres16", 95.0f); r.setP("fdrv16", 60.0f);
+            const double e = hit(r, 15, 22050);
+            const float pk = r.peak(0, 22050);
+            if (!r.finite() || pk > 1.01f || e < 1e-4) { allOk = false; std::snprintf(bad + std::strlen(bad), 40, "%s(%.4f %.2f) ", names[t], e, pk); }
+            quietFor(r);
+            if (!r.finite()) { allOk = false; std::snprintf(bad + std::strlen(bad), 40, "%s tail ", names[t]); }
+        }
+        CHECK(allOk, "the 11 filter types at 95%% resonance and 60%% drive stay finite, audible and below 0 dBFS %s", bad);
+        r.setP("fty16", 0.0f); r.setP("fres16", 0.0f); r.setP("fdrv16", 0.0f); r.setP("fty02", 0.0f);
+        r.setP("eq1ty02", 1.0f); r.setP("eq1fq02", 3000.0f); r.setP("eq1gn02", 12.0f); r.setP("eq1wd02", 1.0f);
+        const double peq = hit(r, 1, 8820); quietFor(r);
+        r.setP("eq1gn02", -18.0f); r.setP("eq2ty02", 4.0f); r.setP("eq2fq02", 300.0f);
+        const double ceq = hit(r, 1, 8820); quietFor(r);
+        CHECK(peq > dry * 1.2 && ceq < dry * 0.8, "EQ: +12 dB at 3 kHz louder (%.4f), -18 dB + HP 300 Hz quieter (%.4f) than flat (%.4f)", peq, ceq, dry);
+        for (int b = 1; b <= 4; ++b) { char id[16]; std::snprintf(id, sizeof id, "eq%dty16", b); r.setP(id, 0.0f); }
+        // LFO 1 -> Level, square, Trig: the level alternates between full and (1 - depth)
+        r.setP("lvl15", 1.0f); r.setP("l1wav15", 2.0f); r.setP("l1dst15", 2.0f); r.setP("l1dep15", 63.0f); r.setP("l1mod15", 1.0f);
+        r.setP("l1spd15", 32.0f); r.setP("l1mul15", 3.0f);   // 32 x 8 / 128 = 2 cycles per bar = 1 Hz at 120 BPM
+        r.clear(); r.run(44100, { noteOn(14, 120) });
+        const double a1 = rms(r, 4410, 17640), a2 = rms(r, 26460, 39690);
+        CHECK(r.finite() && a1 > a2 * 3.0, "LFO square -> Level at 1 Hz: first half-cycle %.4f, second %.4f", a1, a2);
+        quietFor(r);
+        r.setP("l1dst15", 0.0f);
+        r.clear(); r.run(44100, { noteOn(14, 120) });
+        const double b1 = rms(r, 4410, 17640), b2 = rms(r, 26460, 39690);
+        CHECK(b1 < b2 * 3.0, "LFO with Dest Off leaves the level alone (%.4f / %.4f)", b1, b2);
+        quietFor(r);
+        {   // LFO shapes and modes (unit)
+            tk::Lfo l; float v0 = l.advance(tk::lmFree, tk::lwTri, 1.0, 0.25, false);
+            tk::Lfo o; o.trig(tk::lmOne, tk::lwSaw, 0.0); float last = 0; for (int i = 0; i < 300; ++i) last = o.advance(tk::lmOne, tk::lwSaw, 1.0, 0.01, true);
+            CHECK(std::fabs(v0 - 1.0f) < 1e-4f && o.stopped, "LFO: triangle peaks at a quarter cycle, One mode stops after one cycle (%.2f, last %.2f)", v0, last);
+            tk::Lfo f; f.trig(tk::lmTrig, tk::lwSine, 0.0);
+            const float g0 = f.fadeGain(-0.5f); f.advance(tk::lmTrig, tk::lwSine, 1.0, 10.0, true);
+            CHECK(g0 == 0.0f && f.fadeGain(-0.5f) == 1.0f && f.fadeGain(0.5f) == 0.0f, "LFO fade: negative fades in, positive fades out");
+        }
+        // EDIT mirrors follow Cur Pad; CC 74 on channel 5 = Cutoff of pad 5; CC 102 = LFO 1 speed
+        r.setP("hold", 0.0f); r.setP("curInst", 3.0f); std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        r.setP("e_fcut", 500.0f); std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        CHECK(std::fabs(r.p.get(r.idx("fcut03")) - 500.0f) < 5.0f, "the EDIT mirror Cutoff edits pad 3 (%.0f Hz)", r.p.get(r.idx("fcut03")));
+        auto cc = [&](int ch, int n, int v) { mpc::MidiEvent e; e.data[0] = (uint8_t)(0xB0 | ch); e.data[1] = (uint8_t)n; e.data[2] = (uint8_t)v; e.size = 3; r.run(128, { e }); };
+        cc(4, 74, 0); cc(4, 102, 127); cc(4, 33, 127);
+        CHECK(r.p.get(r.idx("fcut05")) < 21.0f && r.p.get(r.idx("l1spd05")) > 62.0f && (int)r.p.get(r.idx("eq1ty05")) == 7,
+              "CC 74 / 102 / 33 on channel 5: Cutoff, LFO 1 Speed, EQ 1 Type of pad 5 (%.0f, %.0f, %d)", r.p.get(r.idx("fcut05")), r.p.get(r.idx("l1spd05")), (int)r.p.get(r.idx("eq1ty05")));
+        // kits keep the effects
+        r.setP("fty07", 7.0f); r.setP("l2dst07", 4.0f); r.setP("eq3gn07", -6.0f);
+        r.setP("kitBank", 9.0f); r.setP("kitProg", 9.0f); std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        r.p.saveKit(9, 9);
+        r.setP("fty07", 0.0f); r.setP("l2dst07", 0.0f); r.setP("eq3gn07", 0.0f);
+        r.p.loadKit(9, 9);
+        CHECK((int)r.p.get(r.idx("fty07")) == 7 && (int)r.p.get(r.idx("l2dst07")) == 4 && std::fabs(r.p.get(r.idx("eq3gn07")) + 6.0f) < 0.01f,
+              "a kit saves and loads the effect settings (filter, LFO dest, EQ gain)");
+        std::system("rm -rf '/home/claude/mpctakt/Content/Kits/Bank 009'");
+    }
+
+    { Rig r; settle();   // CPU 0.30: 16 instruments x 4 voices, each with Ladder + 4 EQ bands + 2 LFOs on cutoff / pan
+      for (int k = 0; k < 16; ++k)
+      {
+          char id[24]; auto S = [&](const char* f, float v) { std::snprintf(id, sizeof id, "%s%02d", f, k + 1); r.setP(id, v); };
+          S("smp", 15.0f); S("sus", 1.0f); S("fty", 7.0f); S("fcut", 1200.0f); S("fres", 50.0f); S("fdrv", 30.0f);
+          for (int b = 1; b <= 4; ++b) { char f[8]; std::snprintf(f, sizeof f, "eq%dty", b); S(f, 1.0f); std::snprintf(f, sizeof f, "eq%dgn", b); S(f, 3.0f); }
+          S("l1dst", 4.0f); S("l1dep", 40.0f); S("l2dst", 3.0f); S("l2dep", 30.0f); S("l2wav", 1.0f);
+      }
+      settle();
+      std::vector<mpc::MidiEvent> ev; for (int v = 0; v < 4; ++v) for (int k = 0; k < 16; ++k) ev.push_back(noteOn(k, 100, v));
+      r.run(128, ev);
+      auto t0 = std::chrono::steady_clock::now();
+      for (int i = 0; i < 300; ++i) r.run(128);
+      double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+      double per = ms / 300.0, budget = 128.0 / 44100.0 * 1000.0;
+      CHECK(r.finite() && per < budget * 0.5, "64 voices with every effect on: %.3f ms per 128-frame block = %.1f%% of the budget (desktop CPU)", per, 100 * per / budget); }
+
     { Rig r; settle();   // CPU: 16 x 4 voices of the long pad
       for (int k = 0; k < 16; ++k) { r.setP((std::string("smp") + (k < 9 ? "0" : "") + std::to_string(k + 1)).c_str(), 15.0f); r.setP((std::string("sus") + (k < 9 ? "0" : "") + std::to_string(k + 1)).c_str(), 1.0f); }
       settle();
