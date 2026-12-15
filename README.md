@@ -2,7 +2,7 @@
 
 Drum sampler plugin for Akai MPC standalone (target: MPC Live III), by transistor2441.
 
-**Status: PROTOTYPE 0.24** - 16 sample instruments, played by MIDI notes. Not the final product.
+**Status: PROTOTYPE 0.25** - 16 sample instruments, played by MIDI notes. Not the final product.
 
 ## What it does now
 - 16 instruments, 4 voices each, velocity, sample-accurate note-on.
@@ -71,6 +71,14 @@ file was loaded from) and the drives (`/media/*` on the MPC, `/Volumes/*` on a M
   all; projects and kits keep its full path.
 - Not yet: cold swap (prepare several changes, then apply), replacing several instruments at once, other formats than
   WAV, a search by similarity.
+
+## Function keys and sub-tabs (0.25)
+The 20 pages now sit on the MPC's six function keys; pressing a key again steps to its next page (sub-tabs):
+EDIT (EDIT, EDIT 2) · WAVE (WAVE, VOL ENV) · BROWSE (BROWSE, BROWSE 2) · KITS (KITS, MIDI, MAIN, DIAG) ·
+MIX (SAMPLE, LEVEL, PITCH, PAN, GAIN) · ROUTE (OUT, MUTE, SOLO, CHOKE, MONO).
+Built with the `"key"` page field of gen_ui from inMusic's SDK pull request #40 (Kamil Kisiel, "group ui.json pages
+onto one function key as sub-tabs"), applied to the local copy of the SDK 1.1 until it is merged. The Q-Links of each
+page follow it (Tab / SubTab).
 
 ## File formats (0.24)
 WAV (also ADPCM, A-law, mu-law... through dr_wav), AIFF / AIFC (8 to 32-bit, sowt, 32 / 64-bit float), FLAC, MP3 and

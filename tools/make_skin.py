@@ -490,10 +490,10 @@ QL_DEFAULT = ["Cur Inst", "Level", "Pitch", "Gain", "Pan", "Start", "End", "Mast
 
 def fill_qlinks(path, tui, idx):
     q = load_pairs(path)
-    names = [get(t, "tabName") for t in get(get(tui, "pageData"), "tabs")]
+    # (function key, sub-tab) -> page name (0.25: pages share function keys as sub-tabs)
+    names = {(get(t, "fnKeyIndex") + 1, get(t, "fnKeySubIndex") + 1): get(t, "tabName") for t in get(get(tui, "pageData"), "tabs")}
     for m in get(get(q, "Screen Mode Q-Links"), "map"):
-        tab = get(m, "Tab")
-        name = names[tab - 1] if 0 < tab <= len(names) else ""
+        name = names.get((get(m, "Tab"), get(m, "SubTab")), "")
         ql = get(m, "Q-Links")
         used = {v for _, v in ql if v >= 0}
         extra = [idx[n] for n in QL_EXTRA.get(name, QL_DEFAULT) if n in idx and idx[n] not in used]

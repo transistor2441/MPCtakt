@@ -4,6 +4,7 @@
   "pages": [
     {
       "name": "EDIT",
+      "key": "EDIT",
       "controls": [
         {
           "param": "Cur Inst",
@@ -77,7 +78,48 @@
       ]
     },
     {
+      "name": "EDIT 2",
+      "key": "EDIT",
+      "controls": [
+        {
+          "param": "Cur Inst",
+          "widget": "knob"
+        },
+        {
+          "param": "Choke",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mono",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Gain",
+          "widget": "knob"
+        },
+        {
+          "param": "A Curve",
+          "widget": "knob"
+        },
+        {
+          "param": "D Curve",
+          "widget": "knob"
+        },
+        {
+          "param": "R Curve",
+          "widget": "knob"
+        },
+        {
+          "param": "Sus Time",
+          "widget": "knob"
+        }
+      ]
+    },
+    {
       "name": "WAVE",
+      "key": "WAVE",
       "controls": [
         {
           "widget": "empty"
@@ -141,6 +183,7 @@
     },
     {
       "name": "VOL ENV",
+      "key": "WAVE",
       "controls": [
         {
           "widget": "empty"
@@ -202,6 +245,7 @@
     },
     {
       "name": "BROWSE",
+      "key": "BROWSE",
       "controls": [
         {
           "widget": "empty"
@@ -263,6 +307,7 @@
     },
     {
       "name": "BROWSE 2",
+      "key": "BROWSE",
       "controls": [
         {
           "widget": "empty"
@@ -323,7 +368,132 @@
       ]
     },
     {
+      "name": "KITS",
+      "key": "KITS",
+      "controls": [
+        {
+          "param": "Kit Bank",
+          "widget": "knob"
+        },
+        {
+          "param": "Kit Prog",
+          "widget": "knob"
+        },
+        {
+          "param": "Load Kit",
+          "widget": "switch"
+        },
+        {
+          "param": "Save Kit",
+          "widget": "switch"
+        },
+        {
+          "param": "PC Rx",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Bank CC",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Kit State",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Auto Load",
+          "widget": "switch"
+        }
+      ]
+    },
+    {
+      "name": "MIDI",
+      "key": "KITS",
+      "controls": [
+        {
+          "param": "CC Rx",
+          "widget": "switch"
+        },
+        {
+          "param": "CC Target",
+          "widget": "switch"
+        },
+        {
+          "param": "MIDI Learn",
+          "widget": "switch"
+        },
+        {
+          "param": "Clear Learn",
+          "widget": "switch"
+        }
+      ]
+    },
+    {
+      "name": "MAIN",
+      "key": "KITS",
+      "controls": [
+        {
+          "param": "Proto",
+          "widget": "knob"
+        },
+        {
+          "param": "Base Note",
+          "widget": "knob"
+        },
+        {
+          "param": "Learn Base",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Master",
+          "widget": "knob"
+        },
+        {
+          "param": "Sync",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Samples",
+          "widget": "knob"
+        },
+        {
+          "param": "Follow",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Hold (s)",
+          "widget": "knob"
+        },
+        {
+          "param": "Align",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Sel Notes",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Pad Rule",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Redraw",
+          "widget": "knob",
+          "overlay": "menu"
+        }
+      ]
+    },
+    {
       "name": "DIAG",
+      "key": "KITS",
       "controls": [
         {
           "param": "Last Sel",
@@ -385,167 +555,8 @@
       ]
     },
     {
-      "name": "EDIT 2",
-      "controls": [
-        {
-          "param": "Cur Inst",
-          "widget": "knob"
-        },
-        {
-          "param": "Choke",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Mono",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Gain",
-          "widget": "knob"
-        },
-        {
-          "param": "A Curve",
-          "widget": "knob"
-        },
-        {
-          "param": "D Curve",
-          "widget": "knob"
-        },
-        {
-          "param": "R Curve",
-          "widget": "knob"
-        },
-        {
-          "param": "Sus Time",
-          "widget": "knob"
-        }
-      ]
-    },
-    {
-      "name": "MAIN",
-      "controls": [
-        {
-          "param": "Proto",
-          "widget": "knob"
-        },
-        {
-          "param": "Base Note",
-          "widget": "knob"
-        },
-        {
-          "param": "Learn Base",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Master",
-          "widget": "knob"
-        },
-        {
-          "param": "Sync",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Samples",
-          "widget": "knob"
-        },
-        {
-          "param": "Follow",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Hold (s)",
-          "widget": "knob"
-        },
-        {
-          "param": "Align",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Sel Notes",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Pad Rule",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Redraw",
-          "widget": "knob",
-          "overlay": "menu"
-        }
-      ]
-    },
-    {
-      "name": "KITS",
-      "controls": [
-        {
-          "param": "Kit Bank",
-          "widget": "knob"
-        },
-        {
-          "param": "Kit Prog",
-          "widget": "knob"
-        },
-        {
-          "param": "Load Kit",
-          "widget": "switch"
-        },
-        {
-          "param": "Save Kit",
-          "widget": "switch"
-        },
-        {
-          "param": "PC Rx",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Bank CC",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Kit State",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Auto Load",
-          "widget": "switch"
-        }
-      ]
-    },
-    {
-      "name": "MIDI",
-      "controls": [
-        {
-          "param": "CC Rx",
-          "widget": "switch"
-        },
-        {
-          "param": "CC Target",
-          "widget": "switch"
-        },
-        {
-          "param": "MIDI Learn",
-          "widget": "switch"
-        },
-        {
-          "param": "Clear Learn",
-          "widget": "switch"
-        }
-      ]
-    },
-    {
       "name": "SAMPLE",
+      "key": "MIX",
       "controls": [
         {
           "param": "Sample 01",
@@ -615,6 +626,7 @@
     },
     {
       "name": "LEVEL",
+      "key": "MIX",
       "controls": [
         {
           "param": "Level 01",
@@ -684,6 +696,7 @@
     },
     {
       "name": "PITCH",
+      "key": "MIX",
       "controls": [
         {
           "param": "Pitch 01",
@@ -752,7 +765,148 @@
       ]
     },
     {
+      "name": "PAN",
+      "key": "MIX",
+      "controls": [
+        {
+          "param": "Pan 01",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 02",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 03",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 04",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 05",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 06",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 07",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 08",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 09",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 10",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 11",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 12",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 13",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 14",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 15",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 16",
+          "widget": "knob"
+        }
+      ]
+    },
+    {
+      "name": "GAIN",
+      "key": "MIX",
+      "controls": [
+        {
+          "param": "Gain 01",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 02",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 03",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 04",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 05",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 06",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 07",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 08",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 09",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 10",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 11",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 12",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 13",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 14",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 15",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 16",
+          "widget": "knob"
+        }
+      ]
+    },
+    {
       "name": "OUT",
+      "key": "ROUTE",
       "controls": [
         {
           "param": "Out 01",
@@ -837,76 +991,8 @@
       ]
     },
     {
-      "name": "PAN",
-      "controls": [
-        {
-          "param": "Pan 01",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 02",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 03",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 04",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 05",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 06",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 07",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 08",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 09",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 10",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 11",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 12",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 13",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 14",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 15",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 16",
-          "widget": "knob"
-        }
-      ]
-    },
-    {
       "name": "MUTE",
+      "key": "ROUTE",
       "controls": [
         {
           "param": "Mute 01",
@@ -992,6 +1078,7 @@
     },
     {
       "name": "SOLO",
+      "key": "ROUTE",
       "controls": [
         {
           "param": "Solo 01",
@@ -1077,6 +1164,7 @@
     },
     {
       "name": "CHOKE",
+      "key": "ROUTE",
       "controls": [
         {
           "param": "Choke 01",
@@ -1162,6 +1250,7 @@
     },
     {
       "name": "MONO",
+      "key": "ROUTE",
       "controls": [
         {
           "param": "Mono 01",
@@ -1242,75 +1331,6 @@
           "param": "Mono 16",
           "widget": "knob",
           "overlay": "menu"
-        }
-      ]
-    },
-    {
-      "name": "GAIN",
-      "controls": [
-        {
-          "param": "Gain 01",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 02",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 03",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 04",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 05",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 06",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 07",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 08",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 09",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 10",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 11",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 12",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 13",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 14",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 15",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 16",
-          "widget": "knob"
         }
       ]
     }
