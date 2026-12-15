@@ -239,7 +239,7 @@ def make_pngs(out):
            (30, "Choke"), (31, "Mono")]
     im = Image.new("RGBA", (1200, 356), (0x23, 0x23, 0x26, 0xff))
     d = ImageDraw.Draw(im)
-    d.text((16, 10), "CC table (Channel: MIDI channel n = instrument n;  Cur Inst: the instrument shown by EDIT)", fill=TXT, font=font(19))
+    d.text((16, 10), "CC table (Channel: MIDI channel n = instrument n;  Cur Pad: the pad shown by EDIT)", fill=TXT, font=font(19))
     for i, (cc, nm) in enumerate(tab):
         col, row = i // 6, i % 6
         x, y = 16 + col * 296, 52 + row * 48
@@ -571,6 +571,21 @@ def main():
                 comps.append(P(label("learn info", "Value", prm("Learn Info"), rect(40, 200, 1200, 50), 34.0, "ffffffff")))
                 comps.append(P(image("cc table", "0", rect(40, 262, 1200, 356), "tk_cctable.png")))
                 done.append("MIDI +2")
+        # 0.27: action buttons are push buttons: ResetOnGestureEnd puts them back to off when the finger lifts
+        # (the plugin acts on the press; see PushBtn in MPCtakt.cpp)
+        push = {prm(n) for n in ("Load Kit", "Save Kit", "MIDI Learn", "Clear Learn", "Up", "Open", "Load", "Fav", "Clear")}
+        npush = 0
+        for t in tabs:
+            for e in get(get(t, "componentDefinition"), "componentsData"):
+                try:
+                    m = get(get(e, "handle remapping"), "map")
+                except KeyError:
+                    continue
+                for i, kv in enumerate(m):
+                    v = get(kv, "value")
+                    if v in push:
+                        set_(kv, "value", "ResetOnGestureEnd/" + v); npush += 1
+        done.append("push buttons %d" % npush)
         # knobBrowse = knobUni whose Enter (data-wheel push) toggles Brw Enter instead of opening the knob overlay
         defs = get(get(get(tui, "pageData"), "componentDefinitions"), "localComponentDefinitions")
         if not any(get(d, "key") == "knobBrowse" for d in defs):

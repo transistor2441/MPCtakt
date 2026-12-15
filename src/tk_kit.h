@@ -81,7 +81,7 @@ private:
     }
     bool value(Json& v, int depth)
     {
-        if (depth > 32 || p_ >= e_) return false;
+        if (depth > 96 || p_ >= e_) return false;
         const char c = *p_;
         if (c == '{')
         {

@@ -29,6 +29,13 @@
 #include "third_party/dr_wav.h"
 #define STB_VORBIS_NO_PUSHDATA_API
 #include "third_party/stb_vorbis.c"
+// stb_image only for its zlib inflater (MPC program files, .xpm, are gzip): no image format is compiled in
+#define STB_IMAGE_IMPLEMENTATION
+#define STBI_ONLY_PNG
+#define STBI_NO_STDIO
+#define STBI_NO_LINEAR
+#define STBI_NO_HDR
+#include "third_party/stb_image.h"
 #if defined(__GNUC__)
 #pragma GCC diagnostic pop
 #endif
@@ -112,6 +119,26 @@ bool decodeOgg(const std::string& path, dsp::WavData& out, double maxSec)
     if (total == 0 || ch < 1) return false;
     out.sampleRate = rate;
     deinterleave(all.data(), total, ch, out);
+    return true;
+}
+
+bool gunzipFile(const std::string& path, std::string& out)
+{
+    FILE* f = std::fopen(path.c_str(), "rb"); if (!f) return false;
+    std::vector<unsigned char> d; unsigned char buf[65536]; size_t r;
+    while ((r = std::fread(buf, 1, sizeof buf, f)) > 0) { d.insert(d.end(), buf, buf + r); if (d.size() > (64u << 20)) break; }
+    std::fclose(f);
+    if (d.size() < 18 || d[0] != 0x1f || d[1] != 0x8b || d[2] != 8) return false;
+    const int flg = d[3]; size_t p = 10;
+    if (flg & 4) { if (p + 2 > d.size()) return false; p += 2 + (size_t)(d[p] | (d[p + 1] << 8)); }
+    if (flg & 8) { while (p < d.size() && d[p]) ++p; ++p; }
+    if (flg & 16) { while (p < d.size() && d[p]) ++p; ++p; }
+    if (flg & 2) p += 2;
+    if (p >= d.size()) return false;
+    int len = 0;
+    char* x = stbi_zlib_decode_noheader_malloc((const char*)d.data() + p, (int)(d.size() - p), &len);
+    if (!x) return false;
+    out.assign(x, (size_t)len); STBI_FREE(x);
     return true;
 }
 

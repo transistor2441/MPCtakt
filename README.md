@@ -83,6 +83,18 @@ file was loaded from) and the drives (`/media/*` on the MPC, `/Volumes/*` on a M
 - **BROWSE**: Browse is the only control of the page that takes the data wheel; **Clear** (in place of Open) leaves
   the current pad without sample. Cur Inst shows `-` when its pad has no sample. Page BROWSE 2 removed (its code stays).
 
+## 0.27
+- **MPC program import (.xpm)**: the browser lists `.xpm` files; selecting one shows how many pads it holds, **Load**
+  (or the wheel push) puts pads A01..A16 into the 16 instruments: sample, tune (coarse + fine), volume (as Gain), pan,
+  start / end, reverse, one shot / gate, mono / poly, mute group (as Choke). Envelopes, filters and the other banks of
+  the program are not read; the other settings go back to their defaults. Samples are looked for next to the .xpm, in
+  `<program>_[ProgramData]`, in a `*_[ProjectData]` folder next to it (or one level up), then in the samples folder.
+  Save Kit keeps the result as an MPCtakt kit. MPC 3 programs (gzip + json) and MPC 2 programs (xml) are read.
+- **Cur Pad** (was Cur Inst): shows `Pad 01`..`Pad 16` only; the sample's name is on the Inst Name line.
+- **Push buttons**: Load Kit, Save Kit, MIDI Learn, Clear Learn, Up, Load, Fav, Clear act once per press and go back
+  to off when the finger lifts (skin `ResetOnGestureEnd`). A button left on for more than 1.5 s (Q-Link, automation,
+  an older skin) still acts when it is turned off again, so no press is lost.
+
 ## Function keys and sub-tabs (0.25)
 The 20 pages now sit on the MPC's six function keys; pressing a key again steps to its next page (sub-tabs):
 EDIT (EDIT, EDIT 2) · WAVE (WAVE, VOL ENV) · BROWSE · KITS (KITS, MIDI, MAIN, DIAG) ·

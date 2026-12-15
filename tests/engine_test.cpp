@@ -497,7 +497,7 @@ int main()
       auto txtOf = [&](const char* id) { std::string t; r.p.formatValue(r.idx(id), 0.0f, t); return std::atoi(t.c_str()); };
       const std::string dir = "/tmp/claude-0/s/866800534107/scratchpad/kits_test";
       std::system(("rm -rf '" + dir + "'").c_str());
-      auto press = [&](const char* id) { r.setP(id, G(id) >= 0.5f ? 0.0f : 1.0f); };   // a toggle button: every change counts
+      auto press = [&](const char* id) { r.setP(id, 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(120)); r.setP(id, 0.0f); std::this_thread::sleep_for(std::chrono::milliseconds(60)); };   // 0.27: push button
       r.setP("autoLoad", 0.0f);
       r.p.setKitsDirForTest(dir); w();
       r.setP("pit03", 5.0f); r.setP("smp03", 7.0f); r.setP("sust03", 250.0f); r.setP("mode03", 1.0f); r.setP("rev03", 1.0f); w(); w();
@@ -582,7 +582,7 @@ int main()
     { Rig r; settle();   // 0.19: MIDI CC table, CC Target, MIDI Learn, learnt CCs saved with the project
       auto w = [&] { std::this_thread::sleep_for(std::chrono::milliseconds(60)); };
       auto G = [&](const char* id) { return r.p.get(r.idx(id)); };
-      auto press = [&](const char* id) { r.setP(id, G(id) >= 0.5f ? 0.0f : 1.0f); };
+      auto press = [&](const char* id) { r.setP(id, 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(120)); r.setP(id, 0.0f); std::this_thread::sleep_for(std::chrono::milliseconds(60)); };   // 0.27: push button
       auto cc = [&](int ch, int n, int v) { mpc::MidiEvent e; e.data[0] = (uint8_t)(0xB0 | ch); e.data[1] = (uint8_t)n; e.data[2] = (uint8_t)v; e.size = 3; r.run(128, { e }); };
       cc(1, 18, 127); cc(0, 7, 0); cc(2, 14, 9);
       CHECK(std::fabs(G("pit02") - 24.0f) < 0.01f && G("lvl01") < 0.001f && (int)G("smp03") == 9, "CC table on the channel's instrument: CC18 ch2 -> Pitch 02 +24, CC7 ch1 -> Level 01, CC14 ch3 -> Sample 03 = 9");
@@ -615,7 +615,7 @@ int main()
     { Rig r; settle();   // 0.20 / 0.21: browser (list, "..", Browse knob, touch, preview, Load, Pad Load, places, favourites)
       auto w = [&] { std::this_thread::sleep_for(std::chrono::milliseconds(60)); };
       auto G = [&](const char* id) { return r.p.get(r.idx(id)); };
-      auto press = [&](const char* id) { r.setP(id, G(id) >= 0.5f ? 0.0f : 1.0f); };
+      auto press = [&](const char* id) { r.setP(id, 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(120)); r.setP(id, 0.0f); std::this_thread::sleep_for(std::chrono::milliseconds(60)); };   // 0.27: push button
       auto txt = [&](const char* id) { std::string t; r.p.formatValue(r.idx(id), G(id), t); return t; };
       auto tap = [&](const char* x, const char* y, int row, int rows) { r.setP(x, 0.5f); r.setP(y, 1.0f - ((float)row + 0.5f) / (float)rows); w(); r.setP(x, 0.0f); r.setP(y, 0.0f); w(); };
       std::system("rm -f /home/claude/mpctakt/Content/browser.json");
@@ -674,9 +674,9 @@ int main()
       CHECK(txt("brpath") == ext, "the UP button goes to the parent folder (%s)", txt("brpath").c_str());
       tap("tpx", "tpy", 1, 8);
       // the data-wheel push on Browse: a folder opens, a file is loaded into Cur Inst
-      { press("brup"); w(); r.setP("brknob", G("brknob") + 1.0f); w(); r.setP("curInst", 9.0f); w(); w(); press("brenter"); w(); w();
+      { press("brup"); w(); r.setP("brknob", G("brknob") + 1.0f); w(); r.setP("curInst", 9.0f); w(); w(); r.setP("brenter", G("brenter") >= 0.5f ? 0.0f : 1.0f); w(); w();
         CHECK((int)G("smp09") >= 17, "wheel push on a file loads it into Cur Inst (%d)", (int)G("smp09"));
-        r.setP("brknob", G("brknob") - 1.0f); w(); press("brenter"); w();
+        r.setP("brknob", G("brknob") - 1.0f); w(); r.setP("brenter", G("brenter") >= 0.5f ? 0.0f : 1.0f); w();
         CHECK(txt("brpath").find("/Sub") != std::string::npos, "wheel push on a folder opens it (%s)", txt("brpath").c_str()); }
       std::string cfg; tk::readFile("/home/claude/mpctakt/Content/browser.json", cfg);
       CHECK(cfg.find(ext + "/Sub") != std::string::npos, "favourites and the last folder are kept in Content/browser.json");
@@ -728,7 +728,7 @@ int main()
       r.setP("hold", 0.0f); r.setP("curInst", 4.0f); w(); w();
       r.setP("tlx", 0.5f); r.setP("tly", 1.0f - ((float)row + 0.5f) / 8.0f); w(); r.setP("tlx", 0.0f); r.setP("tly", 0.0f); w(); w();
       CHECK(txt("brinfo").find("FLAC") == 0, "the info names the format (%s)", txt("brinfo").c_str());
-      r.setP("brload", G("brload") >= 0.5f ? 0.0f : 1.0f); w(); w(); w();
+      r.setP("brload", 1.0f); w(); r.setP("brload", 0.0f); w(); w();
       std::string nm; r.p.formatValue(r.idx("instname"), 0.0f, nm);
       r.clear(); r.run(4410, { noteOn(3, 127) });
       CHECK(nm == "04   x" && r.peak(0, 4410) > 0.01f, "a FLAC file plays on instrument 4 (%s, %.3f)", nm.c_str(), r.peak(0, 4410));
@@ -749,9 +749,9 @@ int main()
       CHECK(mid > rest + 0.02f && emid > 0.02f, "playhead moves while the pad plays (WAVE %.3f -> %.3f, VOL ENV %.3f)", rest, mid, emid);
       r.run(4410 * 2); w();
       CHECK(G("wplay") > mid, "and goes on (%.3f)", G("wplay"));
-      r.setP("brclear", G("brclear") >= 0.5f ? 0.0f : 1.0f); w(); w();
+      r.setP("brclear", 1.0f); w(); r.setP("brclear", 0.0f); w(); w();
       std::string t; r.p.formatValue(r.idx("curInst"), 16.0f, t);
-      CHECK((int)G("smp16") == 0 && t == "16 -", "Clear empties the current pad, Cur Inst says so (%s)", t.c_str()); }
+      CHECK((int)G("smp16") == 0 && t == "Pad 16", "Clear empties the current pad, Cur Pad shows the pad (%s)", t.c_str()); }
 
     { Rig r; settle();   // Reverse on page ENV: the sound as played (the kick's attack is at the right of the file)
       auto w = [&] { std::this_thread::sleep_for(std::chrono::milliseconds(60)); };
@@ -770,6 +770,40 @@ int main()
       for (int m = 0; m < 5; ++m) { r.setP("sync", (float)m); r.run(128, { noteOn(m, 100) }); std::this_thread::sleep_for(std::chrono::milliseconds(400)); }
       CHECK(r.finite(), "Sync modes 0..4 are stable"); }
 
+
+    { Rig r; settle();   // 0.27: MPC drum program import (.xpm, gzip + json)
+      std::system("rm -rf /tmp/xpmt && mkdir -p '/tmp/xpmt/Tuned_[ProgramData]' && cp /home/claude/mpctakt/tests/xpm/Tuned.xpm /tmp/xpmt/ && "
+                  "cp /home/claude/mpctakt/tests/formats/ad.wav /home/claude/mpctakt/tests/formats/st48.wav '/tmp/xpmt/Tuned_[ProgramData]/'");
+      std::vector<tk::XpmPad> pads; std::string name;
+      CHECK(tk::readXpm("/home/claude/mpctakt/tests/xpm/Test DrumKit MPCtakt 001.xpm", pads, name) && pads.size() == 16
+            && pads[0].file == "ApocalyptoEDM_Kick_12_SP.wav" && pads[15].file == "VEE FX 044.wav" && name == "Test DrumKit MPCtakt 001",
+            "the MPC 3.10 program is read: '%s', pad 1 %s, pad 16 %s", name.c_str(), pads.empty() ? "" : pads[0].file.c_str(), pads.size() < 16 ? "" : pads[15].file.c_str());
+      int nf = 0, nt = 0;
+      const KitState st = r.p.importXpm("/tmp/xpmt/Tuned.xpm", &nf, &nt);
+      std::this_thread::sleep_for(std::chrono::milliseconds(300));
+      auto G = [&](const char* id) { return r.p.get(r.idx(id)); };
+      CHECK(st == ksMissing && nf == 15 && nt == 16, "import: 15 of 16 samples found in <program>_[ProgramData] (state %d, %d/%d)", (int)st, nf, nt);
+      CHECK(G("smp01") > 0.5f && G("smp03") > 0.5f && G("smp02") < 0.5f, "pads 1 and 3 have their sample, pad 2 (missing file) none");
+      CHECK(std::fabs(G("pit01") - 3.5f) < 0.06f, "tune: coarse 3 + fine 50 = +3.5 st (%.2f)", G("pit01"));
+      CHECK(std::fabs(G("pan01") + 0.5f) < 0.02f, "pan 0.25 -> -0.5 (%.2f)", G("pan01"));
+      CHECK(std::fabs(G("gain01") + 6.02f) < 0.1f, "volume x0.5 -> Gain -6 dB (%.2f)", G("gain01"));
+      CHECK(G("rev01") > 0.5f && G("sta01") > 0.99f && G("end01") > 0.03f && G("end01") < 0.4f, "reverse, start frame 1000: Start %.2f End %.2f", G("sta01"), G("end01"));
+      CHECK((int)G("choke01") == 2 && G("mono01") < 0.5f && (int)G("mode01") == 1, "mute group 2 -> choke 2, poly, gate (%d %.0f %d)", (int)G("choke01"), G("mono01"), (int)G("mode01"));
+      CHECK(G("rev03") < 0.5f && G("sta03") < 0.01f && G("end03") > 0.99f && G("mono03") > 0.5f, "pad 3: defaults of the program (mono, forward, whole file)");
+      r.setP("rev03", 0.0f); r.run(4410, { noteOn(2, 127) });
+      CHECK(r.peak(0, 4410) > 0.01f && r.finite(), "an imported pad plays (%.3f)", r.peak(0, 4410));
+      std::system("rm -rf /tmp/xpmt"); }
+
+    { Rig r; settle();   // 0.27: push buttons; a button left on for more than 1.5 s (old skin, Q-Link) still acts when turned off
+      auto G = [&](const char* id) { return r.p.get(r.idx(id)); };
+      auto w = [] { std::this_thread::sleep_for(std::chrono::milliseconds(120)); };
+      r.setP("curInst", 5.0f); r.setP("smp05", 3.0f); w(); w();
+      r.setP("brclear", 1.0f); w(); w();
+      CHECK((int)G("smp05") == 0, "Clear acts on the press");
+      r.setP("smp05", 3.0f); w(); r.setP("brclear", 0.0f); w(); w();
+      CHECK((int)G("smp05") == 3, "the quick release does nothing");
+      r.setP("brclear", 1.0f); w(); r.setP("smp05", 4.0f); std::this_thread::sleep_for(std::chrono::milliseconds(1700)); r.setP("brclear", 0.0f); w(); w();
+      CHECK((int)G("smp05") == 0, "a release after 1.5 s acts (latching switch)"); }
     { Rig r; settle();   // CPU: 16 x 4 voices of the long pad
       for (int k = 0; k < 16; ++k) { r.setP((std::string("smp") + (k < 9 ? "0" : "") + std::to_string(k + 1)).c_str(), 15.0f); r.setP((std::string("sus") + (k < 9 ? "0" : "") + std::to_string(k + 1)).c_str(), 1.0f); }
       settle();

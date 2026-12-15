@@ -25,6 +25,7 @@
 #include "tk_env.h"
 #include "tk_kit.h"
 #include "tk_audio.h"
+#include "tk_xpm.h"
 #include "dsp/wav.h"
 #include "../common/mpctakt_bus.h"
 
@@ -299,7 +300,7 @@ public:
             }
 
         {
-            addParam(mpc::intParam("curInst", "Cur Inst", 1, kInst, 1));
+            addParam(mpc::intParam("curInst", "Cur Pad", 1, kInst, 1));   // 0.27: was "Cur Inst" (same id, states keep it)
             for (int pg = 0; pg < kNumPages; ++pg)
             {
                 char id[24]; std::snprintf(id, sizeof id, "e_%s", kPageId[pg]);
@@ -324,7 +325,7 @@ public:
             { mpc::Param q = mpc::intParam("pressCnt",  "Pressure",  0, 9999, 0); q.automatable = false; addParam(q); }
             addParam(mpc::choiceParam("selNotes", "Sel Notes", {"Off", "On"}, 1));
             { mpc::Param q = mpc::intParam("onTick", "On Tick", 0, 9999, 0); q.automatable = false; addParam(q); }
-            { mpc::Param q = mpc::choiceParam("lastWhy", "Last Sel", {"-", "Stopped", "Ofs 0", "Pressure", "Sel Note", "Flag", "Always", "Cur Inst", "Release"}, 0); q.automatable = false; addParam(q); }
+            { mpc::Param q = mpc::choiceParam("lastWhy", "Last Sel", {"-", "Stopped", "Ofs 0", "Pressure", "Sel Note", "Flag", "Always", "Cur Pad", "Release"}, 0); q.automatable = false; addParam(q); }
             addParam(mpc::choiceParam("padRule", "Pad Rule", {"Fast", "Safe"}, 1));
             { mpc::Param q = mpc::intParam("tickDist", "Tick Dist", 0, 9999, 9999); q.automatable = false; addParam(q); }
             { mpc::Param q = mpc::intParam("offZero",  "Off0 Play", 0, 9999, 0); q.automatable = false; addParam(q); }
@@ -437,7 +438,7 @@ public:
             addParam(mpc::choiceParam("autoLoad", "Auto Load", {"Off", "On"}, 1));
             disp(mpc::intParam("kitName", "Kit Name", 0, 128 * 129, 1));
             addParam(mpc::choiceParam("ccRx", "CC Rx", {"Off", "On"}, 1));
-            addParam(mpc::choiceParam("ccTarget", "CC Target", {"Channel", "Cur Inst"}, 0));
+            addParam(mpc::choiceParam("ccTarget", "CC Target", {"Channel", "Cur Pad"}, 0));
             addParam(mpc::boolParam("midiLearn", "MIDI Learn", false));
             addParam(mpc::boolParam("learnClr", "Clear Learn", false));
             disp(mpc::intParam("learnInfo", "Learn Info", 0, 100000, 0));
@@ -756,10 +757,8 @@ public:
         if (index == kCurInst)
         {
             const int ci = std::min(std::max((int)std::lround(plain) - 1, 0), kInst - 1);
-            const int k = (int)std::lround(get(pidx(pSample, ci)));
             char b[32];
-            if (k >= 1 && k <= (int)names_.size()) std::snprintf(b, sizeof b, "%02d %.5s", ci + 1, stripNumber(names_[(size_t)k - 1]).c_str());
-            else                                   std::snprintf(b, sizeof b, "%02d -", ci + 1);
+            std::snprintf(b, sizeof b, "Pad %02d", ci + 1);   // 0.27: the pad only (the sample is shown by Inst Name)
             out = b; return true;
         }
         if (index > kEditBase && index < kSync)
@@ -1030,7 +1029,8 @@ private:
     // data wheel) moves one line per step and plays the file once it rests. Load puts the file into Cur Inst; with Pad
     // Load On, the next pad hit after a new selection loads the file into that pad instead of playing (then the pad plays
     // normally). Favourites, recent folders and the last folder are kept in Content/browser.json.
-    static bool isWav(const std::string& n) { return tk::isAudioFile(n); }   // 0.24: every format MPCtakt reads
+    static bool isWav(const std::string& n) { return tk::isAudioFile(n) || isXpm(n); }   // 0.24: every format; 0.27: MPC programs
+    static bool isXpm(const std::string& n) { return tk::extOf(n) == "xpm"; }
     static std::string baseName(const std::string& p) { const size_t k = p.find_last_of('/'); return k == std::string::npos ? p : p.substr(k + 1); }
     static std::string parentOf(const std::string& p) { const size_t k = p.find_last_of('/'); return (k == std::string::npos || k == 0) ? std::string() : p.substr(0, k); }
     static bool isDir(const std::string& p)
@@ -1166,6 +1166,16 @@ private:
     void brwPreview()
     {
         BrwEntry e; if (!brwSelected(e) || e.dir) return;
+        if (isXpm(e.name))   // an MPC program: what it holds; Load (or the wheel push) imports it as the kit
+        {
+            std::vector<tk::XpmPad> pads; std::string name; int n = 0;
+            const bool ok = tk::readXpm(e.path, pads, name, 0);
+            for (const auto& p : pads) n += !p.file.empty();
+            { std::lock_guard<std::mutex> l(brwMx_); char b[96]; std::snprintf(b, sizeof b, ok ? "MPC program: %d pads, Load = import" : "not a readable MPC program", n); brwInfo_ = b; }
+            padLoadArmed_.store(false);
+            brwShow(false);
+            return;
+        }
         std::string info;
         Sample* s = loadFile(e.path, kPrevMaxSec, &info);
         { std::lock_guard<std::mutex> l(brwMx_); brwInfo_ = s ? info : std::string("cannot read this file"); }
@@ -1200,6 +1210,17 @@ private:
     void brwLoadInto(int inst)
     {
         BrwEntry e; if (!brwSelected(e) || e.dir) return;
+        if (isXpm(e.name))   // 0.27: the whole program becomes the kit (pads A01..A16)
+        {
+            int nf = 0, nt = 0;
+            const KitState st = importXpm(e.path, &nf, &nt);
+            { std::lock_guard<std::mutex> l(brwMx_); char b[96];
+              if (st == ksBadFile) std::snprintf(b, sizeof b, "not a readable MPC program");
+              else std::snprintf(b, sizeof b, "imported: %d of %d samples found", nf, nt);
+              brwInfo_ = b; }
+            brwShow(false);
+            return;
+        }
         const int k = addSamplePath(e.path);
         if (k <= 0) { std::lock_guard<std::mutex> l(brwMx_); brwInfo_ = "list of samples full (127)"; brwShow(false); return; }
         set(gSamples, (float)files_.size());
@@ -1233,15 +1254,14 @@ private:
         const float b[6] = { get(kBrwUp), get(kBrwOpen), get(kBrwLoad), get(kBrwFav), get(kBrwEnter), get(kBrwClear) };
         const int knob = (int)std::lround(get(kBrwKnob));
         if (stateLoaded_.load(std::memory_order_acquire) || !brwBaseline_)
-        { brwBaseline_ = true; for (int q = 0; q < 6; ++q) brwBtn_[q] = b[q]; brwKnobLast_ = knob; return; }
-        if (b[0] != brwBtn_[0]) { brwBtn_[0] = b[0]; brwUp(); }
-        if (b[1] != brwBtn_[1]) { brwBtn_[1] = b[1]; brwOpen(); }
-        if (b[2] != brwBtn_[2]) { brwBtn_[2] = b[2]; brwLoadInto(std::min(std::max(curInst_.load(), 0), kInst - 1)); }
-        if (b[3] != brwBtn_[3]) { brwBtn_[3] = b[3]; brwToggleFav(); }
-        if (b[4] != brwBtn_[4]) { brwBtn_[4] = b[4]; brwOpen(); }   // data-wheel push
-        if (b[5] != brwBtn_[5])   // 0.26: Clear: the current pad without sample
+        { brwBaseline_ = true; for (int q = 0; q < 6; ++q) { brwBtn_[q] = b[q]; brwPb_[q].last = b[q]; } brwKnobLast_ = knob; return; }
+        if (pushed(brwPb_[0], b[0])) brwUp();
+        if (pushed(brwPb_[1], b[1])) brwOpen();
+        if (pushed(brwPb_[2], b[2])) brwLoadInto(std::min(std::max(curInst_.load(), 0), kInst - 1));
+        if (pushed(brwPb_[3], b[3])) brwToggleFav();
+        if (b[4] != brwBtn_[4]) { brwBtn_[4] = b[4]; brwOpen(); }   // data-wheel push: the MPC flips it, every change counts
+        if (pushed(brwPb_[5], b[5]))   // 0.26: Clear: the current pad without sample
         {
-            brwBtn_[5] = b[5];
             const int ci = std::min(std::max(curInst_.load(), 0), kInst - 1);
             set(pidx(pSample, ci), 0.0f); notifyHostParameterChanged(pidx(pSample, ci));
             { std::lock_guard<std::mutex> l(brwMx_); char t[48]; std::snprintf(t, sizeof t, "pad %02d cleared", ci + 1); brwInfo_ = t; }
@@ -1395,17 +1415,16 @@ private:
     {
         const float bl = get(kLearn), bc = get(kLearnClr);
         if (stateLoaded_.load(std::memory_order_acquire) || !learnBaseline_)
-        { learnBaseline_ = true; lastLearnBtn_[0] = bl; lastLearnBtn_[1] = bc; return; }
-        if (bc != lastLearnBtn_[1])
+        { learnBaseline_ = true; lastLearnBtn_[0] = bl; lastLearnBtn_[1] = bc; learnPb_[0].last = bl; learnPb_[1].last = bc; return; }
+        lastLearnBtn_[0] = bl; lastLearnBtn_[1] = bc;
+        if (pushed(learnPb_[1], bc))
         {
-            lastLearnBtn_[1] = bc;
             for (auto& m : ccMap_) m.store(kNoParam);
             learnArmed_.store(false);
             setLearnText("Learn cleared");
         }
-        if (bl != lastLearnBtn_[0])
+        if (pushed(learnPb_[0], bl))
         {
-            lastLearnBtn_[0] = bl;
             const bool arm = !learnArmed_.load();
             learnArmed_.store(arm);
             lastTouched_.store(kNoParam); pendingCc_ = -1; learnCcCount_ = ccEventCount_.load();
@@ -1489,7 +1508,7 @@ private:
         // A project / preset was just loaded: its values are the new reference, nothing is triggered by them.
         if (stateLoaded_.load(std::memory_order_acquire) || !kitBaseline_)
         {
-            kitBaseline_ = true; lastBtn_[0] = btnLoad; lastBtn_[1] = btnSave; lastSel_ = (bank << 8) | prog; selPending_ = false;
+            kitBaseline_ = true; lastBtn_[0] = btnLoad; lastBtn_[1] = btnSave; kitPb_[0].last = btnLoad; kitPb_[1].last = btnSave; lastSel_ = (bank << 8) | prog; selPending_ = false;
             kitNameSel_ = lastSel_; kitNamesDirty_ = false;   // Kit Name is taken as loaded too
             return;
         }
@@ -1514,8 +1533,9 @@ private:
         }
         // Load Kit / Save Kit: every change of the button counts (pressed or released, on / off): the MPC's toggle
         // buttons do not always take back a value the plugin resets, so a press is never lost (0.18.1).
-        if (btnLoad != lastBtn_[0]) { lastBtn_[0] = btnLoad; selPending_ = false; lastSel_ = (bank << 8) | prog; loadKit(bank, prog); }
-        if (btnSave != lastBtn_[1]) { lastBtn_[1] = btnSave; saveKit(bank, prog); }
+        lastBtn_[0] = btnLoad; lastBtn_[1] = btnSave;
+        if (pushed(kitPb_[0], btnLoad)) { selPending_ = false; lastSel_ = (bank << 8) | prog; loadKit(bank, prog); }
+        if (pushed(kitPb_[1], btnSave)) saveKit(bank, prog);
         // Auto Load: turning Kit Prog / Kit Bank loads that kit once the knob rests for 0.4 s
         const int sel = (bank << 8) | prog;
         if (sel != lastSel_) { lastSel_ = sel; selPending_ = true; selAt_ = now; }
@@ -1539,6 +1559,11 @@ private:
         { mpc::log("MPCtakt: kit %s: not a kit file", file.c_str()); setKitState(ksBadFile, prog); return ksBadFile; }
         const tk::Json* ins = j.get("instruments");
         if (!ins || ins->t != tk::Json::T::Arr) { setKitState(ksBadFile, prog); return ksBadFile; }
+        return applyKit(ins, file, prog);
+    }
+    // the 16 instruments of a kit (kit file or imported MPC program): samples read first, then all switched (0.27)
+    KitState applyKit(const tk::Json* ins, const std::string& file, int prog)
+    {
         bool missing = false;
         int  want[kInst]; Sample* fresh[kInst] = {};
         for (int i = 0; i < kInst; ++i)
@@ -1595,6 +1620,76 @@ private:
         for (Sample* f : fresh) delete f;
         const KitState st = missing ? ksMissing : ksLoaded;
         setKitState(st, prog);
+        return st;
+    }
+
+    // ---- MPC drum program import (0.27) ---------------------------------------------------------
+    // The 16 pads of bank A of a .xpm become the 16 instruments (sample, tune, level, pan, start / end, reverse,
+    // one shot / gate, mono, mute group -> choke). Envelopes and filters of the MPC program are not read. The samples
+    // are looked for next to the .xpm, in "<program>_[ProgramData]", in any "*_[ProjectData]" folder next to it or one
+    // level up, then in MPCtakt's samples folder. Save Kit then keeps the result as an MPCtakt kit.
+    std::string findProgramSample(const std::string& xpm, const std::string& file)
+    {
+        if (file.empty()) return "";
+        const std::string dir = tk::lower(xpm).size() && xpm.find('/') != std::string::npos ? xpm.substr(0, xpm.find_last_of('/')) : std::string(".");
+        std::string base = xpm.substr(xpm.find_last_of('/') + 1); base = tk::stripExt(base);
+        std::vector<std::string> dirs = { dir, dir + "/" + base + "_[ProgramData]" };
+        for (const std::string& d : { dir, parentOf(dir) })
+            for (const std::string& n : tk::listDir(d))
+                if (n.size() > 14 && n.substr(n.size() - 14) == "_[ProjectData]") dirs.push_back(d + "/" + n);
+        dirs.push_back(samplesDir_);
+        for (const std::string& d : dirs)
+        {
+            const std::string p = d + "/" + file;
+            if (FILE* f = std::fopen(p.c_str(), "rb")) { std::fclose(f); return p; }
+        }
+        return "";
+    }
+    KitState importXpm(const std::string& path, int* found = nullptr, int* total = nullptr)
+    {
+        std::vector<tk::XpmPad> pads; std::string name;
+        if (!tk::readXpm(path, pads, name, 0)) { mpc::log("MPCtakt: %s is not a readable MPC program", path.c_str()); return ksBadFile; }
+        tk::Json kit; kit.t = tk::Json::T::Arr;
+        int nf = 0, nt = 0, nk = 0; const KitKey* keys = kitKeys(nk);
+        for (const tk::XpmPad& p : pads)
+        {
+            tk::Json o; o.t = tk::Json::T::Obj;
+            // every kit setting at its default first (envelopes, curves... are not read from the program)
+            for (int q = 0; q < nk; ++q) { tk::Json x; x.t = tk::Json::T::Num; x.n = param(keys[q].index(0)).def; o.o.emplace_back(keys[q].key, x); }
+            auto num = [&](const char* k, double v) {
+                for (auto& kv : o.o) if (kv.first == k) { kv.second.n = v; return; }
+                tk::Json x; x.t = tk::Json::T::Num; x.n = v; o.o.emplace_back(k, x); };
+            auto str = [&](const char* k, const std::string& v) { tk::Json x; x.t = tk::Json::T::Str; x.s = v; o.o.emplace_back(k, x); };
+            std::string full;
+            if (!p.file.empty()) { ++nt; full = findProgramSample(path, p.file); if (!full.empty()) ++nf; else mpc::log("MPCtakt: %s: sample %s not found", path.c_str(), p.file.c_str()); }
+            str("sample", full);
+            num("pitch", std::max(-24.0, std::min(24.0, p.semis)));
+            num("gain", std::max(-24.0, std::min(24.0, p.gainDb)));
+            num("pan", std::max(-1.0, std::min(1.0, p.pan)));
+            double a = 0.0, b = 1.0;
+            if (!full.empty() && (p.start > 0 || p.end > 0))
+            {
+                dsp::WavData w;
+                if (tk::loadAudio(full, w, 600.0) && w.numFrames() > 1)
+                {
+                    const double F = (double)w.numFrames();
+                    a = std::min(1.0, (double)p.start / F);
+                    b = p.end > 0 ? std::min(1.0, (double)p.end / F) : 1.0;
+                }
+            }
+            if (p.reverse) std::swap(a, b);   // MPCtakt: Start is where playing begins
+            num("start", a); num("end", b);
+            num("reverse", p.reverse ? 1.0 : 0.0);
+            num("mode", p.oneShot ? 0.0 : 1.0);
+            num("mono", p.mono ? 1.0 : 0.0);
+            num("choke", (double)std::max(0, std::min((int)param(xidx(xChoke, 0)).max, p.choke)));
+            kit.a.push_back(o);
+        }
+        if (found) *found = nf;
+        if (total) *total = nt;
+        mpc::log("MPCtakt: program %s imported: %d of %d samples found", name.c_str(), nf, nt);
+        const KitState st = applyKit(&kit, path, 0);
+        if (st == ksLoaded && nf < nt) { setKitState(ksMissing, 0); return ksMissing; }
         return st;
     }
 
@@ -2795,6 +2890,19 @@ private:
     std::atomic<int> lastCc_{0};
     bool  kitBaseline_ = false, selPending_ = false;
     float lastBtn_[2] = {0.0f, 0.0f};
+    // 0.27: action buttons are push buttons (the skin wraps them in ResetOnGestureEnd: on while the finger is down).
+    // A press acts on 0 -> 1; the release does nothing, unless the button stayed on for more than 1.5 s, which means
+    // it is still latching (an old skin, a Q-Link, automation): then that change acts too, so no press is lost.
+    struct PushBtn { float last = 0.0f; std::chrono::steady_clock::time_point at{}; };
+    static bool pushed(PushBtn& b, float v)
+    {
+        if (v == b.last) return false;
+        const auto now = std::chrono::steady_clock::now();
+        const bool rise = v > b.last, latched = now - b.at > std::chrono::milliseconds(1500);
+        b.last = v; b.at = now;
+        return rise || latched;
+    }
+    PushBtn kitPb_[2], brwPb_[6], learnPb_[2];
     int   lastSel_ = 0;
     std::chrono::steady_clock::time_point selAt_{};
     std::atomic<int> kitStateProg_{0};

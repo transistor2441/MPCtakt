@@ -26,6 +26,7 @@ bool decodeFlac(const std::string& path, dsp::WavData& out, double maxSec);
 bool decodeMp3(const std::string& path, dsp::WavData& out, double maxSec);
 bool decodeOgg(const std::string& path, dsp::WavData& out, double maxSec);
 bool decodeWavDr(const std::string& path, dsp::WavData& out, double maxSec);
+bool gunzipFile(const std::string& path, std::string& out);   // 0.27: MPC 3 program files
 
 inline std::string extOf(const std::string& name)
 {

@@ -1328,22 +1328,22 @@
       {
         "key": "Parameter 208",
         "value": [
-          "01 Kick",
-          "02 Snare",
-          "03 Clap",
-          "04 HatC",
-          "05 HatO",
-          "06 TomLo",
-          "07 TomMi",
-          "08 TomHi",
-          "09 Rim",
-          "10 Cowbe",
-          "11 Perc",
-          "12 Bass",
-          "13 Chord",
-          "14 Riser",
-          "15 Pad",
-          "16 Crash"
+          "Pad 01",
+          "Pad 02",
+          "Pad 03",
+          "Pad 04",
+          "Pad 05",
+          "Pad 06",
+          "Pad 07",
+          "Pad 08",
+          "Pad 09",
+          "Pad 10",
+          "Pad 11",
+          "Pad 12",
+          "Pad 13",
+          "Pad 14",
+          "Pad 15",
+          "Pad 16"
         ]
       },
       {
@@ -1777,7 +1777,7 @@
           "Sel Note",
           "Flag",
           "Always",
-          "Cur Inst",
+          "Cur Pad",
           "Release"
         ]
       },
@@ -2452,7 +2452,7 @@
         "key": "Parameter 1265",
         "value": [
           "Channel",
-          "Cur Inst"
+          "Cur Pad"
         ]
       },
       {
@@ -2944,7 +2944,7 @@
               "version": 2,
               "componentData": {
                 "version": 1,
-                "name": "Cur Inst",
+                "name": "Cur Pad",
                 "type": "knobUni",
                 "data": {
                   "version": 1,
@@ -3441,7 +3441,7 @@
               "version": 2,
               "componentData": {
                 "version": 1,
-                "name": "Cur Inst",
+                "name": "Cur Pad",
                 "type": "knobUni",
                 "data": {
                   "version": 1,
@@ -3704,7 +3704,7 @@
               "version": 2,
               "componentData": {
                 "version": 1,
-                "name": "Cur Inst",
+                "name": "Cur Pad",
                 "type": "knobUni",
                 "data": {
                   "version": 1,
@@ -27705,7 +27705,7 @@
                 "map": [
                   {
                     "key": "Data",
-                    "value": "Parameter 1327"
+                    "value": "ResetOnGestureEnd/Parameter 1327"
                   }
                 ]
               },
@@ -27734,7 +27734,7 @@
                 "map": [
                   {
                     "key": "Data",
-                    "value": "Parameter 1284"
+                    "value": "ResetOnGestureEnd/Parameter 1284"
                   }
                 ]
               },
@@ -27763,7 +27763,7 @@
                 "map": [
                   {
                     "key": "Data",
-                    "value": "Parameter 1286"
+                    "value": "ResetOnGestureEnd/Parameter 1286"
                   }
                 ]
               },
@@ -27821,7 +27821,7 @@
                 "map": [
                   {
                     "key": "Data",
-                    "value": "Parameter 1302"
+                    "value": "ResetOnGestureEnd/Parameter 1302"
                   }
                 ]
               },
@@ -28845,7 +28845,7 @@
                 "map": [
                   {
                     "key": "Data",
-                    "value": "Parameter 1252"
+                    "value": "ResetOnGestureEnd/Parameter 1252"
                   }
                 ]
               },
@@ -28874,7 +28874,7 @@
                 "map": [
                   {
                     "key": "Data",
-                    "value": "Parameter 1253"
+                    "value": "ResetOnGestureEnd/Parameter 1253"
                   }
                 ]
               },
@@ -29189,7 +29189,7 @@
                   },
                   "type": "Text",
                   "handleName": "Data",
-                  "text": "Cur Inst"
+                  "text": "Cur Pad"
                 }
               },
               "handle remapping": {
@@ -29221,7 +29221,7 @@
                 "map": [
                   {
                     "key": "Data",
-                    "value": "Parameter 1266"
+                    "value": "ResetOnGestureEnd/Parameter 1266"
                   }
                 ]
               },
@@ -29250,7 +29250,7 @@
                 "map": [
                   {
                     "key": "Data",
-                    "value": "Parameter 1267"
+                    "value": "ResetOnGestureEnd/Parameter 1267"
                   }
                 ]
               },

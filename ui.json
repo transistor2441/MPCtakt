@@ -7,7 +7,7 @@
       "key": "EDIT",
       "controls": [
         {
-          "param": "Cur Inst",
+          "param": "Cur Pad",
           "widget": "knob"
         },
         {
@@ -82,7 +82,7 @@
       "key": "EDIT",
       "controls": [
         {
-          "param": "Cur Inst",
+          "param": "Cur Pad",
           "widget": "knob"
         },
         {
@@ -146,7 +146,7 @@
           "widget": "empty"
         },
         {
-          "param": "Cur Inst",
+          "param": "Cur Pad",
           "widget": "knob"
         },
         {
