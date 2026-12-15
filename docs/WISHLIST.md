@@ -1,6 +1,6 @@
 # MPCtakt : liste de souhaits
 
-Mise à jour le 15/12/2026, après la version 0.23.
+Mise à jour le 15/12/2026, après la version 0.24.
 
 Les priorités sont à décider ensemble. Les efforts sont donnés en nombre de versions de travail, comme celles livrées jusqu'ici (une version = une demi-journée à une journée d'échanges et de tests sur la MPC).
 
@@ -65,6 +65,11 @@ Rappel des limites de la plateforme, qui pèsent sur plusieurs points :
   - La reverb est l'effet le plus coûteux. Il faut une reverb algorithmique (de type FDN), pas une reverb à convolution, et mesurer le coût sur la MPC.
 - **Effort** : **M** pour le delay, **M** pour la reverb.
 
+### 1.4 bis EQ par instrument (souhaité à terme)
+- **Contenu** : EQ par instrument, par exemple un grave et un aigu en plateau, et un ou deux médiums en cloche, avec gain, fréquence et Q.
+- **Faisabilité** : bonne. Ce sont des filtres biquad, peu coûteux même sur 16 instruments. Une page avec la courbe de réponse dessinée est possible, avec la même technique que l'enveloppe.
+- **Effort** : **M**.
+
 ### 1.5 Chorus et saturation
 - **Ce que tu en penses** : tu trouves ceux de la Digitakt moins bons.
 - **Proposition** : les traiter après les autres, et mieux que la Digitakt :
@@ -91,7 +96,7 @@ Rappel des limites de la plateforme, qui pèsent sur plusieurs points :
 
 ## 2. Kits et samples
 
-### 2.1 Autres formats que le WAV
+### 2.1 Autres formats que le WAV (fait en 0.24)
 - **Formats visés** : AIFF, FLAC, MP3 et OGG.
 - **Faisabilité** : bonne. Il existe des décodeurs libres en un seul fichier, au domaine public ou sous licence très permissive : dr_flac, dr_mp3 et stb_vorbis. AIFF demande un petit lecteur à écrire.
 - **Effort** : **S**.
@@ -147,12 +152,17 @@ Effort : **S** à **M**.
 
 ---
 
-## 4. Ordre proposé
-1. Filtre multimode + enveloppe de filtre et SRR/BR : le son, et une base pour les LFO.
-2. Les 3 LFO.
-3. Delay puis reverb en envoi.
-4. Formats audio supplémentaires.
-5. Navigateur : grille de pads, pool, historique ; revue des onglets.
-6. Découpage de boucles en tranches, puis time-stretch.
-7. Recherche par similarité.
-8. Chorus et saturation, cold swap.
+## 4. Ordre retenu (15/12/2026)
+Les effets sont moins prioritaires : tu utilises ceux de la MPC grâce aux bus de MPCtakt.
+
+**Fait en 0.24 :**
+- formats audio supplémentaires ;
+- essai du navigateur façon XO (onglet BROWSE 2, BROWSE gardé en secours) ;
+- Q-Links affectés sur les onglets qui avaient des cases vides.
+
+**Ensuite :**
+1. Retours sur BROWSE 2, pool et historique ; revue des boutons des onglets.
+2. Recherche par similarité.
+3. Découpage de boucles en tranches, puis time-stretch.
+4. EQ, filtre et SRR/BR, puis les 3 LFO.
+5. Delay, reverb, chorus et saturation, cold swap.
