@@ -83,6 +83,18 @@ file was loaded from) and the drives (`/media/*` on the MPC, `/Volumes/*` on a M
 - **BROWSE**: Browse is the only control of the page that takes the data wheel; **Clear** (in place of Open) leaves
   the current pad without sample. Cur Inst shows `-` when its pad has no sample. Page BROWSE 2 removed (its code stays).
 
+## 0.31
+- **LFO 3** (page LFO 3 on the FX key; CC 49..56 in both maps).
+- **Sync** per LFO (default Sync): Speed snaps to +-1, 2, 4, 8, 16, 32, 64, so Speed x Mult is always in time (the
+  Digitakt's FUNC + Speed). The Speed value shows "16 sync". CC 118 / 119 = Sync of LFO 1 / 2.
+- **Pictures**: small pictures of the type under F Type, the four EQ types and each LFO wave; FILTER shows the
+  filter's shape, the **live cutoff** on a 20 Hz..20 kHz ruler (it moves with the LFOs) and the **audio path**
+  (Sample -> Drive -> Filter -> EQ -> LFO Level / Pan -> Mute / Solo / Pan -> Out / Bus); each LFO page shows one cycle of
+  its wave with a **dot that follows the LFO**, and the **modulated destination live** ("-> Pitch +3.20 st",
+  "-> Cutoff 1.25 kHz"...). Film strips are resent 0.25 s / 0.9 s after an FX page opens (page probes), like WAVE.
+- "Oth Speed / Oth Depth" are now **Nxt Speed / Nxt Depth**: LFO 1 -> 2 -> 3 -> 1.
+- 2154 parameters.
+
 ## 0.30
 Effects per pad, edited for Cur Pad on the new **FX** key (FILTER, EQ, LFO 1, LFO 2), saved in projects and kits,
 automatable per pad (`fcut05`, `eq2gn11`, `l1spd03`...) and reachable by CC on the pad's channel.

@@ -45,7 +45,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 1943, "1943 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 2154, "2154 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -870,6 +870,7 @@ int main()
         CHECK(r.p.get(r.idx("fcut05")) < 21.0f && r.p.get(r.idx("l1spd05")) > 62.0f && (int)r.p.get(r.idx("eq1ty05")) == 7,
               "CC 74 / 102 / 33 on channel 5: Cutoff, LFO 1 Speed, EQ 1 Type of pad 5 (%.0f, %.0f, %d)", r.p.get(r.idx("fcut05")), r.p.get(r.idx("l1spd05")), (int)r.p.get(r.idx("eq1ty05")));
         // kits keep the effects
+        r.setP("autoLoad", 0.0f);
         r.setP("fty07", 7.0f); r.setP("l2dst07", 4.0f); r.setP("eq3gn07", -6.0f);
         r.setP("kitBank", 9.0f); r.setP("kitProg", 9.0f); std::this_thread::sleep_for(std::chrono::milliseconds(100));
         r.p.saveKit(9, 9);
@@ -878,6 +879,24 @@ int main()
         CHECK((int)r.p.get(r.idx("fty07")) == 7 && (int)r.p.get(r.idx("l2dst07")) == 4 && std::fabs(r.p.get(r.idx("eq3gn07")) + 6.0f) < 0.01f,
               "a kit saves and loads the effect settings (filter, LFO dest, EQ gain)");
         std::system("rm -rf '/home/claude/mpctakt/Content/Kits/Bank 009'");
+        // 0.31: LFO 3, Sync, live display
+        cc(4, 49, 127); cc(4, 118, 0);
+        CHECK(r.p.get(r.idx("l3spd05")) > 62.0f && r.p.get(r.idx("l1syn05")) < 0.5f, "CC 49 -> LFO 3 Speed, CC 118 -> LFO 1 Sync of pad 5");
+        std::string sp; r.p.formatValue(r.idx("l2spd01"), 20.0f, sp);
+        CHECK(sp == "16 sync", "Sync on: Speed 20 plays as 16 (%s)", sp.c_str());
+        r.setP("l2syn01", 0.0f); r.p.formatValue(r.idx("l2spd01"), 20.0f, sp);
+        CHECK(sp == "20.0", "Sync off: Speed 20 stays 20 (%s)", sp.c_str());
+        r.setP("curInst", 1.0f); r.setP("l3dst01", 1.0f); r.setP("l3dep01", 63.0f); r.setP("l3wav01", 2.0f); r.setP("l3spd01", 8.0f);
+        r.setP("smp01", 15.0f); std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        r.clear(); r.run(4410 * 3, { noteOn(0, 120) }); std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        std::string lt; r.p.formatValue(r.idx("lfolive3"), 0.0f, lt);
+        const float lx = r.p.get(r.idx("lfox3"));
+        CHECK(lt.find("-> Pitch") == 0 && lt.find(" st") != std::string::npos && lx > 0.0f && r.finite(), "LFO 3 -> Pitch: the LFO 3 page shows '%s', dot at %.2f", lt.c_str(), lx);
+        std::string ct; r.setP("fty01", 1.0f); r.setP("fcut01", 1000.0f); r.setP("l3dst01", 4.0f);
+        r.clear(); r.run(4410 * 2, { noteOn(0, 120) }); std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        r.p.formatValue(r.idx("cutlive"), 0.0f, ct);
+        CHECK(ct.find("Cutoff now") == 0 && r.p.get(r.idx("cutmark")) > 0.0f, "FILTER page live cutoff: '%s', marker %.2f", ct.c_str(), r.p.get(r.idx("cutmark")));
+        CHECK((int)r.p.get(r.idx("icfty")) == 1 && (int)r.p.get(r.idx("icwav3")) == 2, "type pictures follow Cur Pad (filter %d, LFO 3 wave %d)", (int)r.p.get(r.idx("icfty")), (int)r.p.get(r.idx("icwav3")));
     }
 
     { Rig r; settle();   // CPU 0.30: 16 instruments x 4 voices, each with Ladder + 4 EQ bands + 2 LFOs on cutoff / pan

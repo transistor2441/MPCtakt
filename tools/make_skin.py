@@ -470,6 +470,173 @@ def page_browse2(prm):
     return c
 
 
+# ---- FX pages (0.31): type pictures, live cutoff, LFO scope with a moving dot, audio path --------------------------
+ICW, ICH = 140, 21                      # small type pictures under the type knobs
+FSHW, FSHH = 300, 150                   # filter shape picture
+RULX, RULY, RULW, RULH = 343, 372, 918, 40
+SCX, SCY, SCW, SCH = 663, 340, 598, 230 # LFO scope
+ACC = (0xd3, 0x11, 0x45, 0xff)
+LIVE = (0x4c, 0xe0, 0x6a, 0xff)
+FILTER_TYPES = ["Off", "LP 12", "LP 24", "HP 12", "HP 24", "BP", "Notch", "Ladder", "Comb +", "Comb -", "Vowel", "Phaser"]
+EQ_TYPES = ["Off", "Peak", "Lo Shelf", "Hi Shelf", "HP", "LP", "BP", "Notch"]
+WAVES = ["Tri", "Sine", "Square", "Saw", "Exp", "Ramp", "Random"]
+
+
+def _resp(kind, x, res=0.5):
+    """rough magnitude (dB) of a response shape at x in -1..1 (0 = cutoff, log axis), for the pictures only"""
+    import math
+    r = 1 + 3 * res
+    if kind in ("LP 12", "LP", "Ladder"):
+        return -12 * max(0.0, x) * 2 + (r * 3 * math.exp(-(x * 6) ** 2) if kind != "LP" else 0)
+    if kind == "LP 24":
+        return -24 * max(0.0, x) * 2 + r * 3 * math.exp(-(x * 6) ** 2)
+    if kind in ("HP 12", "HP"):
+        return -12 * max(0.0, -x) * 2 + (r * 3 * math.exp(-(x * 6) ** 2) if kind != "HP" else 0)
+    if kind == "HP 24":
+        return -24 * max(0.0, -x) * 2 + r * 3 * math.exp(-(x * 6) ** 2)
+    if kind == "BP":
+        return -14 * abs(x) * 2
+    if kind == "Notch":
+        return -30 * math.exp(-(x * 8) ** 2)
+    if kind == "Peak":
+        return 9 * math.exp(-(x * 4) ** 2)
+    if kind == "Lo Shelf":
+        return 8 / (1 + math.exp(x * 10))
+    if kind == "Hi Shelf":
+        return 8 / (1 + math.exp(-x * 10))
+    if kind == "Comb +":
+        return 7 * (0.5 + 0.5 * math.cos((x + 1) * math.pi * 6)) - 6
+    if kind == "Comb -":
+        return 7 * (0.5 - 0.5 * math.cos((x + 1) * math.pi * 6)) - 6
+    if kind == "Vowel":
+        return max(-24.0, 6 * math.exp(-((x + 0.45) * 9) ** 2) + 4 * math.exp(-((x - 0.15) * 9) ** 2) + 2 * math.exp(-((x - 0.5) * 9) ** 2) - 14)
+    if kind == "Phaser":
+        return -18 * math.exp(-((x + 0.2) * 9) ** 2) - 18 * math.exp(-((x - 0.25) * 9) ** 2)
+    return 0.0
+
+
+def _curve(d, kind, x0, y0, w, h, col, width, top_db=12.0, bot_db=-30.0):
+    pts = []
+    for i in range(w):
+        x = (i / (w - 1)) * 2 - 1
+        db = 0.0 if kind == "Off" else _resp(kind, x)
+        db = min(top_db, max(bot_db, db))
+        pts.append((x0 + i, y0 + (top_db - db) / (top_db - bot_db) * (h - 1)))
+    d.line(pts, fill=col, width=width)
+
+
+def _wave_points(w, n, x0, y0, ww, hh):
+    import math, random
+    rnd = random.Random(7)
+    vals = [rnd.uniform(-1, 1) for _ in range(8)]
+    pts = []
+    for i in range(n):
+        p = i / (n - 1)
+        if w == "Tri": v = 4 * p if p < 0.25 else (2 - 4 * p if p < 0.75 else 4 * p - 4)
+        elif w == "Sine": v = math.sin(2 * math.pi * p)
+        elif w == "Square": v = 1 if p < 0.5 else -1
+        elif w == "Saw": v = 2 * p - 1
+        elif w == "Exp": v = (math.exp(-4 * p) - math.exp(-4)) / (1 - math.exp(-4))
+        elif w == "Ramp": v = p
+        else: v = vals[min(7, int(p * 8))]
+        pts.append((x0 + p * (ww - 1), y0 + (1 - (v + 1) / 2) * (hh - 1)))
+    return pts
+
+
+def make_fx_pngs(out):
+    # small type pictures (one frame per type)
+    for name, kinds in (("tk_ic_ftype.png", FILTER_TYPES), ("tk_ic_eq.png", EQ_TYPES)):
+        im = Image.new("RGBA", (ICW, ICH * len(kinds)), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        for f, k in enumerate(kinds):
+            if k != "Off":
+                _curve(d, k, 2, f * ICH + 2, ICW - 4, ICH - 4, ACC, 2, 10.0, -26.0)
+        im.save(os.path.join(out, name))
+    im = Image.new("RGBA", (ICW, ICH * len(WAVES)), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    for f, w in enumerate(WAVES):
+        d.line(_wave_points(w, 140, 2, f * ICH + 2, ICW - 4, ICH - 4), fill=ACC, width=2)
+    im.save(os.path.join(out, "tk_ic_wave.png"))
+    # filter shape (FILTER page)
+    im = Image.new("RGBA", (FSHW, FSHH * len(FILTER_TYPES)), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    for f, k in enumerate(FILTER_TYPES):
+        y0 = f * FSHH
+        d.rectangle([0, y0, FSHW - 1, y0 + FSHH - 1], fill=(0x1a, 0x1a, 0x1c, 0xff), outline=(0x44, 0x44, 0x48, 0xff))
+        d.line([(FSHW // 2, y0 + 4), (FSHW // 2, y0 + FSHH - 5)], fill=(0x44, 0x44, 0x48, 0xff), width=1)
+        if k == "Off":
+            d.text((12, y0 + 10), "no filter", fill=TXT, font=font(18, bold=False))
+        else:
+            _curve(d, k, 6, y0 + 10, FSHW - 12, FSHH - 20, ACC, 3)
+            d.text((10, y0 + 6), k, fill=(0xff, 0xff, 0xff, 0xff), font=font(18))
+    im.save(os.path.join(out, "tk_fshape.png"))
+    # frequency ruler and the live cutoff mark
+    im = Image.new("RGBA", (RULW, RULH), (0x1a, 0x1a, 0x1c, 0xff))
+    d = ImageDraw.Draw(im)
+    import math
+    for f in (20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000):
+        x = int(round(math.log(f / 20) / math.log(1000) * (RULW - 3))) + 1
+        d.line([(x, 0), (x, 8)], fill=(0x88, 0x88, 0x8c, 0xff), width=1)
+        t = ("%dk" % (f // 1000)) if f >= 1000 else str(f)
+        tw = d.textlength(t, font=font(15, bold=False))
+        d.text((min(RULW - tw - 2, max(2, x - tw / 2)), 12), t, fill=TXT, font=font(15, bold=False))
+    im.save(os.path.join(out, "tk_ruler.png"))
+    Image.new("RGBA", (3, RULH), (0xff, 0xd3, 0x4a, 0xff)).save(os.path.join(out, "tk_cutm.png"))
+    # LFO scope: one cycle of the wave, frame = wave
+    im = Image.new("RGBA", (SCW, SCH * len(WAVES)), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    for f, w in enumerate(WAVES):
+        y0 = f * SCH
+        d.rectangle([0, y0, SCW - 1, y0 + SCH - 1], fill=(0x1a, 0x1a, 0x1c, 0xff), outline=(0x44, 0x44, 0x48, 0xff))
+        d.line([(0, y0 + SCH // 2), (SCW - 1, y0 + SCH // 2)], fill=(0x33, 0x33, 0x38, 0xff), width=1)
+        d.line(_wave_points(w, SCW, 8, y0 + 8, SCW - 16, SCH - 16), fill=ACC, width=3)
+    im.save(os.path.join(out, "tk_scope.png"))
+    dot = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    ImageDraw.Draw(dot).ellipse([1, 1, 14, 14], fill=LIVE, outline=(0xff, 0xff, 0xff, 0xff), width=2)
+    dot.save(os.path.join(out, "tk_dot.png"))
+    # audio path of an instrument
+    im = Image.new("RGBA", (1238, 56), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    steps = ["Sample", "Drive", "Filter", "EQ", "LFO Level / Pan", "Mute / Solo / Pan", "Out / Bus"]
+    x = 0
+    fn = font(19)
+    for i, st in enumerate(steps):
+        w = int(d.textlength(st, font=fn)) + 24
+        d.rounded_rectangle([x, 8, x + w, 48], radius=8, fill=(0x2a, 0x2a, 0x30, 0xff), outline=(0x66, 0x66, 0x6c, 0xff), width=2)
+        d.text((x + 12, 16), st, fill=(0xff, 0xff, 0xff, 0xff), font=fn)
+        x += w
+        if i < len(steps) - 1:
+            d.polygon([(x + 8, 22), (x + 22, 28), (x + 8, 34)], fill=ACC)
+            d.line([(x + 2, 28), (x + 10, 28)], fill=ACC, width=3)
+            x += 28
+    im.save(os.path.join(out, "tk_path.png"))
+
+
+def page_fx(prm, name):
+    """additions to the FX pages (0.31)"""
+    c = [label("inst", "Value", prm("Inst Name"), rect(GX, 0, 700, 33), 26.0, "ffffffff")]
+    if name == "FILTER":
+        c += [label("probe", "Value", prm("Probe F"), rect(1180, 2, 90, 30), 14.0, "00000000"),
+              strip("ftype icon", "tk_ic_ftype.png", len(FILTER_TYPES), prm("Ic FType"), rect(133, 163, ICW, ICH)),
+              strip("filter shape", "tk_fshape.png", len(FILTER_TYPES), prm("Ic FType"), rect(343, 196, FSHW, FSHH)),
+              label("cut live", "Value", prm("Cut Live"), rect(670, 250, 590, 50), 34.0, "ff4ce06a"),
+              image("ruler", "0", rect(RULX, RULY, RULW, RULH), "tk_ruler.png"),
+              xypad("cut mark", prm("H Cut"), FIXED_MID, "tk_cutm.png", rect(RULX - 1, RULY, RULW + 3, RULH)),
+              image("audio path", "0", rect(23, 470, 1238, 56), "tk_path.png")]
+    elif name == "EQ":
+        c.append(label("probe", "Value", prm("Probe Q"), rect(1180, 2, 90, 30), 14.0, "00000000"))
+        for b, y in enumerate((163, 314, 465, 616)):
+            c.append(strip("eq%d icon" % (b + 1), "tk_ic_eq.png", len(EQ_TYPES), prm("Ic EQ%d" % (b + 1)), rect(133, y, ICW, ICH)))
+    else:
+        l = int(name[-1])
+        c += [label("probe", "Value", prm("Probe L%d" % l), rect(1180, 2, 90, 30), 14.0, "00000000"),
+              strip("wave icon", "tk_ic_wave.png", len(WAVES), prm("Ic Wave%d" % l), rect(133, 314, ICW, ICH)),
+              strip("scope", "tk_scope.png", len(WAVES), prm("Ic Wave%d" % l), rect(SCX, SCY, SCW, SCH)),
+              xypad("dot", prm("H L%dX" % l), prm("H L%dY" % l), "tk_dot.png", rect(SCX + 8 - 8, SCY + 8 - 8, SCW - 16 + 16, SCH - 16 + 16)),
+              label("lfo live", "Value", prm("L%d Live" % l), rect(23, 480, 630, 50), 32.0, "ff4ce06a")]
+    return c
+
+
 def page_wave(prm):
     c = page_common(prm, "Probe W")
     c += db_labels(prm, ["dB W Top", "dB W Half", "dB W Qtr"])
@@ -594,10 +761,11 @@ def main():
                     cd = get(e, "componentData")
                     if get(cd, "name") == "Browse":
                         set_(cd, "type", "knobBrowse")
-            if get(t, "tabName") in ("FILTER", "EQ", "LFO 1", "LFO 2"):   # 0.30: which pad these pages edit
+            if get(t, "tabName") in ("FILTER", "EQ", "LFO 1", "LFO 2", "LFO 3"):   # 0.30 / 0.31: pad name, pictures, live values
                 comps = get(get(t, "componentDefinition"), "componentsData")
-                comps.append(P(label("inst", "Value", prm("Inst Name"), rect(GX, 0, 700, 33), 26.0, "ffffffff")))
-                done.append("%s +1" % get(t, "tabName"))
+                add = page_fx(prm, get(t, "tabName"))
+                comps.extend(P(add))
+                done.append("%s +%d" % (get(t, "tabName"), len(add)))
             if get(t, "tabName") == "MIDI":
                 comps = get(get(t, "componentDefinition"), "componentsData")
                 comps.append(P(label("learn info", "Value", prm("Learn Info"), rect(40, 318, 1200, 44), 32.0, "ffffffff")))
@@ -655,6 +823,7 @@ def main():
         with open(tui_path, "w", encoding="utf-8") as f:
             f.write(dump(tui) + "\n")
         make_pngs(tmp)
+        make_fx_pngs(tmp)
         for img, (text, w, h, on) in buttons.items():
             button_png(tmp, img, text.upper(), w, h, on)
         fill_qlinks(os.path.join(tmp, "Q-Links.json"), tui, idx)

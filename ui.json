@@ -346,6 +346,14 @@
         {
           "param": "L1 Depth",
           "widget": "knob"
+        },
+        {
+          "param": "L1 Sync",
+          "widget": "switch"
+        },
+        {
+          "param": "Cur Pad",
+          "widget": "knob"
         }
       ]
     },
@@ -387,6 +395,64 @@
         },
         {
           "param": "L2 Depth",
+          "widget": "knob"
+        },
+        {
+          "param": "L2 Sync",
+          "widget": "switch"
+        },
+        {
+          "param": "Cur Pad",
+          "widget": "knob"
+        }
+      ]
+    },
+    {
+      "name": "LFO 3",
+      "key": "FX",
+      "controls": [
+        {
+          "param": "L3 Speed",
+          "widget": "knob"
+        },
+        {
+          "param": "L3 Mult",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "L3 Fade",
+          "widget": "knob"
+        },
+        {
+          "param": "L3 Dest",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "L3 Wave",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "L3 Phase",
+          "widget": "knob"
+        },
+        {
+          "param": "L3 Mode",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "L3 Depth",
+          "widget": "knob"
+        },
+        {
+          "param": "L3 Sync",
+          "widget": "switch"
+        },
+        {
+          "param": "Cur Pad",
           "widget": "knob"
         }
       ]

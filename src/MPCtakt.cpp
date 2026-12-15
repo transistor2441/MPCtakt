@@ -199,15 +199,29 @@ constexpr int kCcMap     = kEPlay + 1;                      // 1330: CC numbers 
 enum FxSet {
     fsType = 0, fsCut, fsRes, fsDrive,                                       // filter
     fsEq0 = 4,                                                              // band b: fsEq0 + 4b + (type, freq, width, gain)
-    fsLfo0 = 20,                                                            // LFO l: fsLfo0 + 8l + (wave, speed, mult, depth, dest, mode, fade, phase)
-    kNumFx = 36 };
-enum LfoField { lfWave = 0, lfSpeed, lfMult, lfDepth, lfDest, lfMode, lfFade, lfPhase, kNumLfoFields };
+    fsLfo0 = 20,                                                            // LFO l: fsLfo0 + 9l + (wave, speed, mult, depth, dest, mode, fade, phase, sync)
+    kNumFx = 20 + 3 * 9 };                                                  // 0.31: 3 LFOs, Sync
+enum LfoField { lfWave = 0, lfSpeed, lfMult, lfDepth, lfDest, lfMode, lfFade, lfPhase, lfSync, kNumLfoFields };
+constexpr int kNumLfo = 3;
+inline int lfoSet(int l, int f) { return fsLfo0 + kNumLfoFields * l + f; }
 enum LfoDest { ldOff = 0, ldPitch, ldLevel, ldPan, ldCut, ldRes, ldDrive, ldStart, ldEq1G, ldEq2G, ldEq3G, ldEq4G,
-               ldEq1F, ldEq2F, ldEq3F, ldEq4F, ldOthSpeed, ldOthDepth, kNumLfoDests };
-constexpr int kFxBase    = kCcMap + 1;                       // 1331..1906
-constexpr int kEFx       = kFxBase + kNumFx * kInst;         // 1907..1942: EDIT mirrors
+               ldEq1F, ldEq2F, ldEq3F, ldEq4F, ldNxtSpeed, ldNxtDepth, kNumLfoDests };
+constexpr int kFxBase    = kCcMap + 1;                       // 1331..: 47 settings x 16
+constexpr int kEFx       = kFxBase + kNumFx * kInst;         // their EDIT mirrors
 inline int fxIdx(int s, int inst) { return kFxBase + s * kInst + inst; }
-constexpr int kNumParams = kEFx + kNumFx;
+// 0.31: display parameters of the FX pages (Cur Pad): type pictures, live LFO dot / cutoff marker, live texts, probes
+constexpr int kIcFType   = kEFx + kNumFx;                    // filter type picture (frame = type)
+constexpr int kIcEq0     = kIcFType + 1;                     // 4: EQ band type pictures
+constexpr int kIcWave0   = kIcEq0 + 4;                       // 3: LFO wave pictures
+constexpr int kCutMark   = kIcWave0 + kNumLfo;               // live cutoff on the frequency ruler (0..1, log)
+constexpr int kCutLive   = kCutMark + 1;                     // text: live cutoff
+constexpr int kLfoX0     = kCutLive + 1;                     // 3: live phase of each LFO (dot x)
+constexpr int kLfoY0     = kLfoX0 + kNumLfo;                 // 3: live value (dot y)
+constexpr int kLfoLive0  = kLfoY0 + kNumLfo;                 // 3: text: destination and its modulated value
+constexpr int kProbeF    = kLfoLive0 + kNumLfo;              // FILTER page opened
+constexpr int kProbeQ    = kProbeF + 1;                      // EQ
+constexpr int kProbeL0   = kProbeQ + 1;                      // 3: LFO pages
+constexpr int kNumParams = kProbeL0 + kNumLfo;
 constexpr double kPrevMaxSec = 30.0;                        // preview: the first 30 s of a file
 constexpr int kNoParam   = -1;
 enum KitState { ksNone = 0, ksLoaded, ksSaved, ksEmpty, ksBadFile, ksMissing, ksNoFolder, ksWriteErr };
@@ -508,6 +522,17 @@ public:
             for (int fs = 0; fs < kNumFx; ++fs)
                 for (int i = 0; i < kInst; ++i) addParam(fxParam(fs, i));
             for (int fs = 0; fs < kNumFx; ++fs) addParam(fxParam(fs, -1));
+            disp(mpc::intParam("icfty", "Ic FType", 0, tk::kNumFilterTypes - 1, 0));
+            for (int b = 0; b < 4; ++b) { char id[16], nm[16]; std::snprintf(id, sizeof id, "iceq%d", b + 1); std::snprintf(nm, sizeof nm, "Ic EQ%d", b + 1); disp(mpc::intParam(id, nm, 0, tk::kNumEqTypes - 1, 0)); }
+            for (int l = 0; l < kNumLfo; ++l) { char id[16], nm[16]; std::snprintf(id, sizeof id, "icwav%d", l + 1); std::snprintf(nm, sizeof nm, "Ic Wave%d", l + 1); disp(mpc::intParam(id, nm, 0, tk::kNumLfoWaves - 1, 0)); }
+            disp(mpc::floatParam("cutmark", "H Cut", 0.0f, 1.0f, 0.0f, "", 4));
+            disp(mpc::intParam("cutlive", "Cut Live", 0, 100000, 0));
+            for (int l = 0; l < kNumLfo; ++l) { char id[16], nm[16]; std::snprintf(id, sizeof id, "lfox%d", l + 1); std::snprintf(nm, sizeof nm, "H L%dX", l + 1); disp(mpc::floatParam(id, nm, 0.0f, 1.0f, 0.0f, "", 4)); }
+            for (int l = 0; l < kNumLfo; ++l) { char id[16], nm[16]; std::snprintf(id, sizeof id, "lfoy%d", l + 1); std::snprintf(nm, sizeof nm, "H L%dY", l + 1); disp(mpc::floatParam(id, nm, 0.0f, 1.0f, 0.5f, "", 4)); }
+            for (int l = 0; l < kNumLfo; ++l) { char id[16], nm[16]; std::snprintf(id, sizeof id, "lfolive%d", l + 1); std::snprintf(nm, sizeof nm, "L%d Live", l + 1); disp(mpc::intParam(id, nm, 0, 100000, 0)); }
+            disp(mpc::intParam("probef", "Probe F", 0, 1, 0));
+            disp(mpc::intParam("probeq", "Probe Q", 0, 1, 0));
+            for (int l = 0; l < kNumLfo; ++l) { char id[16], nm[16]; std::snprintf(id, sizeof id, "probel%d", l + 1); std::snprintf(nm, sizeof nm, "Probe L%d", l + 1); disp(mpc::intParam(id, nm, 0, 1, 0)); }
             for (bool& a : touchArmed_) a = true;
             for (auto& m : ccMap_) m.store(kNoParam);
         }
@@ -550,6 +575,8 @@ public:
             for (int v = 0; v < kVoicesPerInst; ++v) killVoice(voices_[i][v]);
         snapRamps_ = true;
         for (int k = 0; k < kInst; ++k) { filt_[k].clear(); eq_[k].clear(); tail_[k] = 0; pitchMod_[k] = 1.0f; }
+        for (int l = 0; l < kNumLfo; ++l) { livePhase_[l].store(0.0f); liveRaw_[l].store(0.0f); liveVal_[l].store(0.0f); }
+        for (auto& m : liveMod_) m.store(0.0f);
         std::memset(delayL_, 0, sizeof delayL_); std::memset(delayR_, 0, sizeof delayR_); delayN_ = 0;
     }
 
@@ -654,6 +681,23 @@ public:
 
     bool formatValue(int index, float plain, std::string& out) override
     {
+        if (index == kProbeF || index == kProbeQ || (index >= kProbeL0 && index < kProbeL0 + kNumLfo))
+        { fxPageOpened_.store(true, std::memory_order_release); probeAsks_.fetch_add(1, std::memory_order_relaxed); out = " "; return true; }
+        if (index == kCutLive) { out = liveCutText(); return true; }
+        if (index >= kLfoLive0 && index < kLfoLive0 + kNumLfo) { out = liveLfoText(index - kLfoLive0); return true; }
+        if (index >= kFxBase && index < kIcFType)   // 0.31: Speed with Sync on shows the speed in use
+        {
+            const int fs = index < kEFx ? (index - kFxBase) / kInst : index - kEFx;
+            const int inst = index < kEFx ? (index - kFxBase) % kInst : std::min(std::max(curInst_.load(), 0), kInst - 1);
+            if (fs >= fsLfo0 && (fs - fsLfo0) % kNumLfoFields == lfSpeed)
+            {
+                const int l = (fs - fsLfo0) / kNumLfoFields;
+                const bool sync = get(index < kEFx ? fxIdx(lfoSet(l, lfSync), inst) : kEFx + lfoSet(l, lfSync)) >= 0.5f;
+                char b[32];
+                if (sync) std::snprintf(b, sizeof b, "%d sync", (int)lfoSpeed(plain, true)); else std::snprintf(b, sizeof b, "%.1f", plain);
+                out = b; return true;
+            }
+        }
         if (index == kProbeW || index == kProbeE) { pageOpened_.store(true, std::memory_order_release); probeAsks_.fetch_add(1, std::memory_order_relaxed); out = " "; return true; }
         if (index == kKitProg)
         {
@@ -957,11 +1001,11 @@ private:
     {
         static const char* fid[4] = {"fty", "fcut", "fres", "fdrv"}, *fnm[4] = {"F Type", "Cutoff", "Reso", "Drive"};
         static const char* eid[4] = {"ty", "fq", "wd", "gn"}, *enm[4] = {"Type", "Freq", "Width", "Gain"};
-        static const char* lid[8] = {"wav", "spd", "mul", "dep", "dst", "mod", "fad", "sph"};
-        static const char* lnm[8] = {"Wave", "Speed", "Mult", "Depth", "Dest", "Mode", "Fade", "Phase"};
+        static const char* lid[9] = {"wav", "spd", "mul", "dep", "dst", "mod", "fad", "sph", "syn"};
+        static const char* lnm[9] = {"Wave", "Speed", "Mult", "Depth", "Dest", "Mode", "Fade", "Phase", "Sync"};
         if (fs < fsEq0) { std::snprintf(id, 16, "%s", fid[fs]); std::snprintf(nm, 16, "%s", fnm[fs]); }
         else if (fs < fsLfo0) { const int b = (fs - fsEq0) / 4, f = (fs - fsEq0) % 4; std::snprintf(id, 16, "eq%d%s", b + 1, eid[f]); std::snprintf(nm, 16, "EQ%d %s", b + 1, enm[f]); }
-        else { const int l = (fs - fsLfo0) / 8, f = (fs - fsLfo0) % 8; std::snprintf(id, 16, "l%d%s", l + 1, lid[f]); std::snprintf(nm, 16, "L%d %s", l + 1, lnm[f]); }
+        else { const int l = (fs - fsLfo0) / kNumLfoFields, f = (fs - fsLfo0) % kNumLfoFields; std::snprintf(id, 16, "l%d%s", l + 1, lid[f]); std::snprintf(nm, 16, "L%d %s", l + 1, lnm[f]); }
     }
     static mpc::Param fxParam(int fs, int inst)
     {
@@ -983,7 +1027,7 @@ private:
             if (f == 2) return logf(0.1f, 18.0f, 0.71f, "Q", 2);
             return mpc::floatParam(pid, pnm, -18.0f, 18.0f, 0.0f, "dB", 1);
         }
-        const int f = (fs - fsLfo0) % 8;
+        const int f = (fs - fsLfo0) % kNumLfoFields;
         switch (f)
         {
             case lfWave:  return mpc::choiceParam(pid, pnm, {"Tri", "Sine", "Square", "Saw", "Exp", "Ramp", "Random"}, 0);
@@ -992,9 +1036,10 @@ private:
             case lfDepth: return mpc::floatParam(pid, pnm, -64.0f, 63.0f, 0.0f, "", 1);
             case lfDest:  return mpc::choiceParam(pid, pnm, {"Off", "Pitch", "Level", "Pan", "Cutoff", "Reso", "Drive", "Start",
                                                              "EQ1 Gain", "EQ2 Gain", "EQ3 Gain", "EQ4 Gain", "EQ1 Freq", "EQ2 Freq",
-                                                             "EQ3 Freq", "EQ4 Freq", "Oth Speed", "Oth Depth"}, 0);
+                                                             "EQ3 Freq", "EQ4 Freq", "Nxt Speed", "Nxt Depth"}, 0);
             case lfMode:  return mpc::choiceParam(pid, pnm, {"Free", "Trig", "Hold", "One", "Half"}, 0);
             case lfFade:  return mpc::floatParam(pid, pnm, -64.0f, 63.0f, 0.0f, "", 1);
+            case lfSync:  return mpc::choiceParam(pid, pnm, {"Free", "Sync"}, 1);   // 0.31: Sync = Speed on 1, 2, 4 .. 64 (in time)
             default:      return mpc::floatParam(pid, pnm, 0.0f, 127.0f, 0.0f, "", 0);
         }
     }
@@ -1477,12 +1522,10 @@ private:
     static int fxCc(int cc)
     {
         if (cc >= 33 && cc <= 48) return kSyncFx0 + fsEq0 + (cc - 33);
-        if (cc >= 102 && cc <= 117)
-        {
-            static const int order[8] = {lfSpeed, lfMult, lfFade, lfDest, lfWave, lfPhase, lfMode, lfDepth};
-            const int l = (cc - 102) / 8;
-            return kSyncFx0 + fsLfo0 + 8 * l + order[(cc - 102) % 8];
-        }
+        static const int order[8] = {lfSpeed, lfMult, lfFade, lfDest, lfWave, lfPhase, lfMode, lfDepth};
+        if (cc >= 102 && cc <= 117) return kSyncFx0 + lfoSet((cc - 102) / 8, order[(cc - 102) % 8]);
+        if (cc >= 49 && cc <= 56) return kSyncFx0 + lfoSet(2, order[cc - 49]);   // 0.31: LFO 3
+        if (cc == 118 || cc == 119) return kSyncFx0 + lfoSet(cc - 118, lfSync);  // 0.31: Sync of LFO 1 / 2
         return -1;
     }
     // 0.29: the same settings on the Digitakt II's CC numbers where it has them (Tune 16, Start 20, Length 21,
@@ -1935,6 +1978,7 @@ private:
                 }
                 syncEditor(now, lastRefresh, lastDisplay, lastProxy, displayPending);
                 updateWave(now);
+                updateFxDisplay(now);
             }
             std::this_thread::sleep_for(std::chrono::milliseconds(5));
         }
@@ -2246,6 +2290,84 @@ private:
         else if (force) nudgeAndNotify(index);
     }
     void setHandle(int index, double x, bool force) { setDisplay(index, std::min(1.0, std::max(0.0, x)), force); }
+
+    // 0.31: pictures and live values of the FX pages, for Cur Pad. Type pictures are film strips: written when the
+    // type changes, and resent with a hair of change 0.25 s and 0.9 s after an FX page opens (and every 3 s), because
+    // the MPC draws a film strip only when its value changes. The live dot / cutoff marker / texts follow the audio
+    // thread about 30 times a second.
+    std::string liveCutText() const
+    {
+        const float f = liveCut_.load(std::memory_order_relaxed);
+        char b[48];
+        if (f >= 1000.0f) std::snprintf(b, sizeof b, "Cutoff now %.2f kHz", f / 1000.0f); else std::snprintf(b, sizeof b, "Cutoff now %.0f Hz", f);
+        return b;
+    }
+    std::string liveLfoText(int l) const
+    {
+        const int ci = std::min(std::max(curInst_.load(), 0), kInst - 1);
+        const int d = (int)std::lround(get(fxIdx(lfoSet(l, lfDest), ci)));
+        const float v = liveVal_[l].load(std::memory_order_relaxed);
+        static const char* nm[kNumLfoDests] = {"Off", "Pitch", "Level", "Pan", "Cutoff", "Reso", "Drive", "Start", "EQ1 Gain", "EQ2 Gain",
+                                               "EQ3 Gain", "EQ4 Gain", "EQ1 Freq", "EQ2 Freq", "EQ3 Freq", "EQ4 Freq", "LFO Speed", "LFO Depth"};
+        char b[64];
+        auto hz = [&](double f) { char t[24]; if (f >= 1000.0) std::snprintf(t, sizeof t, "%.2f kHz", f / 1000.0); else std::snprintf(t, sizeof t, "%.0f Hz", f); return std::string(t); };
+        switch (d)
+        {
+            case ldOff:   std::snprintf(b, sizeof b, "-> Off"); break;
+            case ldPitch: std::snprintf(b, sizeof b, "-> Pitch %+.2f st", (double)get(pidx(pPitch, ci)) + 12.0 * v); break;
+            case ldLevel: std::snprintf(b, sizeof b, "-> Level %+.1f", 100.0 * v); break;
+            case ldPan:   { const double p = std::min(1.0, std::max(-1.0, (double)get(xidx(xPan, ci)) + v));
+                            std::snprintf(b, sizeof b, "-> Pan %s %.0f", p < -0.005 ? "L" : p > 0.005 ? "R" : "C", std::fabs(p) * 100.0); break; }
+            case ldCut:   std::snprintf(b, sizeof b, "-> Cutoff %s", hz(get(fxIdx(fsCut, ci)) * std::exp2(5.0 * v)).c_str()); break;
+            case ldRes:   std::snprintf(b, sizeof b, "-> Reso %.0f %%", std::min(100.0, std::max(0.0, (double)get(fxIdx(fsRes, ci)) + 100.0 * v))); break;
+            case ldDrive: std::snprintf(b, sizeof b, "-> Drive %.0f %%", std::min(100.0, std::max(0.0, (double)get(fxIdx(fsDrive, ci)) + 100.0 * v))); break;
+            case ldStart: std::snprintf(b, sizeof b, "-> Start %+.1f %% (at the hit)", 50.0 * v); break;
+            case ldEq1G: case ldEq2G: case ldEq3G: case ldEq4G:
+                std::snprintf(b, sizeof b, "-> %s %+.1f dB", nm[d], (double)get(fxIdx(fsEq0 + 4 * (d - ldEq1G) + 3, ci)) + 18.0 * v); break;
+            case ldEq1F: case ldEq2F: case ldEq3F: case ldEq4F:
+                std::snprintf(b, sizeof b, "-> %s %s", nm[d], hz(get(fxIdx(fsEq0 + 4 * (d - ldEq1F) + 1, ci)) * std::exp2(3.0 * v)).c_str()); break;
+            case ldNxtSpeed: std::snprintf(b, sizeof b, "-> LFO %d Speed x%.2f", (l + 1) % kNumLfo + 1, std::exp2(2.0 * v)); break;
+            case ldNxtDepth: std::snprintf(b, sizeof b, "-> LFO %d Depth x%.2f", (l + 1) % kNumLfo + 1, 1.0 + v); break;
+            default: std::snprintf(b, sizeof b, "-"); break;
+        }
+        return b;
+    }
+    void updateFxDisplay(std::chrono::steady_clock::time_point now)
+    {
+        if (stateLoaded_.load(std::memory_order_acquire)) return;
+        bool force = false;
+        if (fxPageOpened_.exchange(false, std::memory_order_acq_rel))
+        { force = true; fxFlipAt_[0] = now + std::chrono::milliseconds(250); fxFlipAt_[1] = now + std::chrono::milliseconds(900); }
+        for (auto& t : fxFlipAt_) if (t.time_since_epoch().count() != 0 && now >= t) { t = {}; force = true; }
+        if (now >= fxResend_) { force = true; fxResend_ = now + std::chrono::seconds(3); }
+        if (force) forceFlip_ = !forceFlip_;
+        const int ci = std::min(std::max(curInst_.load(), 0), kInst - 1);
+        setDisplay(kIcFType, std::lround(get(fxIdx(fsType, ci))), force);
+        for (int b = 0; b < 4; ++b) setDisplay(kIcEq0 + b, std::lround(get(fxIdx(fsEq0 + 4 * b, ci))), force);
+        for (int l = 0; l < kNumLfo; ++l) setDisplay(kIcWave0 + l, std::lround(get(fxIdx(lfoSet(l, lfWave), ci))), force);
+        if (now < fxLiveAt_ && !force) return;
+        fxLiveAt_ = now + std::chrono::milliseconds(33);
+        const bool fresh = liveInst_.load(std::memory_order_acquire) == ci;
+        // live cutoff: position on a 20 Hz..20 kHz log ruler
+        const float fc = fresh ? liveCut_.load() : get(fxIdx(fsCut, ci));
+        setHandle(kCutMark, std::log(std::max(20.0f, std::min(20000.0f, fc)) / 20.0f) / std::log(1000.0f), force);
+        for (int l = 0; l < kNumLfo; ++l)
+        {
+            const float ph = fresh ? livePhase_[l].load() : 0.0f, raw = fresh ? liveRaw_[l].load() : 0.0f;
+            setHandle(kLfoX0 + l, ph, force);
+            setHandle(kLfoY0 + l, 0.5 * (1.0 + std::min(1.0f, std::max(-1.0f, raw))), force);
+        }
+        // live texts (10 a second): a new value (a counter) when the text changes, so that the MPC asks for it again
+        if (now < fxTextAt_ && !force) return;
+        fxTextAt_ = now + std::chrono::milliseconds(100);
+        std::string t = liveCutText();
+        if (t != liveText_[0] || force) { liveText_[0] = t; liveSeq_ = (liveSeq_ + 1) % 100000; set(kCutLive, (float)liveSeq_); notifyHostParameterChanged(kCutLive); }
+        for (int l = 0; l < kNumLfo; ++l)
+        {
+            t = liveLfoText(l);
+            if (t != liveText_[1 + l] || force) { liveText_[1 + l] = t; liveSeq_ = (liveSeq_ + 1) % 100000; set(kLfoLive0 + l, (float)liveSeq_); notifyHostParameterChanged(kLfoLive0 + l); }
+        }
+    }
 
     void updateWave(std::chrono::steady_clock::time_point now)
     {
@@ -2842,9 +2964,9 @@ private:
                         if (voices_[j][v].active && voices_[j][v].stealLeft == 0) voices_[j][v].stealLeft = kStealFrames;
 
         double st = (double)get(pidx(pStart, k)), en = (double)get(pidx(pEnd, k));
-        for (int l = 0; l < 2; ++l)   // 0.30: LFO -> Start moves the start point (half the file at full depth)
+        for (int l = 0; l < kNumLfo; ++l)   // 0.30: LFO -> Start moves the start point (half the file at full depth)
         {
-            if ((int)std::lround(get(fxIdx(fsLfo0 + 8 * l + lfDest, k))) == ldStart) st += 0.5 * (double)lfoVal_[k][l];
+            if ((int)std::lround(get(fxIdx(lfoSet(l, lfDest), k))) == ldStart) st += 0.5 * (double)lfoVal_[k][l];
             lfoTrig_[k][l] = true;
         }
         st = std::min(std::max(st, 0.0), 1.0); en = std::min(std::max(en, 0.0), 1.0);
@@ -2875,6 +2997,7 @@ private:
         const double sr = blockSr_;
         const double barSec = 240.0 / blockTempo_;
         static const int multOf[12] = {1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048};
+        const int ci = std::min(std::max(curInst_.load(std::memory_order_relaxed), 0), kInst - 1);
         for (int k = 0; k < kInst; ++k)
         {
             // settings of this block
@@ -2887,32 +3010,34 @@ private:
                 eqF[b] = get(fxIdx(fsEq0 + 4 * b + 1, k)); eqQ[b] = get(fxIdx(fsEq0 + 4 * b + 2, k)); eqG[b] = get(fxIdx(fsEq0 + 4 * b + 3, k));
                 anyEq |= eqT[b] != tk::eqOff;
             }
-            int lw[2], lm[2], ld[2]; float lspd[2], ldep[2], lfad[2], lsph[2]; int lmul[2];
-            for (int l = 0; l < 2; ++l)
+            int lw[kNumLfo], lm[kNumLfo], ld[kNumLfo]; double lhz[kNumLfo]; float ldep[kNumLfo], lfad[kNumLfo], lsph[kNumLfo];
+            for (int l = 0; l < kNumLfo; ++l)
             {
-                const int o = fsLfo0 + 8 * l;
-                lw[l] = (int)std::lround(get(fxIdx(o + lfWave, k))); lspd[l] = get(fxIdx(o + lfSpeed, k));
-                lmul[l] = multOf[std::min(std::max((int)std::lround(get(fxIdx(o + lfMult, k))), 0), 11)];
-                ldep[l] = get(fxIdx(o + lfDepth, k)) / 64.0f; ld[l] = (int)std::lround(get(fxIdx(o + lfDest, k)));
-                lm[l] = (int)std::lround(get(fxIdx(o + lfMode, k))); lfad[l] = get(fxIdx(o + lfFade, k)) / 64.0f;
-                lsph[l] = get(fxIdx(o + lfPhase, k)) / 128.0f;
+                lw[l] = (int)std::lround(get(fxIdx(lfoSet(l, lfWave), k)));
+                const float spd = lfoSpeed(get(fxIdx(lfoSet(l, lfSpeed), k)), get(fxIdx(lfoSet(l, lfSync), k)) >= 0.5f);
+                const int mul = multOf[std::min(std::max((int)std::lround(get(fxIdx(lfoSet(l, lfMult), k))), 0), 11)];
+                lhz[l] = (double)spd * mul / 128.0 / barSec;   // negative: backward
+                ldep[l] = get(fxIdx(lfoSet(l, lfDepth), k)) / 64.0f; ld[l] = (int)std::lround(get(fxIdx(lfoSet(l, lfDest), k)));
+                lm[l] = (int)std::lround(get(fxIdx(lfoSet(l, lfMode), k))); lfad[l] = get(fxIdx(lfoSet(l, lfFade), k)) / 64.0f;
+                lsph[l] = get(fxIdx(lfoSet(l, lfPhase), k)) / 128.0f;
                 if (lfoTrig_[k][l]) { lfoTrig_[k][l] = false; lfoEver_[k][l] = true; lfo_[k][l].trig(lm[l], lw[l], lsph[l]); }
             }
             const bool hasFx = ftype != tk::ftOff || anyEq;
             if (voiced_[k]) tail_[k] = (int)(sr * 2.5);
             else tail_[k] = std::max(0, tail_[k] - n);
+            float mods[kNumLfoDests] = {};
             if (!voiced_[k] && (tail_[k] == 0 || !hasFx))
             {   // silent: the LFOs keep running (phase continuity), nothing else to do
-                for (int l = 0; l < 2; ++l)
+                for (int l = 0; l < kNumLfo; ++l)
                 {
-                    const double hz = (lspd[l] < 0 ? -1.0 : 1.0) * std::fabs(lspd[l]) * lmul[l] / 128.0 / barSec;
-                    const float raw = lfo_[k][l].advance(lm[l], lw[l], hz, (double)n / sr, lfoEver_[k][l]);
+                    const float raw = lfo_[k][l].advance(lm[l], lw[l], lhz[l], (double)n / sr, lfoEver_[k][l]);
                     lfoVal_[k][l] = raw * ldep[l] * lfo_[k][l].fadeGain(lfad[l]);
+                    if (ld[l] > ldOff && ld[l] < kNumLfoDests) mods[ld[l]] += lfoVal_[k][l];
                 }
-                pitchMod_[k] = 1.0f;
-                for (int l = 0; l < 2; ++l) if (ld[l] == ldPitch) pitchMod_[k] *= std::pow(2.0f, lfoVal_[k][l]);
+                pitchMod_[k] = std::exp2(mods[ldPitch]);
                 if (tail_[k] == 0 && tailWas_[k]) { filt_[k].clear(); eq_[k].clear(); }
                 tailWas_[k] = tail_[k] > 0;
+                if (k == ci) publishLive(k, cut, mods);
                 continue;
             }
             tailWas_[k] = true;
@@ -2920,25 +3045,26 @@ private:
             float* tl = busN > 0 ? busL_[busN - 1] : outL;
             float* tr = busN > 0 ? busR_[busN - 1] : outR;
             float* sl = scrL_[k]; float* srr = scrR_[k];
-            float mods[kNumLfoDests] = {};
             for (int c0 = 0; c0 < n; c0 += 16)
             {
                 const int cn = std::min(16, n - c0);
                 std::fill(mods, mods + kNumLfoDests, 0.0f);
                 float levelF = 1.0f;
-                for (int l = 0; l < 2; ++l)
+                float nxtS[kNumLfo] = {}, nxtD[kNumLfo] = {};
+                for (int l = 0; l < kNumLfo; ++l)
                 {
-                    const double speedMul = std::pow(2.0, 2.0 * (double)othSpeed_[k][l]);
-                    const double hz = (lspd[l] < 0 ? -1.0 : 1.0) * std::fabs(lspd[l]) * lmul[l] / 128.0 / barSec * speedMul;
+                    const double hz = lhz[l] * std::exp2(2.0 * (double)othSpeed_[k][l]);
                     const float raw = lfo_[k][l].advance(lm[l], lw[l], hz, (double)cn / sr, lfoEver_[k][l]);
                     const float dep = std::min(std::max(ldep[l] * (1.0f + othDepth_[k][l]), -1.0f), 1.0f) * lfo_[k][l].fadeGain(lfad[l]);
                     const float v = raw * dep;
                     lfoVal_[k][l] = v;
                     if (ld[l] > ldOff && ld[l] < kNumLfoDests) mods[ld[l]] += v;
                     if (ld[l] == ldLevel) levelF *= 1.0f + 0.5f * (v - std::fabs(dep));
-                    othSpeed_[k][1 - l] = ld[l] == ldOthSpeed ? v : 0.0f;
-                    othDepth_[k][1 - l] = ld[l] == ldOthDepth ? v : 0.0f;
+                    const int nx = (l + 1) % kNumLfo;   // Nxt Speed / Nxt Depth: LFO 1 -> 2 -> 3 -> 1
+                    if (ld[l] == ldNxtSpeed) nxtS[nx] += v;
+                    if (ld[l] == ldNxtDepth) nxtD[nx] += v;
                 }
+                for (int l = 0; l < kNumLfo; ++l) { othSpeed_[k][l] = nxtS[l]; othDepth_[k][l] = nxtD[l]; }
                 if (ftype != tk::ftOff)
                 {
                     const float target = std::log2(std::max(cut, 20.0f)) + 5.0f * mods[ldCut];
@@ -2964,7 +3090,28 @@ private:
                 }
             }
             pitchMod_[k] = std::exp2(mods[ldPitch]);   // +-1 octave at full depth, for the next block's voices
+            if (k == ci) publishLive(k, cut, mods);
         }
+    }
+    // Speed with Sync on: the nearest of +-1, 2, 4, 8, 16, 32, 64 (0 stays 0), so Speed x Mult is always in time (0.31)
+    static float lfoSpeed(float spd, bool sync)
+    {
+        if (!sync || std::fabs(spd) < 0.5f) return spd;
+        const float a = std::min(64.0f, std::exp2(std::round(std::log2(std::fabs(spd)))));
+        return spd < 0 ? -a : a;
+    }
+    // 0.31: what the FX pages show live for Cur Pad (audio thread -> worker)
+    void publishLive(int k, float cut, const float* mods)
+    {
+        for (int l = 0; l < kNumLfo; ++l)
+        {
+            livePhase_[l].store((float)lfo_[k][l].phase, std::memory_order_relaxed);
+            liveRaw_[l].store(lfo_[k][l].out, std::memory_order_relaxed);
+            liveVal_[l].store(lfoVal_[k][l], std::memory_order_relaxed);
+        }
+        for (int d = 0; d < kNumLfoDests; ++d) liveMod_[d].store(mods[d], std::memory_order_relaxed);
+        liveCut_.store(std::exp2(std::log2(std::max(cut, 20.0f)) + 5.0f * mods[ldCut]), std::memory_order_relaxed);
+        liveInst_.store(k, std::memory_order_release);
     }
 
     void render(float* outL, float* outR, int from, int to)
@@ -3013,9 +3160,11 @@ private:
     float scrL_[kInst][kMaxBlock] = {}, scrR_[kInst][kMaxBlock] = {};
     tk::Filter filt_[kInst];
     tk::Eq     eq_[kInst];
-    tk::Lfo    lfo_[kInst][2];
-    bool  lfoTrig_[kInst][2] = {}, lfoEver_[kInst][2] = {}, voiced_[kInst] = {}, tailWas_[kInst] = {}, filtOn_[kInst] = {};
-    float lfoVal_[kInst][2] = {}, othSpeed_[kInst][2] = {}, othDepth_[kInst][2] = {}, logCut_[kInst] = {};
+    tk::Lfo    lfo_[kInst][kNumLfo];
+    bool  lfoTrig_[kInst][kNumLfo] = {}, lfoEver_[kInst][kNumLfo] = {}, voiced_[kInst] = {}, tailWas_[kInst] = {}, filtOn_[kInst] = {};
+    float lfoVal_[kInst][kNumLfo] = {}, othSpeed_[kInst][kNumLfo] = {}, othDepth_[kInst][kNumLfo] = {}, logCut_[kInst] = {};
+    std::atomic<float> livePhase_[kNumLfo], liveRaw_[kNumLfo], liveVal_[kNumLfo], liveMod_[kNumLfoDests], liveCut_{20000.0f};
+    std::atomic<int>   liveInst_{-1};
     float pitchMod_[kInst] = {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1};
     int   tail_[kInst] = {};
     double blockTempo_ = 120.0;
@@ -3041,6 +3190,10 @@ private:
     Touch  touch_[kTouchPads];
     bool   touchArmed_[kTouchPads] = {};
     std::atomic<bool> pageOpened_{false};
+    std::atomic<bool> fxPageOpened_{false};
+    std::chrono::steady_clock::time_point fxFlipAt_[2]{}, fxResend_{}, fxLiveAt_{}, fxTextAt_{};
+    std::string liveText_[1 + kNumLfo];
+    int liveSeq_ = 0;
     bool   forceFlip_ = false;
     float  lastFine_[2] = {-1.0f, -1.0f};   // Start Pos / End Pos as the worker last wrote them (normalised)
     bool   pwRev_ = false;
