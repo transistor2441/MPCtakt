@@ -45,7 +45,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 1269, "1269 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 1272, "1272 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -552,11 +552,19 @@ int main()
       // redraw Flip: page opened -> columns show another frame, then their own
       r.setP("curInst", 15.0f); w(); w();
       auto wc = [&](int c) { char id[16]; std::snprintf(id, sizeof id, "wc%03d", c); return (int)std::lround(G(id)); };
+      r.setP("redraw", 3.0f); w();   // Flip x2: every column
       const int f0 = wc(50);
       r.p.formatValue(r.idx("probew"), 0.0f, nm); std::this_thread::sleep_for(std::chrono::milliseconds(290));
       const int f1 = wc(50);
       std::this_thread::sleep_for(std::chrono::milliseconds(250));
       CHECK(f1 != f0 && std::abs(f1 - f0) == 1 && wc(50) == f0 && txtOf("probes") >= 1, "Redraw Flip (0.25 s after the page opens): frame %d -> %d -> %d, probes counted", f0, f1, wc(50));
+      r.setP("redraw", 1.0f); w(); std::this_thread::sleep_for(std::chrono::milliseconds(1000));   // Flip 1 col (default)
+      { std::vector<int> b0; for (int c = 0; c < 192; ++c) b0.push_back(wc(c));
+        r.p.formatValue(r.idx("probew"), 0.0f, nm); std::this_thread::sleep_for(std::chrono::milliseconds(290));
+        int changed = 0; for (int c = 0; c < 192; ++c) changed += wc(c) != b0[(size_t)c];
+        std::this_thread::sleep_for(std::chrono::milliseconds(250));
+        int back = 0; for (int c = 0; c < 192; ++c) back += wc(c) == b0[(size_t)c];
+        CHECK(changed == 1 && back == 192, "Redraw Flip 1 col: one column moves for a moment (%d), then all are back (%d)", changed, back); }
       // a loaded project with a stale picture: computed again 1.2 s after the load
       std::this_thread::sleep_for(std::chrono::milliseconds(500));
       r.setP("wc050", (float)(f0 == 3 ? 7 : 3)); r.p.loadExtraState(nullptr, 0);

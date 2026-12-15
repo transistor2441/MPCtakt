@@ -155,7 +155,11 @@ constexpr int kCcTarget  = kCcRx + 1;                       // 1265: table CCs a
 constexpr int kLearn     = kCcRx + 2;                       // 1266: toggle: arm MIDI Learn (move a control, then send a CC)
 constexpr int kLearnClr  = kCcRx + 3;                       // 1267: toggle: forget every learnt CC
 constexpr int kLearnInfo = kCcRx + 4;                       // 1268: display: number of learnt CCs, text = state / last mapping
-constexpr int kNumParams = kLearnInfo + 1;
+// 0.19.6: WAVE lines at the end of the attack, of the decay and of the release (as the sustain line)
+constexpr int kWAtt      = kLearnInfo + 1;                  // 1269
+constexpr int kWDec      = kWAtt + 1;                       // 1270
+constexpr int kWRel      = kWAtt + 2;                       // 1271
+constexpr int kNumParams = kWRel + 1;
 constexpr int kNoParam   = -1;
 enum KitState { ksNone = 0, ksLoaded, ksSaved, ksEmpty, ksBadFile, ksMissing, ksNoFolder, ksWriteErr };
 constexpr float kSusInf  = 10000.0f;                        // Sus Time at the top of its range = until the note-off / the end
@@ -378,7 +382,7 @@ public:
             disp(mpc::intParam("ccIn", "CC In", 0, 9999, 0));
             disp(mpc::intParam("lastCc", "Last CC", 0, 127, 0));
             disp(mpc::intParam("probes", "Probes", 0, 9999, 0));
-            addParam(mpc::choiceParam("redraw", "Redraw", {"Hair", "Flip x2", "Flip x1", "Flip 1 col"}, 1));   // 0.19.5: test choices
+            addParam(mpc::choiceParam("redraw", "Redraw", {"Hair", "Flip 1 col", "Flip x1", "Flip x2"}, 1));   // 0.19.6: Flip 1 col measured best
             addParam(mpc::choiceParam("autoLoad", "Auto Load", {"Off", "On"}, 1));
             disp(mpc::intParam("kitName", "Kit Name", 0, 128 * 129, 1));
             addParam(mpc::choiceParam("ccRx", "CC Rx", {"Off", "On"}, 1));
@@ -386,6 +390,9 @@ public:
             addParam(mpc::boolParam("midiLearn", "MIDI Learn", false));
             addParam(mpc::boolParam("learnClr", "Clear Learn", false));
             disp(mpc::intParam("learnInfo", "Learn Info", 0, 100000, 0));
+            disp(mpc::floatParam("watt", "H WAtt", 0.0f, 1.0f, 0.0f, "", 4));
+            disp(mpc::floatParam("wdec", "H WDec", 0.0f, 1.0f, 0.0f, "", 4));
+            disp(mpc::floatParam("wrel", "H WRel", 0.0f, 1.0f, 0.0f, "", 4));
             for (bool& a : touchArmed_) a = true;
             for (auto& m : ccMap_) m.store(kNoParam);
         }
@@ -1526,7 +1533,7 @@ private:
         if (pageOpened_.exchange(false, std::memory_order_acq_rel))
         {
             force = true;
-            // Flip x2: 0.25 s and 0.9 s after the page opens; Flip x1: once, 0.5 s after; Flip 1 col: x2 but a single
+            // Flip x2: 0.25 s and 0.9 s after the page opens; Flip x1: once, 0.5 s after; Flip 1 col (default): x2 but a single
             // column of each picture (if the MPC then redraws the whole picture, nothing visible blinks)
             if (redraw == 1 || redraw == 3) { flipAt_[0] = now + std::chrono::milliseconds(250); flipAt_[1] = now + std::chrono::milliseconds(900); }
             if (redraw == 2) flipAt_[0] = now + std::chrono::milliseconds(500);
@@ -1646,15 +1653,18 @@ private:
             setHandle(kHR, ((e.relStart + e.r) / T - w0) / ww, f2);
             setHandle(kHES, (0.0 - w0) / ww, f2);
             setHandle(kHEE, (g.outMs / T - w0) / ww, f2);
-            // WAVE: end of the sustain inside the played region (off to the left when there is none)
+            // WAVE: ends of the attack, decay, sustain and release inside the played region (off to the left otherwise)
             {
-                double x = -1.0;
-                if (e.relOn && e.relStart < g.outMs)
-                {
-                    const double f = g.playStart + g.dir * e.relStart * 44.1 * g.inc / g.F;
-                    x = (axisOf(g, f) - v0) / vw;
-                }
-                setHandle(kWSus, x, f2);
+                // a line with nothing to show hides under the white Start line (drawn over the amber ones)
+                auto wx = [&](double ms, bool on) {
+                    if (!on || ms >= g.outMs) return xs;
+                    const double f = g.playStart + g.dir * ms * 44.1 * g.inc / g.F;
+                    return (axisOf(g, f) - v0) / vw;
+                };
+                setHandle(kWAtt, wx(e.a, e.a > 0.0), f2);
+                setHandle(kWDec, wx(e.a + e.d, e.d > 0.0), f2);
+                setHandle(kWSus, wx(e.relStart, e.relOn), f2);
+                setHandle(kWRel, wx(e.relStart + e.r, e.relOn), f2);
             }
             // dB at the top edge of the picture, and at the guide lines (half and quarter of the height)
             // the waveform is drawn after Gain, so the top edge is worth the file's peak / zoom, in level after Gain
@@ -1705,7 +1715,7 @@ private:
         };
         // 0.19.4: the envelope strips lie over the waveform strips; when a waveform column is flipped the MPC redraws
         // that spot, envelope included, so an envelope column is flipped only where its waveform column is empty.
-        const bool oneCol = redraw == 3;
+        const bool oneCol = redraw == 1;
         auto push = [&](int base, int n, const int* want, int* shown, int levels, const int* under) {
             bool flipped = false;
             for (int c = 0; c < n; ++c)

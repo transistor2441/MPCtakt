@@ -2,7 +2,7 @@
 
 Drum sampler plugin for Akai MPC standalone (target: MPC Live III), by transistor2441.
 
-**Status: PROTOTYPE 0.19.5** - 16 sample instruments, played by MIDI notes. Not the final product.
+**Status: PROTOTYPE 0.19.6** - 16 sample instruments, played by MIDI notes. Not the final product.
 
 ## What it does now
 - 16 instruments, 4 voices each, velocity, sample-accurate note-on.
@@ -80,10 +80,10 @@ Sus Time, Release, Reverse, Mode, the three curves, Gain, Pan, Choke, Mono. Not 
 ## Redraw of the pictures (0.18 .. 0.19.5)
 The MPC draws WAVE / VOL ENV before their pictures are ready and then redraws only what changes, so when a page opens
 (the MPC asks the text of a probe parameter) the plugin changes the pictures for 0.1 s and back. MAIN > **Redraw**:
-- *Flip x2* (default): 0.25 s and 0.9 s after the page opens, every non-empty waveform column goes one step lower for
-  0.1 s; the envelope over it is redrawn with it, so it is only touched where the waveform below is empty (0.19.4).
-- *Flip x1*: the same, once, 0.5 s after the page opens.
-- *Flip 1 col*: x2, but a single column of each picture (to test whether the MPC then redraws the whole picture).
+- *Flip 1 col* (default, 0.19.6): 0.25 s and 0.9 s after the page opens, a single waveform column goes one step lower
+  for 0.1 s; the MPC then redraws the whole picture, with nothing visible blinking (measured on the MPC Live III).
+- *Flip x1*: every non-empty waveform column, once, 0.5 s after the page opens (blinks once).
+- *Flip x2*: every non-empty waveform column, 0.25 s and 0.9 s after (blinks twice).
 - *Hair*: values sent again with a hair of change (0.17; did not redraw).
 1.2 s after a project is loaded, the pictures saved with it are checked against the sound and recomputed if they
 differ (0.19.1). DIAG > **Probes** counts the page openings the MPC reported.
@@ -91,13 +91,13 @@ differ (0.19.1). DIAG > **Probes** counts the page openings the MPC reported.
 ## Pages WAVE and VOL ENV (0.17)
 Both pictures read left to right in playing order: with Reverse, WAVE shows the file mirrored (S on the left).
 - **WAVE**: the file on a **time axis**: Pitch up squeezes the waveform, Pitch down stretches it (zoom x0.25..x64).
-  Red = played region, the volume envelope over it (amber, release included), the Start / End lines and an amber line
-  where the sustain ends. Handles **S** and **E** on one row below the picture.
+  Red = played region, the volume envelope over it (amber, release included), the Start / End lines and amber lines
+  at the ends of the attack, decay, sustain and release (0.19.6). Handles **S** and **E** on one row below the picture.
   Knobs: Cur Inst, **Start Pos**, **End Pos**, Pitch, Gain, Level, Mode, Reverse. Start Pos / End Pos place Start / End
   inside the visible part of the WAVE picture: zoom in for finer steps (at x64, one knob step is 64 times smaller than at
   x1). Their value reads the position in the file (ms or s).
-- **VOL ENV**: the sound as it is played on a time axis, white lines at its start and its end, an amber line at the end
-  of the sustain, and the whole envelope. Handles **A**, **D**, **S** (end of the sustain) and **R** on one row below,
+- **VOL ENV**: the sound as it is played on a time axis, white lines at its start and its end, amber lines at the ends of
+  the attack, decay, sustain and release (0.19.6), and the whole envelope. Handles **A**, **D**, **S** (end of the sustain) and **R** on one row below,
   always in this order (each one is the previous one plus its time). Strips on the right, with their letters:
   **S** = Sus Level (0..100 %), **A / D / R** = curves (fast / lin / slow).
   Knobs: Attack, Decay, **Sus Time**, Release / A Curve, D Curve, **Sus Level**, R Curve.

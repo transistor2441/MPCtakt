@@ -2478,9 +2478,9 @@
         "key": "Parameter 1261",
         "value": [
           "Hair",
-          "Flip x2",
+          "Flip 1 col",
           "Flip x1",
-          "Flip 1 col"
+          "Flip x2"
         ]
       },
       {
@@ -14670,9 +14670,9 @@
                 "type": "XYPad",
                 "data": {
                   "version": 1,
-                  "xPositionHandle": "Parameter 777",
+                  "xPositionHandle": "Parameter 1269",
                   "yPositionHandle": "Fixed/displayRange 0 1 valueRange 0 1 fineIncrement 0 coarseIncrement 0 defaultValue 0.5 displayString '' name '' value 0.5",
-                  "image": "tk_mark.png"
+                  "image": "tk_marka.png"
                 }
               },
               "handle remapping": {
@@ -14696,9 +14696,9 @@
                 "type": "XYPad",
                 "data": {
                   "version": 1,
-                  "xPositionHandle": "Parameter 778",
+                  "xPositionHandle": "Parameter 1270",
                   "yPositionHandle": "Fixed/displayRange 0 1 valueRange 0 1 fineIncrement 0 coarseIncrement 0 defaultValue 0.5 displayString '' name '' value 0.5",
-                  "image": "tk_mark.png"
+                  "image": "tk_marka.png"
                 }
               },
               "handle remapping": {
@@ -14738,6 +14738,84 @@
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
                 "bounds": "63 70 963 228"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "line 3",
+                "type": "XYPad",
+                "data": {
+                  "version": 1,
+                  "xPositionHandle": "Parameter 1271",
+                  "yPositionHandle": "Fixed/displayRange 0 1 valueRange 0 1 fineIncrement 0 coarseIncrement 0 defaultValue 0.5 displayString '' name '' value 0.5",
+                  "image": "tk_marka.png"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "62 70 963 228"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "line 4",
+                "type": "XYPad",
+                "data": {
+                  "version": 1,
+                  "xPositionHandle": "Parameter 777",
+                  "yPositionHandle": "Fixed/displayRange 0 1 valueRange 0 1 fineIncrement 0 coarseIncrement 0 defaultValue 0.5 displayString '' name '' value 0.5",
+                  "image": "tk_mark.png"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "63 70 963 228"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "line 5",
+                "type": "XYPad",
+                "data": {
+                  "version": 1,
+                  "xPositionHandle": "Parameter 778",
+                  "yPositionHandle": "Fixed/displayRange 0 1 valueRange 0 1 fineIncrement 0 coarseIncrement 0 defaultValue 0.5 displayString '' name '' value 0.5",
+                  "image": "tk_mark.png"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "62 70 963 228"
               }
             },
             {
@@ -26312,9 +26390,9 @@
                 "type": "XYPad",
                 "data": {
                   "version": 1,
-                  "xPositionHandle": "Parameter 1219",
+                  "xPositionHandle": "Parameter 779",
                   "yPositionHandle": "Fixed/displayRange 0 1 valueRange 0 1 fineIncrement 0 coarseIncrement 0 defaultValue 0.5 displayString '' name '' value 0.5",
-                  "image": "tk_mark.png"
+                  "image": "tk_marka.png"
                 }
               },
               "handle remapping": {
@@ -26338,9 +26416,9 @@
                 "type": "XYPad",
                 "data": {
                   "version": 1,
-                  "xPositionHandle": "Parameter 1220",
+                  "xPositionHandle": "Parameter 780",
                   "yPositionHandle": "Fixed/displayRange 0 1 valueRange 0 1 fineIncrement 0 coarseIncrement 0 defaultValue 0.5 displayString '' name '' value 0.5",
-                  "image": "tk_mark.png"
+                  "image": "tk_marka.png"
                 }
               },
               "handle remapping": {
@@ -26380,6 +26458,84 @@
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
                 "bounds": "63 70 963 228"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "line 3",
+                "type": "XYPad",
+                "data": {
+                  "version": 1,
+                  "xPositionHandle": "Parameter 804",
+                  "yPositionHandle": "Fixed/displayRange 0 1 valueRange 0 1 fineIncrement 0 coarseIncrement 0 defaultValue 0.5 displayString '' name '' value 0.5",
+                  "image": "tk_marka.png"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "62 70 963 228"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "line 4",
+                "type": "XYPad",
+                "data": {
+                  "version": 1,
+                  "xPositionHandle": "Parameter 1219",
+                  "yPositionHandle": "Fixed/displayRange 0 1 valueRange 0 1 fineIncrement 0 coarseIncrement 0 defaultValue 0.5 displayString '' name '' value 0.5",
+                  "image": "tk_mark.png"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "63 70 963 228"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "line 5",
+                "type": "XYPad",
+                "data": {
+                  "version": 1,
+                  "xPositionHandle": "Parameter 1220",
+                  "yPositionHandle": "Fixed/displayRange 0 1 valueRange 0 1 fineIncrement 0 coarseIncrement 0 defaultValue 0.5 displayString '' name '' value 0.5",
+                  "image": "tk_mark.png"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "62 70 963 228"
               }
             },
             {

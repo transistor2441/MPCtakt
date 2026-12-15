@@ -343,7 +343,9 @@ def page_common(prm, probe):
 def page_wave(prm):
     c = page_common(prm, "Probe W")
     c += db_labels(prm, ["dB W Top", "dB W Half", "dB W Qtr"])
-    c += picture(prm, "WC%03d", "EC%03d", [("H Start", "tk_mark.png"), ("H End", "tk_mark.png"), ("H WSus", "tk_marka.png")])
+    # amber lines (ends of A, D, S, R) first, so the white Start / End lines are drawn over them
+    c += picture(prm, "WC%03d", "EC%03d", [("H WAtt", "tk_marka.png"), ("H WDec", "tk_marka.png"), ("H WSus", "tk_marka.png"),
+                                           ("H WRel", "tk_marka.png"), ("H Start", "tk_mark.png"), ("H End", "tk_mark.png")])
     c.append(touch_pad(prm, 13, rect(GX, GY, GW, GH)))   # slide sideways on the picture: move the view
     c += x_row(prm, [("S", "H Start", "tk_hs.png"), ("E", "H End", "tk_he.png")], 2)
     c.append(touch_pad(prm, 0, rect(GX, ZY, GW, ZH)))
@@ -354,7 +356,8 @@ def page_wave(prm):
 def page_env(prm):
     c = page_common(prm, "Probe E")
     c += db_labels(prm, ["dB E Top", "dB E Half", "dB E Qtr"])
-    c += picture(prm, "GW%03d", "GE%03d", [("H EStart", "tk_mark.png"), ("H EEnd", "tk_mark.png"), ("H Sus", "tk_marka.png")])
+    c += picture(prm, "GW%03d", "GE%03d", [("H Attack", "tk_marka.png"), ("H Decay", "tk_marka.png"), ("H Sus", "tk_marka.png"),
+                                           ("H Release", "tk_marka.png"), ("H EStart", "tk_mark.png"), ("H EEnd", "tk_mark.png")])
     c.append(touch_pad(prm, 14, rect(GX, GY, GW, GH)))
     c += x_row(prm, [("A", "H Attack", "tk_ha.png"), ("D", "H Decay", "tk_hd.png"), ("Sus", "H Sus", "tk_hsu.png"),
                      ("R", "H Release", "tk_hr.png")], 6)
