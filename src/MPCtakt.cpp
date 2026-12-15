@@ -187,7 +187,11 @@ constexpr int kPadName0  = kInstName + 1;                   // 1307..1322: displ
 constexpr int kGridX     = kPadName0 + kInst;               // 1323: display: column of Cur Inst in the grid (0..1)
 constexpr int kGridY     = kGridX + 1;                      // 1324: display: row of Cur Inst (0 = bottom row, pads 1..4)
 constexpr int kTouchG    = kGridX + 2;                      // 1325 / 1326: touch surface of the grid
-constexpr int kNumParams = kTouchG + 2;
+// 0.26
+constexpr int kBrwClear  = kTouchG + 2;                     // 1327: toggle: Cur Inst without sample
+constexpr int kWPlay     = kBrwClear + 1;                   // 1328: display: playhead on WAVE (view position)
+constexpr int kEPlay     = kBrwClear + 2;                   // 1329: display: playhead on VOL ENV
+constexpr int kNumParams = kEPlay + 1;
 constexpr double kPrevMaxSec = 30.0;                        // preview: the first 30 s of a file
 constexpr int kNoParam   = -1;
 enum KitState { ksNone = 0, ksLoaded, ksSaved, ksEmpty, ksBadFile, ksMissing, ksNoFolder, ksWriteErr };
@@ -478,6 +482,9 @@ public:
             disp(mpc::floatParam("gridy", "Grid Y", 0.0f, 1.0f, 0.0f, "", 4));
             disp(mpc::floatParam("tgx", "TG X", 0.0f, 1.0f, 0.0f, "", 4));
             disp(mpc::floatParam("tgy", "TG Y", 0.0f, 1.0f, 0.0f, "", 4));
+            addParam(mpc::boolParam("brclear", "Clear", false));
+            disp(mpc::floatParam("wplay", "H WPlay", 0.0f, 1.0f, 0.0f, "", 4));
+            disp(mpc::floatParam("eplay", "H EPlay", 0.0f, 1.0f, 0.0f, "", 4));
             for (bool& a : touchArmed_) a = true;
             for (auto& m : ccMap_) m.store(kNoParam);
         }
@@ -868,6 +875,20 @@ public:
 
         for (int k = 0; k < kInst; ++k) if (candidateFrames_[k] > 0) candidateFrames_[k] = std::max(0, candidateFrames_[k] - n);
         liveCount_.store(0, std::memory_order_release);
+        {   // 0.26: playhead of the newest voice of Cur Inst (file frame, time since its note), for WAVE / VOL ENV
+            const int ci = std::min(std::max(curInst_.load(std::memory_order_relaxed), 0), kInst - 1);
+            const Voice* best = nullptr;
+            for (const Voice& v : voices_[ci]) if (v.active && v.stealLeft == 0 && (!best || v.age > best->age)) best = &v;
+            if (best)
+            {
+                if (best->age != playAge_) { playAge_ = best->age; playFrames_ = 0; }
+                else playFrames_ += (uint32_t)n;
+                playPos_.store((float)best->pos, std::memory_order_relaxed);
+                playMs_.store((float)playFrames_ * 1000.0f / (float)blockSr_, std::memory_order_relaxed);
+                playOn_.store(true, std::memory_order_release);
+            }
+            else playOn_.store(false, std::memory_order_release);
+        }
         if (busOk_)
         {
             for (int b = 0; b < tktbus::kBuses; ++b) tktbus::put(bus_, b, busPos, busL_[b], busR_[b], n);
@@ -1209,15 +1230,23 @@ private:
             brwInited_ = true; brwLoadConfig(); brwPlaces();
             brwGo(!brwLast_.empty() && isDir(brwLast_) ? brwLast_ : samplesDir_, std::string(), false);   // nothing written at start
         }
-        const float b[5] = { get(kBrwUp), get(kBrwOpen), get(kBrwLoad), get(kBrwFav), get(kBrwEnter) };
+        const float b[6] = { get(kBrwUp), get(kBrwOpen), get(kBrwLoad), get(kBrwFav), get(kBrwEnter), get(kBrwClear) };
         const int knob = (int)std::lround(get(kBrwKnob));
         if (stateLoaded_.load(std::memory_order_acquire) || !brwBaseline_)
-        { brwBaseline_ = true; for (int q = 0; q < 5; ++q) brwBtn_[q] = b[q]; brwKnobLast_ = knob; return; }
+        { brwBaseline_ = true; for (int q = 0; q < 6; ++q) brwBtn_[q] = b[q]; brwKnobLast_ = knob; return; }
         if (b[0] != brwBtn_[0]) { brwBtn_[0] = b[0]; brwUp(); }
         if (b[1] != brwBtn_[1]) { brwBtn_[1] = b[1]; brwOpen(); }
         if (b[2] != brwBtn_[2]) { brwBtn_[2] = b[2]; brwLoadInto(std::min(std::max(curInst_.load(), 0), kInst - 1)); }
         if (b[3] != brwBtn_[3]) { brwBtn_[3] = b[3]; brwToggleFav(); }
         if (b[4] != brwBtn_[4]) { brwBtn_[4] = b[4]; brwOpen(); }   // data-wheel push
+        if (b[5] != brwBtn_[5])   // 0.26: Clear: the current pad without sample
+        {
+            brwBtn_[5] = b[5];
+            const int ci = std::min(std::max(curInst_.load(), 0), kInst - 1);
+            set(pidx(pSample, ci), 0.0f); notifyHostParameterChanged(pidx(pSample, ci));
+            { std::lock_guard<std::mutex> l(brwMx_); char t[48]; std::snprintf(t, sizeof t, "pad %02d cleared", ci + 1); brwInfo_ = t; }
+            brwShow(false);
+        }
         // Pad Load: a pad hit posted by the audio thread
         const int pl = padLoadHit_.exchange(-1);
         if (pl >= 0) brwLoadInto(pl);
@@ -1673,6 +1702,7 @@ private:
                     {
                         instNameKey_ = key; instNameSeq_ = (instNameSeq_ + 1) % 100000;
                         set(kInstName, (float)instNameSeq_); notifyHostParameterChanged(kInstName);
+                        notifyHostParameterChanged(kCurInst);   // 0.26: its text shows the sample's name (or "-")
                     }
                 }
                 syncEditor(now, lastRefresh, lastDisplay, lastProxy, displayPending);
@@ -1738,8 +1768,10 @@ private:
         const bool selectNote = raw >= 0 && (raw & kSelBit) != 0;
         // Pads: follow every note while stopped; while playing only the notes that look played by hand
         // (VST realtime flag, or block offset 0 when pads were seen to arrive at offset 0, or pad pressure).
-        const bool mayFollow = selectNote || (!held && (follow == 0 || (follow == 1 && stopped) ||
-                                                        (follow == 3 && (stopped || padIsLive))));
+        // 0.26: with the transport stopped every note is a pad (or a keyboard): followed at once, even during Hold
+        // (Hold is there to keep a running sequence from pulling the page away), unless Follow is Locked.
+        const bool mayFollow = selectNote || (stopped && raw >= 0 && follow != 2) ||
+                               (!held && (follow == 0 || (follow == 1 && stopped) || (follow == 3 && (stopped || padIsLive))));
         {   // diagnostics: written only when they change, so that a loaded state is left alone
             const int vals[9] = { (int)(liveSeen_.load(std::memory_order_relaxed) % 10000), (int)(seqSeen_.load(std::memory_order_relaxed) % 10000),
                                   (int)(playZero_ % 10000), (int)(playOther_ % 10000), (int)(pressCnt_ % 10000), (int)(onTickCnt_ % 10000),
@@ -2178,6 +2210,28 @@ private:
                 setDisplay(kDbW0 + k, topW - 6.0206 * k, f2);
                 setDisplay(kDbE0 + k, topE - 6.0206 * k, f2);
             }
+        }
+
+        // ---- playhead (0.26): where the newest voice of Cur Inst is, while the transport is stopped ----------------
+        if (now - lastPlayDraw_ >= std::chrono::milliseconds(30))
+        {
+            lastPlayDraw_ = now;
+            const bool on = playOn_.load(std::memory_order_acquire) && !playing_.load(std::memory_order_relaxed) && sm && sm->frames > 1;
+            double xw, xe;
+            double pv0, pvw; viewOf(kWZoom, kWPos, pv0, pvw, spanOf(g));
+            double pw0, pww; viewOf(kEZoom, kEPos, pw0, pww);
+            if (on)
+            {
+                xw = (axisOf(g, (double)playPos_.load() / (double)sm->frames) - pv0) / pvw;
+                xe = ((double)playMs_.load() / envSpan_ - pw0) / pww;
+            }
+            else   // hidden under the white start lines
+            {
+                xw = (axisOf(g, get(pidx(pStart, ci))) - pv0) / pvw;
+                xe = (0.0 - pw0) / pww;
+            }
+            setHandle(kWPlay, xw, false);
+            setHandle(kEPlay, xe, false);
         }
 
         // ---- the two pictures ----
@@ -2620,6 +2674,9 @@ private:
     // ---- state ---------------------------------------------------------------------------------
     Voice voices_[kInst][kVoicesPerInst];
     uint32_t ageCounter_ = 0;
+    uint32_t playAge_ = 0, playFrames_ = 0;              // audio thread
+    std::atomic<float> playPos_{0.0f}, playMs_{0.0f};
+    std::atomic<bool>  playOn_{false};
     int   base_ = 0;
     float master_ = 0.8f;
     std::atomic<int> curInst_{0}, pendingPad_{-1};
@@ -2628,6 +2685,7 @@ private:
     std::atomic<bool> stateLoaded_{false};
     std::atomic<long long> quietUntil_{0};
     int instNameKey_ = -1, instNameSeq_ = 0;
+    std::chrono::steady_clock::time_point lastPlayDraw_{};
     std::mutex stateMutex_;
     const Sample* waveSample_ = reinterpret_cast<const Sample*>(1);   // forces a first computation
     const Sample* peakSample_ = nullptr;
@@ -2692,7 +2750,7 @@ private:
     std::vector<BrwEntry> brwList_;
     std::string brwDir_, brwInfo_;                      // brwDir_ "" = places
     int   brwSelIdx_ = 0, brwTop_ = 0, brwKnobLast_ = 64, brwSeq_ = 0;
-    float brwBtn_[5] = {0, 0, 0, 0, 0};
+    float brwBtn_[6] = {0, 0, 0, 0, 0, 0};
     bool  brwDragging_ = false, brwWasDown_ = false;
     int   brwTop0_ = 0, brwPressRow_ = 0;
     Touch upTouch_, gridTouch_;

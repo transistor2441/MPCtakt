@@ -45,7 +45,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 1327, "1327 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 1330, "1330 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -173,8 +173,13 @@ int main()
       r.setP("follow", 0.0f); r.setP("hold", 1.0f);
       r.run(128, { noteOn(4, 100) }); std::this_thread::sleep_for(std::chrono::milliseconds(150));
       r.setP("e_lvl", 0.5f); std::this_thread::sleep_for(std::chrono::milliseconds(100));
+      r.playing = true;   // 0.26: Hold applies to a running sequence; stopped, a pad always moves the page
       r.run(128, { noteOn(9, 100) }); std::this_thread::sleep_for(std::chrono::milliseconds(150));
-      CHECK((int)std::lround(r.p.get(r.idx("curInst"))) == 5, "after editing, the page stays on instrument 5 (hold)");
+      CHECK((int)std::lround(r.p.get(r.idx("curInst"))) == 5, "after editing, a running sequence does not move the page (hold)");
+      r.playing = false; r.setP("e_lvl", 0.6f); std::this_thread::sleep_for(std::chrono::milliseconds(100));
+      r.run(128, { noteOn(9, 100) }); std::this_thread::sleep_for(std::chrono::milliseconds(150));
+      CHECK((int)std::lround(r.p.get(r.idx("curInst"))) == 10, "stopped, a pad moves the page at once, even during Hold (0.26)");
+      r.playing = true;
       std::this_thread::sleep_for(std::chrono::milliseconds(1200));
       r.run(128, { noteOn(9, 100) }); std::this_thread::sleep_for(std::chrono::milliseconds(150));
       CHECK((int)std::lround(r.p.get(r.idx("curInst"))) == 10, "after the hold time, the page follows again"); }
@@ -733,6 +738,20 @@ int main()
       CHECK(p6 == "06 x" && (int)G("curInst") == 6 && std::fabs(G("gridx") - 1.0f / 3.0f) < 1e-3f && std::fabs(G("gridy") - 1.0f / 3.0f) < 1e-3f,
             "BROWSE 2: a tap on pad 6 loads the file there and makes it Cur Inst (%s, %d)", p6.c_str(), (int)G("curInst"));
       std::system("rm -f /home/claude/mpctakt/Content/browser.json"); }
+
+    { Rig r; settle();   // 0.26: playhead on WAVE / VOL ENV (stopped), Clear, Cur Inst text
+      auto w = [&] { std::this_thread::sleep_for(std::chrono::milliseconds(60)); };
+      auto G = [&](const char* id) { return r.p.get(r.idx(id)); };
+      r.playing = false; r.setP("hold", 0.0f); r.setP("curInst", 16.0f); w(); w();   // 16: the long pad
+      const float rest = G("wplay");
+      r.run(4410 * 3, { noteOn(15, 127) }); w();
+      const float mid = G("wplay"), emid = G("eplay");
+      CHECK(mid > rest + 0.02f && emid > 0.02f, "playhead moves while the pad plays (WAVE %.3f -> %.3f, VOL ENV %.3f)", rest, mid, emid);
+      r.run(4410 * 2); w();
+      CHECK(G("wplay") > mid, "and goes on (%.3f)", G("wplay"));
+      r.setP("brclear", G("brclear") >= 0.5f ? 0.0f : 1.0f); w(); w();
+      std::string t; r.p.formatValue(r.idx("curInst"), 16.0f, t);
+      CHECK((int)G("smp16") == 0 && t == "16 -", "Clear empties the current pad, Cur Inst says so (%s)", t.c_str()); }
 
     { Rig r; settle();   // Reverse on page ENV: the sound as played (the kick's attack is at the right of the file)
       auto w = [&] { std::this_thread::sleep_for(std::chrono::milliseconds(60)); };

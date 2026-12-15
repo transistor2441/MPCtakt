@@ -208,6 +208,7 @@ def make_pngs(out):
 
     Image.new("RGBA", (3, GH), MARK).save(os.path.join(out, "tk_mark.png"))
     Image.new("RGBA", (3, GH), ENVC).save(os.path.join(out, "tk_marka.png"))   # end of the sustain
+    Image.new("RGBA", (3, GH), (0x4c, 0xe0, 0x6a, 0xff)).save(os.path.join(out, "tk_markp.png"))   # playhead (0.26)
     Image.new("RGBA", (2, 2), (0, 0, 0, 0)).save(os.path.join(out, "tk_none.png"))
 
     # x handles below the picture: a tab pointing up at it, with its letter
@@ -446,7 +447,8 @@ def page_wave(prm):
     c += db_labels(prm, ["dB W Top", "dB W Half", "dB W Qtr"])
     # amber lines (ends of A, D, S, R) first, so the white Start / End lines are drawn over them
     c += picture(prm, "WC%03d", "EC%03d", [("H WAtt", "tk_marka.png"), ("H WDec", "tk_marka.png"), ("H WSus", "tk_marka.png"),
-                                           ("H WRel", "tk_marka.png"), ("H Start", "tk_mark.png"), ("H End", "tk_mark.png")])
+                                           ("H WRel", "tk_marka.png"), ("H WPlay", "tk_markp.png"), ("H Start", "tk_mark.png"),
+                                           ("H End", "tk_mark.png")])
     c.append(touch_pad(prm, 13, rect(GX, GY, GW, GH)))   # slide sideways on the picture: move the view
     c += x_row(prm, [("S", "H Start", "tk_hs.png"), ("E", "H End", "tk_he.png")], 2)
     c.append(touch_pad(prm, 0, rect(GX, ZY, GW, ZH)))
@@ -458,7 +460,8 @@ def page_env(prm):
     c = page_common(prm, "Probe E")
     c += db_labels(prm, ["dB E Top", "dB E Half", "dB E Qtr"])
     c += picture(prm, "GW%03d", "GE%03d", [("H Attack", "tk_marka.png"), ("H Decay", "tk_marka.png"), ("H Sus", "tk_marka.png"),
-                                           ("H Release", "tk_marka.png"), ("H EStart", "tk_mark.png"), ("H EEnd", "tk_mark.png")])
+                                           ("H Release", "tk_marka.png"), ("H EPlay", "tk_markp.png"), ("H EStart", "tk_mark.png"),
+                                           ("H EEnd", "tk_mark.png")])
     c.append(touch_pad(prm, 14, rect(GX, GY, GW, GH)))
     c += x_row(prm, [("A", "H Attack", "tk_ha.png"), ("D", "H Decay", "tk_hd.png"), ("Sus", "H Sus", "tk_hsu.png"),
                      ("R", "H Release", "tk_hr.png")], 6)
@@ -475,31 +478,29 @@ def page_env(prm):
     return c
 
 
-# Q-Links (0.24): the pages with empty slots (WAVE, VOL ENV, BROWSE, KITS, MIDI...) left Q-Links 9..16 unused. They get
-# the settings that are otherwise only reached by touch on that page, then common instrument settings.
-QL_EXTRA = {
-    "WAVE": ["W Zoom", "W Pos", "W Y Zoom", "Start", "End", "Attack", "Decay", "Release"],
-    "VOL ENV": ["E Zoom", "E Pos", "E Y Zoom", "Level", "Gain", "Pitch", "Start Pos", "End Pos"],
-    "BROWSE": ["Cur Inst", "Sample", "Level", "Pitch", "Gain", "Pan", "Kit Bank", "Kit Prog"],
-    "BROWSE 2": ["Sample", "Level", "Pitch", "Gain", "Pan", "Kit Bank", "Kit Prog", "Master"],
-    "KITS": ["Level", "Pitch", "Gain", "Pan", "Start", "End", "Master", "Sus Level"],
-    "MIDI": ["Cur Inst", "Level", "Pitch", "Gain", "Pan", "Start", "End", "Master", "Sample", "Kit Bank", "Kit Prog", "Sus Level"],
-}
-QL_DEFAULT = ["Cur Inst", "Level", "Pitch", "Gain", "Pan", "Start", "End", "Master"]
+# Q-Links (0.26): a page's knobs reach only that page's controls. Banks of four with nothing (pages with 8 or 4
+# controls) repeat the filled banks, so the Q-Link button never lands on an empty bank.
+BANKS_ROWTOPDOWN = [[13, 14, 15, 16], [9, 10, 11, 12], [5, 6, 7, 8], [1, 2, 3, 4]]
 
 
 def fill_qlinks(path, tui, idx):
     q = load_pairs(path)
-    # (function key, sub-tab) -> page name (0.25: pages share function keys as sub-tabs)
-    names = {(get(t, "fnKeyIndex") + 1, get(t, "fnKeySubIndex") + 1): get(t, "tabName") for t in get(get(tui, "pageData"), "tabs")}
     for m in get(get(q, "Screen Mode Q-Links"), "map"):
-        name = names.get((get(m, "Tab"), get(m, "SubTab")), "")
         ql = get(m, "Q-Links")
-        used = {v for _, v in ql if v >= 0}
-        extra = [idx[n] for n in QL_EXTRA.get(name, QL_DEFAULT) if n in idx and idx[n] not in used]
-        for i, (k, v) in enumerate(ql):
-            if v < 0 and extra:
-                ql[i] = (k, extra.pop(0))
+        val = {k: v for k, v in ql}
+        banks = [[val["Q-Link %d" % n] for n in bank] for bank in BANKS_ROWTOPDOWN]
+        filled = [b for b in banks if any(v >= 0 for v in b)]
+        if not filled or len(filled) == 4:
+            continue
+        k = 0
+        for bi, bank in enumerate(BANKS_ROWTOPDOWN):
+            if any(v >= 0 for v in banks[bi]):
+                continue
+            src = filled[k % len(filled)]; k += 1
+            for n, v in zip(bank, src):
+                val["Q-Link %d" % n] = v
+        for i, (key, _v) in enumerate(ql):
+            ql[i] = (key, val[key])
     with open(path, "w", encoding="utf-8") as f:
         f.write(dump(q) + "\n")
 
@@ -546,10 +547,16 @@ def main():
                     comps.append(P(e))
                 done.append("BROWSE +%d" % len(page_browse(prm)))
                 # the Browse knob is a "knobBrowse": the data-wheel push toggles Brw Enter (open the folder / load the file)
+                # 0.26: it is the only control of the page that takes the hardware focus, so the data wheel is on the list
                 for e in comps:
                     cd = get(e, "componentData")
                     if get(cd, "name") == "Browse":
                         set_(cd, "type", "knobBrowse")
+                    else:
+                        try:
+                            set_(get(e, "bounds"), "acceptsHWFocus", "No")
+                        except KeyError:
+                            pass
             if get(t, "tabName") == "BROWSE 2":
                 comps = get(get(t, "componentDefinition"), "componentsData")
                 for e in page_browse2(prm):

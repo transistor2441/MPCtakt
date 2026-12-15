@@ -2,7 +2,7 @@
 
 Drum sampler plugin for Akai MPC standalone (target: MPC Live III), by transistor2441.
 
-**Status: PROTOTYPE 0.25** - 16 sample instruments, played by MIDI notes. Not the final product.
+**Status: PROTOTYPE 0.26** - 16 sample instruments, played by MIDI notes. Not the final product.
 
 ## What it does now
 - 16 instruments, 4 voices each, velocity, sample-accurate note-on.
@@ -72,9 +72,20 @@ file was loaded from) and the drives (`/media/*` on the MPC, `/Volumes/*` on a M
 - Not yet: cold swap (prepare several changes, then apply), replacing several instruments at once, other formats than
   WAV, a search by similarity.
 
+## 0.26
+- **Pads of bank A**: with the transport stopped, every pad moves WAVE / VOL ENV / EDIT to its instrument at once,
+  even during Hold (Hold now only keeps a running sequence from pulling the page away). Bank C (Sel Notes) as before.
+- **Playhead**: a green line runs over WAVE and VOL ENV while the current pad plays, transport stopped.
+- **Q-Links**: each page's knobs reach only that page's controls; on pages with 8 or 4 controls the empty banks repeat
+  the filled ones, so the Q-Link button never lands on an empty bank (the skin format cannot skip a bank).
+- **Pad order**: the 16-knob pages (SAMPLE, LEVEL, PITCH, PAN, GAIN, OUT, MUTE, SOLO, CHOKE, MONO) are laid out like
+  the pads: 1..4 on the bottom row, 13..16 on the top row.
+- **BROWSE**: Browse is the only control of the page that takes the data wheel; **Clear** (in place of Open) leaves
+  the current pad without sample. Cur Inst shows `-` when its pad has no sample. Page BROWSE 2 removed (its code stays).
+
 ## Function keys and sub-tabs (0.25)
 The 20 pages now sit on the MPC's six function keys; pressing a key again steps to its next page (sub-tabs):
-EDIT (EDIT, EDIT 2) · WAVE (WAVE, VOL ENV) · BROWSE (BROWSE, BROWSE 2) · KITS (KITS, MIDI, MAIN, DIAG) ·
+EDIT (EDIT, EDIT 2) · WAVE (WAVE, VOL ENV) · BROWSE · KITS (KITS, MIDI, MAIN, DIAG) ·
 MIX (SAMPLE, LEVEL, PITCH, PAN, GAIN) · ROUTE (OUT, MUTE, SOLO, CHOKE, MONO).
 Built with the `"key"` page field of gen_ui from inMusic's SDK pull request #40 (Kamil Kisiel, "group ui.json pages
 onto one function key as sub-tabs"), applied to the local copy of the SDK 1.1 until it is merged. The Q-Links of each

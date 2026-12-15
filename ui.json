@@ -276,7 +276,7 @@
           "widget": "knob"
         },
         {
-          "param": "Open",
+          "param": "Clear",
           "widget": "switch"
         },
         {
@@ -290,68 +290,6 @@
         {
           "param": "Pad Load",
           "widget": "switch"
-        },
-        {
-          "param": "Fav",
-          "widget": "switch"
-        },
-        {
-          "param": "Auto Prev",
-          "widget": "switch"
-        },
-        {
-          "param": "Prev Level",
-          "widget": "knob"
-        }
-      ]
-    },
-    {
-      "name": "BROWSE 2",
-      "key": "BROWSE",
-      "controls": [
-        {
-          "widget": "empty"
-        },
-        {
-          "widget": "empty"
-        },
-        {
-          "widget": "empty"
-        },
-        {
-          "widget": "empty"
-        },
-        {
-          "widget": "empty"
-        },
-        {
-          "widget": "empty"
-        },
-        {
-          "widget": "empty"
-        },
-        {
-          "widget": "empty"
-        },
-        {
-          "param": "Browse",
-          "widget": "knob"
-        },
-        {
-          "param": "Open",
-          "widget": "switch"
-        },
-        {
-          "param": "Up",
-          "widget": "switch"
-        },
-        {
-          "param": "Load",
-          "widget": "switch"
-        },
-        {
-          "param": "Cur Inst",
-          "widget": "knob"
         },
         {
           "param": "Fav",
@@ -559,35 +497,19 @@
       "key": "MIX",
       "controls": [
         {
-          "param": "Sample 01",
+          "param": "Sample 13",
           "widget": "knob"
         },
         {
-          "param": "Sample 02",
+          "param": "Sample 14",
           "widget": "knob"
         },
         {
-          "param": "Sample 03",
+          "param": "Sample 15",
           "widget": "knob"
         },
         {
-          "param": "Sample 04",
-          "widget": "knob"
-        },
-        {
-          "param": "Sample 05",
-          "widget": "knob"
-        },
-        {
-          "param": "Sample 06",
-          "widget": "knob"
-        },
-        {
-          "param": "Sample 07",
-          "widget": "knob"
-        },
-        {
-          "param": "Sample 08",
+          "param": "Sample 16",
           "widget": "knob"
         },
         {
@@ -607,19 +529,35 @@
           "widget": "knob"
         },
         {
-          "param": "Sample 13",
+          "param": "Sample 05",
           "widget": "knob"
         },
         {
-          "param": "Sample 14",
+          "param": "Sample 06",
           "widget": "knob"
         },
         {
-          "param": "Sample 15",
+          "param": "Sample 07",
           "widget": "knob"
         },
         {
-          "param": "Sample 16",
+          "param": "Sample 08",
+          "widget": "knob"
+        },
+        {
+          "param": "Sample 01",
+          "widget": "knob"
+        },
+        {
+          "param": "Sample 02",
+          "widget": "knob"
+        },
+        {
+          "param": "Sample 03",
+          "widget": "knob"
+        },
+        {
+          "param": "Sample 04",
           "widget": "knob"
         }
       ]
@@ -629,35 +567,19 @@
       "key": "MIX",
       "controls": [
         {
-          "param": "Level 01",
+          "param": "Level 13",
           "widget": "knob"
         },
         {
-          "param": "Level 02",
+          "param": "Level 14",
           "widget": "knob"
         },
         {
-          "param": "Level 03",
+          "param": "Level 15",
           "widget": "knob"
         },
         {
-          "param": "Level 04",
-          "widget": "knob"
-        },
-        {
-          "param": "Level 05",
-          "widget": "knob"
-        },
-        {
-          "param": "Level 06",
-          "widget": "knob"
-        },
-        {
-          "param": "Level 07",
-          "widget": "knob"
-        },
-        {
-          "param": "Level 08",
+          "param": "Level 16",
           "widget": "knob"
         },
         {
@@ -677,19 +599,35 @@
           "widget": "knob"
         },
         {
-          "param": "Level 13",
+          "param": "Level 05",
           "widget": "knob"
         },
         {
-          "param": "Level 14",
+          "param": "Level 06",
           "widget": "knob"
         },
         {
-          "param": "Level 15",
+          "param": "Level 07",
           "widget": "knob"
         },
         {
-          "param": "Level 16",
+          "param": "Level 08",
+          "widget": "knob"
+        },
+        {
+          "param": "Level 01",
+          "widget": "knob"
+        },
+        {
+          "param": "Level 02",
+          "widget": "knob"
+        },
+        {
+          "param": "Level 03",
+          "widget": "knob"
+        },
+        {
+          "param": "Level 04",
           "widget": "knob"
         }
       ]
@@ -699,35 +637,19 @@
       "key": "MIX",
       "controls": [
         {
-          "param": "Pitch 01",
+          "param": "Pitch 13",
           "widget": "knob"
         },
         {
-          "param": "Pitch 02",
+          "param": "Pitch 14",
           "widget": "knob"
         },
         {
-          "param": "Pitch 03",
+          "param": "Pitch 15",
           "widget": "knob"
         },
         {
-          "param": "Pitch 04",
-          "widget": "knob"
-        },
-        {
-          "param": "Pitch 05",
-          "widget": "knob"
-        },
-        {
-          "param": "Pitch 06",
-          "widget": "knob"
-        },
-        {
-          "param": "Pitch 07",
-          "widget": "knob"
-        },
-        {
-          "param": "Pitch 08",
+          "param": "Pitch 16",
           "widget": "knob"
         },
         {
@@ -747,19 +669,35 @@
           "widget": "knob"
         },
         {
-          "param": "Pitch 13",
+          "param": "Pitch 05",
           "widget": "knob"
         },
         {
-          "param": "Pitch 14",
+          "param": "Pitch 06",
           "widget": "knob"
         },
         {
-          "param": "Pitch 15",
+          "param": "Pitch 07",
           "widget": "knob"
         },
         {
-          "param": "Pitch 16",
+          "param": "Pitch 08",
+          "widget": "knob"
+        },
+        {
+          "param": "Pitch 01",
+          "widget": "knob"
+        },
+        {
+          "param": "Pitch 02",
+          "widget": "knob"
+        },
+        {
+          "param": "Pitch 03",
+          "widget": "knob"
+        },
+        {
+          "param": "Pitch 04",
           "widget": "knob"
         }
       ]
@@ -769,35 +707,19 @@
       "key": "MIX",
       "controls": [
         {
-          "param": "Pan 01",
+          "param": "Pan 13",
           "widget": "knob"
         },
         {
-          "param": "Pan 02",
+          "param": "Pan 14",
           "widget": "knob"
         },
         {
-          "param": "Pan 03",
+          "param": "Pan 15",
           "widget": "knob"
         },
         {
-          "param": "Pan 04",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 05",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 06",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 07",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 08",
+          "param": "Pan 16",
           "widget": "knob"
         },
         {
@@ -817,19 +739,35 @@
           "widget": "knob"
         },
         {
-          "param": "Pan 13",
+          "param": "Pan 05",
           "widget": "knob"
         },
         {
-          "param": "Pan 14",
+          "param": "Pan 06",
           "widget": "knob"
         },
         {
-          "param": "Pan 15",
+          "param": "Pan 07",
           "widget": "knob"
         },
         {
-          "param": "Pan 16",
+          "param": "Pan 08",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 01",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 02",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 03",
+          "widget": "knob"
+        },
+        {
+          "param": "Pan 04",
           "widget": "knob"
         }
       ]
@@ -839,35 +777,19 @@
       "key": "MIX",
       "controls": [
         {
-          "param": "Gain 01",
+          "param": "Gain 13",
           "widget": "knob"
         },
         {
-          "param": "Gain 02",
+          "param": "Gain 14",
           "widget": "knob"
         },
         {
-          "param": "Gain 03",
+          "param": "Gain 15",
           "widget": "knob"
         },
         {
-          "param": "Gain 04",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 05",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 06",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 07",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 08",
+          "param": "Gain 16",
           "widget": "knob"
         },
         {
@@ -887,19 +809,35 @@
           "widget": "knob"
         },
         {
-          "param": "Gain 13",
+          "param": "Gain 05",
           "widget": "knob"
         },
         {
-          "param": "Gain 14",
+          "param": "Gain 06",
           "widget": "knob"
         },
         {
-          "param": "Gain 15",
+          "param": "Gain 07",
           "widget": "knob"
         },
         {
-          "param": "Gain 16",
+          "param": "Gain 08",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 01",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 02",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 03",
+          "widget": "knob"
+        },
+        {
+          "param": "Gain 04",
           "widget": "knob"
         }
       ]
@@ -909,42 +847,22 @@
       "key": "ROUTE",
       "controls": [
         {
-          "param": "Out 01",
+          "param": "Out 13",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Out 02",
+          "param": "Out 14",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Out 03",
+          "param": "Out 15",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Out 04",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Out 05",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Out 06",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Out 07",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Out 08",
+          "param": "Out 16",
           "widget": "knob",
           "overlay": "menu"
         },
@@ -969,22 +887,42 @@
           "overlay": "menu"
         },
         {
-          "param": "Out 13",
+          "param": "Out 05",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Out 14",
+          "param": "Out 06",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Out 15",
+          "param": "Out 07",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Out 16",
+          "param": "Out 08",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 01",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 02",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 03",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Out 04",
           "widget": "knob",
           "overlay": "menu"
         }
@@ -995,42 +933,22 @@
       "key": "ROUTE",
       "controls": [
         {
-          "param": "Mute 01",
+          "param": "Mute 13",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Mute 02",
+          "param": "Mute 14",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Mute 03",
+          "param": "Mute 15",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Mute 04",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Mute 05",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Mute 06",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Mute 07",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Mute 08",
+          "param": "Mute 16",
           "widget": "knob",
           "overlay": "menu"
         },
@@ -1055,22 +973,42 @@
           "overlay": "menu"
         },
         {
-          "param": "Mute 13",
+          "param": "Mute 05",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Mute 14",
+          "param": "Mute 06",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Mute 15",
+          "param": "Mute 07",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Mute 16",
+          "param": "Mute 08",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mute 01",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mute 02",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mute 03",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mute 04",
           "widget": "knob",
           "overlay": "menu"
         }
@@ -1081,42 +1019,22 @@
       "key": "ROUTE",
       "controls": [
         {
-          "param": "Solo 01",
+          "param": "Solo 13",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Solo 02",
+          "param": "Solo 14",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Solo 03",
+          "param": "Solo 15",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Solo 04",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Solo 05",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Solo 06",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Solo 07",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Solo 08",
+          "param": "Solo 16",
           "widget": "knob",
           "overlay": "menu"
         },
@@ -1141,22 +1059,42 @@
           "overlay": "menu"
         },
         {
-          "param": "Solo 13",
+          "param": "Solo 05",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Solo 14",
+          "param": "Solo 06",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Solo 15",
+          "param": "Solo 07",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Solo 16",
+          "param": "Solo 08",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Solo 01",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Solo 02",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Solo 03",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Solo 04",
           "widget": "knob",
           "overlay": "menu"
         }
@@ -1167,42 +1105,22 @@
       "key": "ROUTE",
       "controls": [
         {
-          "param": "Choke 01",
+          "param": "Choke 13",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Choke 02",
+          "param": "Choke 14",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Choke 03",
+          "param": "Choke 15",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Choke 04",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Choke 05",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Choke 06",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Choke 07",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Choke 08",
+          "param": "Choke 16",
           "widget": "knob",
           "overlay": "menu"
         },
@@ -1227,22 +1145,42 @@
           "overlay": "menu"
         },
         {
-          "param": "Choke 13",
+          "param": "Choke 05",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Choke 14",
+          "param": "Choke 06",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Choke 15",
+          "param": "Choke 07",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Choke 16",
+          "param": "Choke 08",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Choke 01",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Choke 02",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Choke 03",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Choke 04",
           "widget": "knob",
           "overlay": "menu"
         }
@@ -1253,42 +1191,22 @@
       "key": "ROUTE",
       "controls": [
         {
-          "param": "Mono 01",
+          "param": "Mono 13",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Mono 02",
+          "param": "Mono 14",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Mono 03",
+          "param": "Mono 15",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Mono 04",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Mono 05",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Mono 06",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Mono 07",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Mono 08",
+          "param": "Mono 16",
           "widget": "knob",
           "overlay": "menu"
         },
@@ -1313,22 +1231,42 @@
           "overlay": "menu"
         },
         {
-          "param": "Mono 13",
+          "param": "Mono 05",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Mono 14",
+          "param": "Mono 06",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Mono 15",
+          "param": "Mono 07",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Mono 16",
+          "param": "Mono 08",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mono 01",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mono 02",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mono 03",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Mono 04",
           "widget": "knob",
           "overlay": "menu"
         }
