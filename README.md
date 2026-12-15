@@ -2,7 +2,7 @@
 
 Drum sampler plugin for Akai MPC standalone (target: MPC Live III), by transistor2441.
 
-**Status: PROTOTYPE 0.22** - 16 sample instruments, played by MIDI notes. Not the final product.
+**Status: PROTOTYPE 0.23** - 16 sample instruments, played by MIDI notes. Not the final product.
 
 ## What it does now
 - 16 instruments, 4 voices each, velocity, sample-accurate note-on.
@@ -28,8 +28,12 @@ Drum sampler plugin for Akai MPC standalone (target: MPC Live III), by transisto
     transport is stopped, so a running sequence does not drag the page around. *Locked*: only the Cur Inst knob changes it.
   - Hold: after you turn an EDIT knob (or Cur Inst) the page stays on that instrument for this many seconds (default 4),
     even if Follow is Always.
-- One mixer-style tab per setting (SAMPLE, LEVEL, PITCH, START, END, ATTACK, DECAY, SUSTAIN, RELEASE, REVERSE, MODE),
-  one knob per instrument.
+- Mixer-style tabs with one knob per instrument: SAMPLE, LEVEL, PITCH, OUT, PAN, MUTE, SOLO, CHOKE, MONO, GAIN (0.23:
+  START, END, ATTACK, DECAY, SUSTAIN, SUS TIME, RELEASE, REVERSE, MODE removed; those settings are on EDIT, WAVE and
+  VOL ENV, and stay in projects, kits and automation).
+- WAVE / VOL ENV show the instrument number and its sample's name, or `empty` (0.23). The pictures of long files are
+  drawn from a peak table made when the file is loaded, so switching pads redraws faster (0.23).
+- BROWSE: the selected file's info is written bigger (0.23).
 
 ### Sync (MAIN page) - experiment: can the screen follow the pad you play?
 The MPC reads parameter values and texts when the plugin screen is opened. The plugin can try to tell it that

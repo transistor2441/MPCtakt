@@ -45,7 +45,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 1306, "1306 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 1307, "1307 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -630,6 +630,8 @@ int main()
       // tap on a file: selected and played at once
       tap("tlx", "tly", 6, 8);
       CHECK(std::fabs(G("brsel") - (1.0f - 6.0f / 7.0f)) < 1e-3f && txt("brinfo").find(" s ") != std::string::npos, "a tap on line 7 selects it and plays it (%.3f)", G("brsel"));
+      { std::string nm; r.p.formatValue(r.idx("instname"), 0.0f, nm);
+        CHECK(nm == "02   04 HatC", "WAVE / VOL ENV name: instrument and its sample (%s)", nm.c_str()); }
       // slide the finger: the list scrolls, nothing opens or plays (0.22)
       { const std::string before = txt("brow1");
         r.setP("tlx", 0.5f); r.setP("tly", 0.30f); w(); r.setP("tly", 0.30f + 4.0f / 8.0f); w(); w(); r.setP("tlx", 0.0f); r.setP("tly", 0.0f); w();

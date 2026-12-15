@@ -362,7 +362,7 @@ def x_row(prm, handles, pad):
 
 
 def page_common(prm, probe):
-    return [label("inst", "Value", prm("Cur Inst"), rect(GX, 2, 600, 38), 30.0, "ffffffff"),
+    return [label("inst", "Value", prm("Inst Name"), rect(GX, 2, 700, 38), 30.0, "ffffffff"),   # 0.23: number + sample name / empty
             label("probe", "Value", prm(probe), rect(1180, 6, 90, 30), 14.0, "00000000")]   # the MPC asks its text when the page opens
 
 
@@ -381,8 +381,8 @@ def page_browse(prm):
          xypad("selection", FIXED_MID, prm("Brw Sel"), "tk_brsel.png", rect(BX, BY + BRH // 2 - 17, BW, BRH * (BROWS - 1) + 34)),
          image("up button", "0", rect(BX, 1, 104, 33), "tk_brup.png"),
          xypad("touch up", "ResetOnGestureEnd/" + prm("TU X"), "ResetOnGestureEnd/" + prm("TU Y"), "tk_none.png", rect(BX, 0, 110, 35)),
-         label("folder", "Value", prm("Brw Path"), rect(BX + 116, 2, 460, 32), 21.0, "ffc8c8cc"),
-         label("info", "Value", prm("Brw Info"), rect(BX + 580, 2, 1240 - 580, 32), 19.0, "ffffd34a")]
+         label("folder", "Value", prm("Brw Path"), rect(BX + 116, 2, 440, 32), 22.0, "ffc8c8cc"),
+         label("info", "Value", prm("Brw Info"), rect(BX + 566, 0, 1260 - BX - 566, 36), 28.0, "ffffd34a")]   # 0.23: bigger
     for k in range(BROWS):
         c.append(label("line %d" % (k + 1), "Value", prm("Row %d" % (k + 1)), rect(BX + 12, BY + BRH * k, BW - 16, BRH), 30.0, "ffffffff"))
     c.append(xypad("touch list", "ResetOnGestureEnd/" + prm("TL X"), "ResetOnGestureEnd/" + prm("TL Y"), "tk_none.png",

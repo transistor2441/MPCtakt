@@ -180,7 +180,8 @@ constexpr int kPadLoad   = kTouchP + 2;                     // 1301: Pad Load: t
 constexpr int kBrwFav    = kTouchP + 3;                     // 1302: toggle: the current folder in / out of the favourites
 constexpr int kBrwEnter  = kBrwFav + 1;                     // 1303 (0.22): toggle, the data-wheel push on Browse: open the folder / load the file
 constexpr int kTouchU    = kBrwEnter + 1;                   // 1304 / 1305: touch surface of the UP button
-constexpr int kNumParams = kTouchU + 2;
+constexpr int kInstName  = kTouchU + 2;                     // 1306 (0.23): display, text = "05  HatO" (or "empty") on WAVE / VOL ENV
+constexpr int kNumParams = kInstName + 1;
 constexpr double kPrevMaxSec = 30.0;                        // preview: the first 30 s of a file
 constexpr int kNoParam   = -1;
 enum KitState { ksNone = 0, ksLoaded, ksSaved, ksEmpty, ksBadFile, ksMissing, ksNoFolder, ksWriteErr };
@@ -218,9 +219,25 @@ const char* const kPageId[kNumPages]    = { "smp", "lvl", "pit", "sta", "end", "
 struct Sample
 {
     std::vector<float> l, r;          // r empty for mono
+    std::vector<float> pk;            // 0.23: max |x| of each block of kPkBlock frames (both channels), for the pictures
+    float peak = 1e-6f;               // max |x| of the whole file
     int frames = 0;
     std::atomic<int> refs{0};         // voices currently reading from it
 };
+
+constexpr int kPkBlock = 256;
+inline void buildPeaks(Sample& s)   // worker thread, when a file is loaded
+{
+    s.pk.assign((size_t)((s.frames + kPkBlock - 1) / kPkBlock), 0.0f);
+    float all = 1e-6f;
+    for (int i = 0; i < s.frames; ++i)
+    {
+        float v = std::fabs(s.l[(size_t)i]);
+        if (!s.r.empty()) v = std::max(v, std::fabs(s.r[(size_t)i]));
+        float& b = s.pk[(size_t)(i / kPkBlock)]; b = std::max(b, v); all = std::max(all, v);
+    }
+    s.peak = all;
+}
 
 struct BrwEntry { std::string name, path; bool dir; int kind = 0; };   // one line of the browser (0.20); kind: 1 = "..", 2 = drive, 3 = favourite, 4 = recent
 
@@ -445,6 +462,7 @@ public:
             addParam(mpc::boolParam("brenter", "Brw Enter", false));
             disp(mpc::floatParam("tux", "TU X", 0.0f, 1.0f, 0.0f, "", 4));
             disp(mpc::floatParam("tuy", "TU Y", 0.0f, 1.0f, 0.0f, "", 4));
+            disp(mpc::intParam("instname", "Inst Name", 0, 100000, 0));
             for (bool& a : touchArmed_) a = true;
             for (auto& m : ccMap_) m.store(kNoParam);
         }
@@ -693,6 +711,15 @@ public:
         {
             char b[16]; const int v = (int)std::lround(plain * 50.0f);
             if (v == 0) std::snprintf(b, sizeof b, "C"); else std::snprintf(b, sizeof b, "%s%d", v < 0 ? "L" : "R", std::abs(v));
+            out = b; return true;
+        }
+        if (index == kInstName)
+        {
+            const int ci = std::min(std::max(curInst_.load(), 0), kInst - 1);
+            const int k = (int)std::lround(get(pidx(pSample, ci)));
+            char b[96];
+            if (k >= 1 && k <= (int)names_.size()) std::snprintf(b, sizeof b, "%02d   %s", ci + 1, names_[(size_t)k - 1].substr(0, 40).c_str());
+            else std::snprintf(b, sizeof b, "%02d   empty", ci + 1);
             out = b; return true;
         }
         if (index == kCurInst)
@@ -1594,6 +1621,15 @@ private:
                 processKits();
                 processLearn();
                 processBrowser(now);
+                {   // the instrument's name on WAVE / VOL ENV (0.23)
+                    const int ci = std::min(std::max(curInst_.load(), 0), kInst - 1);
+                    const int key = ci * 1000 + (int)std::lround(get(pidx(pSample, ci)));
+                    if (key != instNameKey_ && !stateLoaded_.load())
+                    {
+                        instNameKey_ = key; instNameSeq_ = (instNameSeq_ + 1) % 100000;
+                        set(kInstName, (float)instNameSeq_); notifyHostParameterChanged(kInstName);
+                    }
+                }
                 syncEditor(now, lastRefresh, lastDisplay, lastProxy, displayPending);
                 updateWave(now);
             }
@@ -2195,23 +2231,29 @@ private:
         const int F = sm->frames;
         const int a = std::max(0, (int)(fa * F)), b = std::min(F, std::max(a + 1, (int)(fb * F)));
         float pk = 0.0f;
-        for (int i = a; i < b; ++i)
+        auto raw = [&](int i0, int i1) {
+            for (int i = i0; i < i1; ++i)
+            {
+                pk = std::max(pk, std::fabs(sm->l[(size_t)i]));
+                if (!sm->r.empty()) pk = std::max(pk, std::fabs(sm->r[(size_t)i]));
+            }
+        };
+        // 0.23: whole blocks from the peak table (a long file no longer costs a full scan per column)
+        const int ba = (a + kPkBlock - 1) / kPkBlock, bb = b / kPkBlock;
+        if (!sm->pk.empty() && bb > ba)
         {
-            pk = std::max(pk, std::fabs(sm->l[(size_t)i]));
-            if (!sm->r.empty()) pk = std::max(pk, std::fabs(sm->r[(size_t)i]));
+            raw(a, ba * kPkBlock);
+            for (int k = ba; k < bb; ++k) pk = std::max(pk, sm->pk[(size_t)k]);
+            raw(bb * kPkBlock, b);
         }
+        else raw(a, b);
         return pk / filePeak_;
     }
     void filePeakOf(const Sample* sm)
     {
         if (sm == peakSample_) return;
-        peakSample_ = sm; float mx = 1e-6f;
-        for (int i = 0; i < sm->frames; ++i)
-        {
-            mx = std::max(mx, std::fabs(sm->l[(size_t)i]));
-            if (!sm->r.empty()) mx = std::max(mx, std::fabs(sm->r[(size_t)i]));
-        }
-        filePeak_ = mx;
+        peakSample_ = sm;
+        filePeak_ = sm->peak;   // 0.23: computed once, when the file is loaded
     }
 
     // WAVE: the axis u from v0 to v0 + vw (u = time, see axisOf); envelope over the played region
@@ -2304,6 +2346,7 @@ private:
             if (nch == 2) s->r[i] = (float)(w.channels[1][i0] * (1.0 - f) + w.channels[1][i1] * f);
         }
         s->frames = (int)outFrames;
+        buildPeaks(*s);
         return s.release();
     }
 
@@ -2537,6 +2580,7 @@ private:
     int   diagLast_[9] = {0, 0, 0, 0, 0, 0, 9999, 0, 0};
     std::atomic<bool> stateLoaded_{false};
     std::atomic<long long> quietUntil_{0};
+    int instNameKey_ = -1, instNameSeq_ = 0;
     std::mutex stateMutex_;
     const Sample* waveSample_ = reinterpret_cast<const Sample*>(1);   // forces a first computation
     const Sample* peakSample_ = nullptr;
