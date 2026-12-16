@@ -46,7 +46,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 2580, "2580 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 2683, "2683 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -982,6 +982,17 @@ int main()
         r.setP("srev02", 0.0f); r.setP("scho02", 100.0f); r.clear(); r.run(44100 * 16);
         r.clear(); r.run(8820, { noteOn(1, 127) });
         CHECK(tailR > 1e-4 && r.finite(), "Reverb send: a tail 1 s after a 30 ms hit (%.5f); Chorus send plays", tailR);
+        // 0.34: the delay sent to a bus leaves the main output dry; Dly>Rev feeds the reverb
+        r.setP("scho02", 0.0f); r.setP("sdly02", 100.0f); r.setP("dlyroute", 3.0f); r.clear(); r.run(44100 * 14);
+        r.clear(); r.run(44100 * 2, { noteOn(1, 127) });
+        const double routed = rmsR(r, 21800, 24500);
+        r.setP("dlyroute", 0.0f); r.setP("dlytorev", 100.0f); r.setP("revlevel", 100.0f); r.clear(); r.run(44100 * 16);
+        r.clear(); r.run(44100 * 3, { noteOn(1, 127) });
+        const double fed = rmsR(r, 44100 * 2 + 10000, 44100 * 3);   // after the last audible echo, the reverb of the echoes
+        r.setP("dlytorev", 0.0f); r.clear(); r.run(44100 * 16);
+        r.clear(); r.run(44100 * 3, { noteOn(1, 127) });
+        const double notFed = rmsR(r, 44100 * 2 + 10000, 44100 * 3);
+        CHECK(routed < 1e-5 && fed > notFed * 1.5, "Dly Route Bus 3: no echo on the main output (%.6f); Dly>Rev adds reverb to the echoes (%.5f vs %.5f)", routed, fed, notFed);
     }
 
     {   // 0.33: time-stretch
@@ -1008,6 +1019,8 @@ int main()
         std::string sp; (void)wp; (void)sp;
         CHECK(std::fabs(MPCtaktBpmFromName("VTS1 Soothsayer Kit 138 BPM Voc FX.wav") - 138.0) < 0.01 && std::fabs(MPCtaktBpmFromName("loop_128_drums.wav") - 128.0) < 0.01 && MPCtaktBpmFromName("Kick 01.wav") == 0.0,
               "Orig BPM from file names (138 BPM, loop_128_)");
+        std::string rg; r.p.formatValue(r.idx("tsregion"), 0.0f, rg);
+        CHECK(rg.find("Start-End:") == 0 && rg.find("at 60.0 BPM") != std::string::npos, "STRETCH shows the region in bars.beats.ticks (%s)", rg.c_str());
         r.ppqValid = false;
     }
 

@@ -468,7 +468,7 @@ def page_browse2(prm):
 
 
 # ---- FX pages (0.31): type pictures, live cutoff, LFO scope with a moving dot, audio path --------------------------
-ICW, ICH = 140, 21                      # small type pictures under the type knobs
+ICW, ICH = 140, 34                      # small type pictures (0.34: taller, each shape stretched to the frame)
 FSHW, FSHH = 300, 150                   # filter shape picture
 RULX, RULY, RULW, RULH = 190, 474, 900, 34
 SCX, SCY, SCW, SCH = 663, 340, 598, 230 # LFO scope
@@ -546,8 +546,13 @@ def make_fx_pngs(out):
         im = Image.new("RGBA", (ICW, ICH * len(kinds)), (0, 0, 0, 0))
         d = ImageDraw.Draw(im)
         for f, k in enumerate(kinds):
-            if k != "Off":
-                _curve(d, k, 2, f * ICH + 2, ICW - 4, ICH - 4, ACC, 2, 10.0, -26.0)
+            if k != "Off":   # 0.34: the shape fills the picture (not to scale: it shows what the type does)
+                vals = [_resp(k, (i / (ICW - 5)) * 2 - 1) for i in range(ICW - 4)]
+                lo_, hi_ = min(vals), max(vals)
+                lo_ = max(lo_, hi_ - 36.0)
+                span = max(hi_ - lo_, 1e-6)
+                pts = [(2 + i, f * ICH + 3 + (hi_ - max(v, lo_)) / span * (ICH - 6)) for i, v in enumerate(vals)]
+                d.line(pts, fill=ACC, width=2)
         im.save(os.path.join(out, name))
     im = Image.new("RGBA", (ICW, ICH * len(WAVES)), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
@@ -592,7 +597,7 @@ def make_fx_pngs(out):
     ImageDraw.Draw(dot).ellipse([1, 1, 14, 14], fill=LIVE, outline=(0xff, 0xff, 0xff, 0xff), width=2)
     dot.save(os.path.join(out, "tk_dot.png"))
     # 0.32: curve columns (frame = (lo, hi) pair, line + dim fill below), guides, mixer pieces
-    for tag, h, top_db, bot_db in (("f", FGH, 24.0, -36.0), ("e", EGH, 18.0, -18.0)):
+    for tag, h, top_db, bot_db in (("f", FGH, 24.0, -36.0), ("e", EGH, 18.0, -18.0), ("x", 120, 0.0, -1.0)):
         im = Image.new("RGBA", (10, h * GFRAMES), (0, 0, 0, 0))
         d = ImageDraw.Draw(im)
         ypos = lambda lv: int(round((h - 3) * (1.0 - lv / (GLEVELS - 1)))) + 1
@@ -604,6 +609,8 @@ def make_fx_pngs(out):
                 d.rectangle([0, y0 + ypos(hi), 9, y0 + ypos(lo) + 1], fill=(0xff, 0x4a, 0x7a, 0xff))   # 0.33: 2 px when flat
                 f += 1
         im.save(os.path.join(out, "tk_gcol_%s.png" % tag))
+        if tag == "x":
+            continue
         g = Image.new("RGBA", (GCW, h), (0, 0, 0, 0))
         d = ImageDraw.Draw(g)
         for f in (100, 1000, 10000):
@@ -673,7 +680,7 @@ GCX, GCW, GCOLS = 190, 900, 90          # curves: left, width (= the ruler), col
 GLEVELS = 24
 GFRAMES = 1 + GLEVELS * (GLEVELS + 1) // 2
 METER_FRAMES = 32
-FGY, FGH = 322, 150                     # FILTER curve: top, height; ruler below
+FGY, FGH = 38, 150                      # FILTER curve: top, height; ruler below (0.34: above the knobs)
 EGY, EGH = 38, 170                      # EQ curve
 
 
@@ -693,8 +700,8 @@ def page_fx(prm, name):
         c += curve(prm, "FC%02d", FGY, FGH, "f")
         c += [image("ruler", "0", rect(GCX, FGY + FGH + 2, GCW, RULH), "tk_ruler.png"),
               xypad("cut mark", prm("H Cut"), FIXED_MID, "tk_cutm.png", rect(GCX - 1, FGY + FGH + 2, GCW + 3, RULH)),
-              label("cut live", "Value", prm("Cut Live"), rect(GCX, FGY + FGH + RULH + 6, 700, 40), 30.0, "ff4ce06a"),
-              image("audio path", "0", rect(23, 560, 1238, 56), "tk_path.png")]
+              label("cut live", "Value", prm("Cut Live"), rect(790, 0, 380, 33), 24.0, "ff4ce06a"),
+              image("audio path", "0", rect(23, 548, 1238, 56), "tk_path.png")]
     elif name == "EQ":
         c.append(label("probe", "Value", prm("Probe Q"), rect(1180, 2, 90, 30), 14.0, "00000000"))
         c += curve(prm, "QC%02d", EGY, EGH, "e")
@@ -738,7 +745,7 @@ def page_mixer(prm):
               entry("solo %d" % k, "Button", {"version": 2, "onImage": "tk_mx_s_on.png", "offImage": "tk_mx_s.png", "buttonId": 1,
                                              "numButtonsInGroup": 1, "handleName": prm("Solo " + n), "gestureBehaviour": "Instant"},
                     rect(x + 5, 482, 70, 36)),
-              label("out v %d" % k, "Value", prm("Out " + n), rect(x + 4, 524, MXW - 6, 28), 17.0, "ffffffff")]
+              tiny_knob("out %d" % k, "textMenu", prm("Out " + n), rect(x + 2, 522, 76, 34))]
     return c
 
 
@@ -855,7 +862,7 @@ def post032(tui, tabs, prm, done):
                     set_(get(e, "bounds"), "bounds", "%d %d 172 66" % (23 + b * 315, 252 + f * 72))
             for b in range(4):
                 comps.append(P(strip("eq%d icon" % (b + 1), "tk_ic_eq.png", len(EQ_TYPES), prm("Ic EQ%d" % (b + 1)),
-                                     rect(23 + b * 315 + 178, 252 + 22, 112, 21))))
+                                     rect(23 + b * 315 + 178, 252 + 16, 112, ICH))))
                 rects.append("%d 244 %d 300" % (13 + b * 315, 304))
             set_(t, "qlinkBoundsData", rects)
             done.append("EQ small knobs")
@@ -868,12 +875,13 @@ def post032(tui, tabs, prm, done):
             comps.append(P(label("inst", "Value", prm("Inst Name"), rect(GX, 0, 700, 33), 26.0, "ffffffff")))
             if name == "STRETCH":
                 comps.append(P(label("ts info", "Value", prm("TS Info"), rect(40, 350, 1200, 50), 32.0, "ff4ce06a")))
+                comps.append(P(label("ts region", "Value", prm("TS Region"), rect(40, 410, 1200, 50), 30.0, "ffffffff")))
         elif name == "KITS":
             for e in comps:
                 if get(get(e, "componentData"), "name") == "kit name":
                     set_(get(e, "bounds"), "bounds", "40 470 1200 56")
             comps.append(P(label("edit name", "Value", prm("Edit Name"), rect(40, 530, 1200, 50), 34.0, "ff4ce06a")))
-        if name not in ("WAVE", "VOL ENV", "FILTER", "EQ", "LFO 1", "LFO 2", "LFO 3", "MIXER"):
+        if name not in ("WAVE", "VOL ENV", "FILTER", "EQ", "LFO 1", "LFO 2", "LFO 3", "MIXER", "DELAY", "REVERB", "CHORUS"):
             comps.append(P(label("probe o", "Value", prm("Probe O"), rect(1180, 2, 90, 30), 14.0, "00000000")))
 
 
@@ -926,7 +934,7 @@ def post033(tui, tabs, prm, pinfo, done):
                     continue
                 set_(get(e, "bounds"), "bounds", TINY["Value"])
                 set_(get(get(data, "textStyle"), "font"), "height", 15.0)
-                set_(get(data, "textStyle"), "justification", "centred")
+                set_(get(data, "textStyle"), "justification", "horizontallyCentred verticallyCentred")
             keep.append(e)
         set_(get(d, "value"), "componentsData", keep)
         defs.append(d)
@@ -968,6 +976,52 @@ def post033(tui, tabs, prm, pinfo, done):
         comps[:] = [e for e in comps if not any(get(get(e, "componentData"), "name").startswith(c + " seg ") for c in converted)]
     done.append("text switches %d" % n)
     return images
+
+
+FX_PICTURE = {"FILTER": 195, "DELAY": 155, "REVERB": 155, "CHORUS": 155}   # 0.34: knobs moved down under the picture
+
+
+def post034(tui, tabs, prm, done):
+    defs = get(get(get(tui, "pageData"), "componentDefinitions"), "localComponentDefinitions")
+    if not any(get(d, "key") == "textMenu" for d in defs):   # MIXER Out: its value as large centred text, a menu to change it
+        d = copy.deepcopy(next(x for x in defs if get(x, "key") == "knobUniMenu"))
+        set_(d, "key", "textMenu")
+        keep = []
+        for e in get(get(d, "value"), "componentsData"):
+            cd = get(e, "componentData"); t = get(cd, "type"); data = get(cd, "data")
+            if t == "Focus":
+                set_(get(e, "bounds"), "bounds", "0 0 76 34"); keep.append(e)
+            elif t == "Label" and get(data, "type") == "Value":
+                set_(get(e, "bounds"), "bounds", "0 0 76 34")
+                set_(get(get(data, "textStyle"), "font"), "height", 19.0)
+                set_(get(data, "textStyle"), "justification", "horizontallyCentred verticallyCentred")
+                keep.append(e)
+        set_(get(d, "value"), "componentsData", keep)
+        defs.append(d)
+    for t in tabs:
+        name = get(t, "tabName")
+        comps = get(get(t, "componentDefinition"), "componentsData")
+        if name in FX_PICTURE:
+            dy = FX_PICTURE[name]
+            for e in comps:
+                try:
+                    m = get(get(e, "handle remapping"), "map")
+                except KeyError:
+                    continue
+                if m:
+                    b = get(get(e, "bounds"), "bounds").split()
+                    set_(get(e, "bounds"), "bounds", "%s %d %s %s" % (b[0], int(b[1]) + dy, b[2], b[3]))
+            qb = [r.split() for r in get(t, "qlinkBoundsData")]
+            set_(t, "qlinkBoundsData", ["%s %d %s %s" % (r[0], int(r[1]) + dy, r[2], r[3]) for r in qb])
+        if name in ("DELAY", "REVERB", "CHORUS"):
+            probe = {"DELAY": "Probe D", "REVERB": "Probe R", "CHORUS": "Probe C"}[name]
+            add = [label("probe", "Value", prm(probe), rect(1180, 2, 90, 30), 14.0, "00000000"),
+                   image("fx bg", "ff1a1a1c", rect(GCX, 38, GCW, 120))]
+            for k in range(GCOLS):
+                add.append(strip("x%02d" % k, "tk_gcol_x.png", GFRAMES, prm("XC%02d" % k), rect(GCX + k * 10, 38, 10, 120)))
+            add.append(label("fx info", "Value", prm("FX Info"), rect(GCX, 160, GCW, 30), 20.0, "ffbdbdbd"))
+            comps.extend(P(add))
+            done.append("%s picture" % name)
 
 
 def fix_qlinks(path, tabs, prm):
@@ -1111,6 +1165,7 @@ def main():
                 reps.append(P({"key": key, "value": values}))
         post032(tui, tabs, prm, done)
         sw_images = post033(tui, tabs, prm, {pp["index"]: pp for pp in params}, done)
+        post034(tui, tabs, prm, done)
         with open(tui_path, "w", encoding="utf-8") as f:
             f.write(dump(tui) + "\n")
         make_small_knobs(tmp)

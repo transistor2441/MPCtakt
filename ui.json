@@ -344,6 +344,38 @@
       ]
     },
     {
+      "name": "SENDS",
+      "key": "FX",
+      "controls": [
+        {
+          "param": "Dly Send",
+          "widget": "knob"
+        },
+        {
+          "param": "Rev Send",
+          "widget": "knob"
+        },
+        {
+          "param": "Cho Send",
+          "widget": "knob"
+        },
+        {
+          "param": "Cur Pad",
+          "widget": "knob"
+        },
+        {
+          "param": "SRR",
+          "widget": "knob"
+        },
+        {
+          "param": "Bits",
+          "widget": "knob"
+        },
+        "empty",
+        "empty"
+      ]
+    },
+    {
       "name": "LFO 1",
       "key": "FX",
       "controls": [
@@ -494,38 +526,6 @@
       ]
     },
     {
-      "name": "SENDS",
-      "key": "FX",
-      "controls": [
-        {
-          "param": "Dly Send",
-          "widget": "knob"
-        },
-        {
-          "param": "Rev Send",
-          "widget": "knob"
-        },
-        {
-          "param": "Cho Send",
-          "widget": "knob"
-        },
-        {
-          "param": "Cur Pad",
-          "widget": "knob"
-        },
-        {
-          "param": "SRR",
-          "widget": "knob"
-        },
-        {
-          "param": "Bits",
-          "widget": "knob"
-        },
-        "empty",
-        "empty"
-      ]
-    },
-    {
       "name": "BROWSE",
       "key": "BROWSE",
       "controls": [
@@ -667,7 +667,7 @@
       ]
     },
     {
-      "name": "DLY CHO",
+      "name": "DELAY",
       "key": "MIX",
       "controls": [
         {
@@ -699,23 +699,22 @@
           "param": "Dly Width",
           "widget": "knob"
         },
+        {
+          "param": "Dly>Rev",
+          "widget": "knob"
+        },
+        {
+          "param": "Dly Route",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Dly Out",
+          "widget": "knob",
+          "overlay": "menu"
+        },
         "empty",
-        {
-          "param": "Cho Depth",
-          "widget": "knob"
-        },
-        {
-          "param": "Cho Speed",
-          "widget": "knob"
-        },
-        {
-          "param": "Cho Width",
-          "widget": "knob"
-        },
-        {
-          "param": "Cho Level",
-          "widget": "knob"
-        }
+        "empty"
       ]
     },
     {
@@ -746,7 +745,52 @@
           "param": "Rev LP",
           "widget": "knob"
         },
-        "empty",
+        {
+          "param": "Rev Route",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Rev Out",
+          "widget": "knob",
+          "overlay": "menu"
+        }
+      ]
+    },
+    {
+      "name": "CHORUS",
+      "key": "MIX",
+      "controls": [
+        {
+          "param": "Cho Depth",
+          "widget": "knob"
+        },
+        {
+          "param": "Cho Speed",
+          "widget": "knob"
+        },
+        {
+          "param": "Cho Width",
+          "widget": "knob"
+        },
+        {
+          "param": "Cho Level",
+          "widget": "knob"
+        },
+        {
+          "param": "Cho>Rev",
+          "widget": "knob"
+        },
+        {
+          "param": "Cho Route",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Cho Out",
+          "widget": "knob",
+          "overlay": "menu"
+        },
         "empty"
       ]
     },

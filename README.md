@@ -83,6 +83,20 @@ file was loaded from) and the drives (`/media/*` on the MPC, `/Volumes/*` on a M
 - **BROWSE**: Browse is the only control of the page that takes the data wheel; **Clear** (in place of Open) leaves
   the current pad without sample. Cur Inst shows `-` when its pad has no sample. Page BROWSE 2 removed (its code stays).
 
+## 0.34
+- **Sends to the MPC's returns**: Dly / Rev / Cho **Route** = MPCtakt (its own effect) or Bus 1..16: the dry send then
+  goes to that bus; an MPCtakt Out on a track picks it up and the track's send feeds an MPC return (its fader down).
+  **Dly / Rev / Cho Out** = Main or Bus 1..16: where MPCtakt's own effect comes out. **Dly>Rev**, **Cho>Rev**: part of
+  the delay / chorus goes into the reverb. 16 buses are kept (several pads can share one).
+- Pages **DELAY**, **REVERB**, **CHORUS** (MIX key), each with a live picture above its knobs: the echoes over 2 bars at
+  the tempo, the decay to -60 dB with the pre-delay, the chorus voice's delay over its LFO; and a line of figures.
+- Reverb: Dattorro-style diffusion, two slowly modulated lines, decorrelated left / right outputs.
+- **STRETCH**: the Start-End region as bars, beats and ticks (4/4, 960 ticks a beat) at Orig BPM, live.
+- **FILTER**: the curve and the ruler above the knobs; the live cutoff on the top line.
+- **EQ**: type pictures taller, each shape stretched to its frame (they show what the type does, not to scale).
+- **MIXER**: Out as large centred text; a double tap opens the list of outputs.
+- FX key order: FILTER, EQ, SENDS, LFO 1..3. 2683 parameters.
+
 ## 0.33
 - **Effects**:
   - per pad, page SENDS (FX key): **Dly Send, Rev Send, Cho Send** (after the pad's fader), **SRR** (1..64, keep one

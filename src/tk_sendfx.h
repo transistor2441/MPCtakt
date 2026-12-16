@@ -74,14 +74,14 @@ struct FdnReverb
     DelayLine line[N], pre, diff[4];
     OnePole damp[N], outLpL, outLpR, outHpL, outHpR;
     int len[N] = {}, diffLen[4] = {};
-    double sr = 44100.0;
+    double sr = 44100.0, modPh = 0.0;   // 0.34: two lines slowly modulated (less metallic ringing)
     float lastSize = -1.0f;
     void prepare(double rate)
     {
         sr = rate;
         for (auto& d : line) d.init((int)(sr * 0.25));
         pre.init((int)(sr * 0.25));
-        static const double dl[4] = {0.0047, 0.0036, 0.0127, 0.0093};
+        static const double dl[4] = {0.0047, 0.0036, 0.0127, 0.0093};   // Dattorro's input diffusers
         for (int k = 0; k < 4; ++k) { diffLen[k] = (int)(dl[k] * sr); diff[k].init(diffLen[k] + 4); }
         lastSize = -1.0f;
     }
@@ -92,8 +92,8 @@ struct FdnReverb
         if (pre.buf.empty()) return;
         if (size != lastSize)
         {   // line lengths 30..110 ms scaled by size (mutually prime-ish ratios)
-            static const double base[N] = {0.0297, 0.0371, 0.0411, 0.0437, 0.0503, 0.0571, 0.0613, 0.0683};
-            const double sc = 0.45 + 1.2 * size;
+            static const double base[N] = {0.0311, 0.0373, 0.0419, 0.0461, 0.0533, 0.0593, 0.0647, 0.0727};
+            const double sc = 0.5 + 1.3 * size;
             for (int k = 0; k < N; ++k) len[k] = std::min((int)(base[k] * sc * sr), line[k].mask - 2);
             lastSize = size;
         }
@@ -107,15 +107,19 @@ struct FdnReverb
         {
             pre.push(0.5f * (inL[i] + inR[i]));
             float x = pre.read(preD);
-            for (int k = 0; k < 4; ++k)   // Schroeder all-pass diffusion
+            for (int k = 0; k < 4; ++k)   // all-pass diffusion (0.75, 0.75, 0.625, 0.625)
             {
+                const float c = k < 2 ? 0.75f : 0.625f;
                 const float d = diff[k].tap(diffLen[k]);
-                const float y = -0.6f * x + d;
-                diff[k].push(flushDenorm(x + 0.6f * y));
+                const float y = -c * x + d;
+                diff[k].push(flushDenorm(x + c * y));
                 x = y;
             }
+            modPh += 0.7 / sr; if (modPh >= 1.0) modPh -= 1.0;
+            const float m = (float)(0.0003 * sr) * (float)std::sin(2.0 * kPi * modPh);
             float o[N];
-            for (int k = 0; k < N; ++k) o[k] = damp[k].lp(line[k].tap(len[k]));
+            for (int k = 0; k < N; ++k)
+                o[k] = damp[k].lp(k == 1 ? line[k].read((float)len[k] + m) : k == 6 ? line[k].read((float)len[k] - m) : line[k].tap(len[k]));
             // Hadamard 8 (normalised): butterflies
             float h[N]; for (int k = 0; k < N; ++k) h[k] = o[k];
             for (int s = 1; s < N; s <<= 1)
@@ -123,7 +127,8 @@ struct FdnReverb
                     for (int b = a; b < a + s; ++b) { const float u = h[b], v = h[b + s]; h[b] = u + v; h[b + s] = u - v; }
             const float nrm = 0.35355339f;   // 1/sqrt(8)
             for (int k = 0; k < N; ++k) line[k].push(flushDenorm(x + g[k] * h[k] * nrm));
-            const float l = outHpL.hp(outLpL.lp(o[0] + o[2] + o[4] + o[6])), r = outHpR.hp(outLpR.lp(o[1] + o[3] + o[5] + o[7]));
+            const float l = outHpL.hp(outLpL.lp(o[0] - o[2] + o[4] - o[6] + 0.5f * (o[1] - o[7]))),
+                        r = outHpR.hp(outLpR.lp(o[1] - o[3] + o[5] - o[7] + 0.5f * (o[6] - o[0])));
             outL[i] += level * 0.5f * l; outR[i] += level * 0.5f * r;
         }
     }
