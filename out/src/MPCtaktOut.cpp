@@ -29,7 +29,7 @@ public:
     MPCtaktOut() : mpc::Plugin(makeInfo())
     {
         addParam(mpc::intParam   ("proto", "Proto",  0, 9, 1));                        // parameter 0 must be harmless (the MPC nudges it)
-        { std::vector<std::string> b; for (int i = 1; i <= tktbus::kBuses; ++i) b.push_back("Bus " + std::to_string(i));
+        { std::vector<std::string> b; for (int i = 1; i <= tktbus::kPadBuses; ++i) b.push_back("Bus " + std::to_string(i)); for (int i = 1; i <= tktbus::kSends; ++i) b.push_back("Send " + std::to_string(i));
           addParam(mpc::choiceParam("bus", "Bus", b, 0)); }
         addParam(mpc::floatParam ("level", "Level",  0.0f, 1.0f, 0.8f, "", 2));
         addParam(mpc::boolParam  ("mute",  "Mute",   false));

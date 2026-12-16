@@ -1,6 +1,6 @@
 # MPCtakt : liste de souhaits
 
-Mise à jour le 16/12/2026, avec la version 0.34.
+Mise à jour le 17/12/2026, avec la version 0.35.
 
 Efforts : **S** = 1 version, **M** = 2 à 3, **L** = 4 à 6, **XL** = plus de 6.
 
@@ -16,9 +16,11 @@ Efforts : **S** = 1 version, **M** = 2 à 3, **L** = 4 à 6, **XL** = plus de 6.
 | 0.32 | MIXER ; Drive Pre / Post ; courbes réelles du filtre et de l'EQ ; kits dans le navigateur ; renommage des kits et des banques |
 | 0.33 | SRR / BR ; 5 caractères de drive ; delay, reverb et chorus en envoi ; time-stretch (onglet STRETCH) ; boutons avec texte ; MIXER revu |
 | 0.34 | Envois vers les returns de la MPC (par bus) ; sorties des effets sur bus ; delay / chorus vers la reverb ; pages DELAY, REVERB, CHORUS avec images ; durée en mesures sur STRETCH |
+| 0.35 | Send 1..4 par pad (sorties dédiées pour les submix / returns de la MPC) ; delay Sync / Free ; règles de temps sous les images ; Drive Pre vraiment différent ; EQ revu |
 
 ## En attente de validation sur la MPC
-- Q-Links : décalage encore présent en 0.32 ; relevé précis à faire (onglet, Q-Link, paramètre réglé).
+- Q-Links : encore en désordre en 0.34 ; relevé précis à faire dans un projet neuf (onglet, banque, Q-Link, paramètre réglé).
+- EQ + LFO : gain d'EQ sans effet après avoir mis un LFO sur EQ3 Freq (non reproduit hors MPC ; peut-être un Q-Link mal affecté).
 - Craquements à l'ouverture de WAVE / VOL ENV en lecture (file de notifications ajoutée en 0.32).
 - Implémentation MIDI des réglages ajoutés en 0.30-0.33 (CC des envois, SRR / BR, time-stretch), une fois validés.
 

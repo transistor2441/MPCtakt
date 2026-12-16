@@ -364,6 +364,22 @@
           "widget": "knob"
         },
         {
+          "param": "Send 1",
+          "widget": "knob"
+        },
+        {
+          "param": "Send 2",
+          "widget": "knob"
+        },
+        {
+          "param": "Send 3",
+          "widget": "knob"
+        },
+        {
+          "param": "Send 4",
+          "widget": "knob"
+        },
+        {
           "param": "SRR",
           "widget": "knob"
         },
@@ -704,16 +720,18 @@
           "widget": "knob"
         },
         {
-          "param": "Dly Route",
-          "widget": "knob",
-          "overlay": "menu"
+          "param": "Dly Sync",
+          "widget": "switch"
+        },
+        {
+          "param": "Dly Ms",
+          "widget": "knob"
         },
         {
           "param": "Dly Out",
           "widget": "knob",
           "overlay": "menu"
         },
-        "empty",
         "empty"
       ]
     },
@@ -746,15 +764,11 @@
           "widget": "knob"
         },
         {
-          "param": "Rev Route",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
           "param": "Rev Out",
           "widget": "knob",
           "overlay": "menu"
-        }
+        },
+        "empty"
       ]
     },
     {
@@ -782,15 +796,11 @@
           "widget": "knob"
         },
         {
-          "param": "Cho Route",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
           "param": "Cho Out",
           "widget": "knob",
           "overlay": "menu"
         },
+        "empty",
         "empty"
       ]
     },

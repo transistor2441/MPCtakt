@@ -542,9 +542,14 @@ def _wave_points(w, n, x0, y0, ww, hh):
 
 def make_fx_pngs(out):
     # small type pictures (one frame per type)
-    for name, kinds in (("tk_ic_ftype.png", FILTER_TYPES), ("tk_ic_eq.png", EQ_TYPES)):
+    for name, kinds, ICW in (("tk_ic_ftype.png", FILTER_TYPES, 140), ("tk_ic_eq.png", EQ_TYPES, 140), ("tk_ic_eqw.png", EQ_TYPES, 300)):
         im = Image.new("RGBA", (ICW, ICH * len(kinds)), (0, 0, 0, 0))
         d = ImageDraw.Draw(im)
+        if ICW == 300:   # 0.35: the wide EQ shapes sit on a dark band, with the type written for Off
+            for f, k in enumerate(kinds):
+                d.rectangle([0, f * ICH, ICW - 1, f * ICH + ICH - 1], fill=(0x1a, 0x1a, 0x1c, 0xff))
+                if k == "Off":
+                    d.text((10, f * ICH + 7), "off", fill=TXT, font=font(16, bold=False))
         for f, k in enumerate(kinds):
             if k != "Off":   # 0.34: the shape fills the picture (not to scale: it shows what the type does)
                 vals = [_resp(k, (i / (ICW - 5)) * 2 - 1) for i in range(ICW - 4)]
@@ -554,6 +559,7 @@ def make_fx_pngs(out):
                 pts = [(2 + i, f * ICH + 3 + (hi_ - max(v, lo_)) / span * (ICH - 6)) for i, v in enumerate(vals)]
                 d.line(pts, fill=ACC, width=2)
         im.save(os.path.join(out, name))
+    ICW = 140
     im = Image.new("RGBA", (ICW, ICH * len(WAVES)), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     for f, w in enumerate(WAVES):
@@ -597,7 +603,7 @@ def make_fx_pngs(out):
     ImageDraw.Draw(dot).ellipse([1, 1, 14, 14], fill=LIVE, outline=(0xff, 0xff, 0xff, 0xff), width=2)
     dot.save(os.path.join(out, "tk_dot.png"))
     # 0.32: curve columns (frame = (lo, hi) pair, line + dim fill below), guides, mixer pieces
-    for tag, h, top_db, bot_db in (("f", FGH, 24.0, -36.0), ("e", EGH, 18.0, -18.0), ("x", 120, 0.0, -1.0)):
+    for tag, h, top_db, bot_db in (("f", FGH, 24.0, -36.0), ("e", EGH, 18.0, -18.0), ("x", XH, 0.0, -1.0)):
         im = Image.new("RGBA", (10, h * GFRAMES), (0, 0, 0, 0))
         d = ImageDraw.Draw(im)
         ypos = lambda lv: int(round((h - 3) * (1.0 - lv / (GLEVELS - 1)))) + 1
@@ -813,6 +819,8 @@ def fill_qlinks(path, tui, idx):
 
 
 # ---- 0.32: layout changes made after gen_ui ------------------------------------------------------------------------
+EQ_IY, EQ_KY, EQ_KH, MEDIUM_W = 246, 286, 82, 300   # 0.35 EQ: band shape top, first knob top, knob row, width
+MEDIUM = {"Focus": "0 0 300 78", "Knob": "4 7 64 64", "Name": "76 4 222 34", "Value": "76 40 222 36"}
 SMALL = {"Focus": "0 0 172 66", "Knob": "4 4 58 58", "Name": "68 2 102 28", "Value": "68 32 102 32"}
 
 
@@ -848,22 +856,39 @@ def post032(tui, tabs, prm, done):
                 font_ = get(get(data, "textStyle"), "font")
                 set_(font_, "height", 18.0 if kind == "Name" else 22.0)
         defs.append(d)
+    for key in ("knobUni", "knobBi", "knobUniMenu"):   # 0.35: medium knobs, larger name and value (EQ)
+        if any(get(d, "key") == key + "M" for d in defs):
+            continue
+        d = copy.deepcopy(next(x for x in defs if get(x, "key") == key))
+        set_(d, "key", key + "M")
+        for e in get(get(d, "value"), "componentsData"):
+            cd = get(e, "componentData"); t = get(cd, "type"); data = get(cd, "data")
+            if t == "Focus":
+                set_(get(e, "bounds"), "bounds", MEDIUM["Focus"])
+            elif t == "Knob":
+                set_(get(e, "bounds"), "bounds", MEDIUM["Knob"])
+                set_(data, "filmStrip", get(data, "filmStrip").replace(".png", "_s.png"))
+            elif t == "Label":
+                kind = get(data, "type")
+                set_(get(e, "bounds"), "bounds", MEDIUM["Name" if kind == "Name" else "Value"])
+                set_(get(get(data, "textStyle"), "font"), "height", 24.0 if kind == "Name" else 28.0)
+        defs.append(d)
     for t in tabs:
         name = get(t, "tabName")
         comps = get(get(t, "componentDefinition"), "componentsData")
-        if name == "EQ":   # the curve on top, the four bands as columns of small knobs, type picture beside Type
+        if name == "EQ":   # 0.35: the curve on top; per band its shape above a column of four medium knobs (larger text)
             rects = []
             for e in comps:
                 cd = get(e, "componentData"); nm = get(cd, "name")
                 if len(nm) > 4 and nm[:2] == "EQ" and nm[2].isdigit() and get(cd, "type") in ("knobUni", "knobBi", "knobUniMenu"):
                     b = int(nm[2]) - 1
                     f = ["Type", "Freq", "Width", "Gain"].index(nm[4:])
-                    set_(cd, "type", get(cd, "type") + "S")
-                    set_(get(e, "bounds"), "bounds", "%d %d 172 66" % (23 + b * 315, 252 + f * 72))
+                    set_(cd, "type", get(cd, "type") + "M")
+                    set_(get(e, "bounds"), "bounds", "%d %d %d %d" % (23 + b * 315, EQ_KY + f * EQ_KH, MEDIUM_W, EQ_KH - 4))
             for b in range(4):
-                comps.append(P(strip("eq%d icon" % (b + 1), "tk_ic_eq.png", len(EQ_TYPES), prm("Ic EQ%d" % (b + 1)),
-                                     rect(23 + b * 315 + 178, 252 + 16, 112, ICH))))
-                rects.append("%d 244 %d 300" % (13 + b * 315, 304))
+                comps.append(P(strip("eq%d icon" % (b + 1), "tk_ic_eqw.png", len(EQ_TYPES), prm("Ic EQ%d" % (b + 1)),
+                                     rect(23 + b * 315, EQ_IY, MEDIUM_W, ICH))))
+                rects.append("%d %d %d %d" % (16 + b * 315, EQ_IY - 1, 312, EQ_KY + 4 * EQ_KH - EQ_IY + 1))
             set_(t, "qlinkBoundsData", rects)
             done.append("EQ small knobs")
         elif name == "MIXER":
@@ -979,6 +1004,46 @@ def post033(tui, tabs, prm, pinfo, done):
 
 
 FX_PICTURE = {"FILTER": 195, "DELAY": 155, "REVERB": 155, "CHORUS": 155}   # 0.34: knobs moved down under the picture
+XH, XRY, XRH = 96, 134, 24                     # 0.35: effect picture height, its time ruler (top, height)
+RULER_SEC = [0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0]   # = kRulerSec in MPCtakt.cpp (frames 2..9)
+
+
+def make_xruler(out):
+    """0.35: rulers under the DELAY / REVERB pictures: frame 0 empty, 1 = two bars (bar.beat), 2.. = time spans"""
+    import math
+    n = 2 + len(RULER_SEC)
+    im = Image.new("RGBA", (GCW, XRH * n), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    ft = font(14, bold=False)
+    def tick(y0, x, major, text):
+        x = int(round(x))
+        d.line([(x, y0), (x, y0 + (7 if major else 3))], fill=(0x9a, 0x9a, 0xa0, 0xff) if major else (0x5a, 0x5a, 0x60, 0xff), width=1)
+        if text:
+            tw = d.textlength(text, font=ft)
+            d.text((min(GCW - tw - 1, max(1, x - tw / 2)), y0 + 7), text, fill=TXT, font=ft)
+    for f in range(1, n):
+        y0 = f * XRH
+        d.rectangle([0, y0, GCW - 1, y0 + XRH - 1], fill=(0x14, 0x14, 0x16, 0xff))
+        if f == 1:   # 2 bars of 4 beats, sixteenths in between
+            for q in range(0, 33):
+                x = q / 32.0 * (GCW - 1)
+                if q % 4 == 0:
+                    b = q // 4
+                    tick(y0, x, True, ("%d" % (b // 4 + 1)) if b % 4 == 0 else ("%d.%d" % (b // 4 + 1, b % 4 + 1)))
+                else:
+                    tick(y0, x, False, "")
+        else:
+            span = RULER_SEC[f - 2]
+            step = {0.25: 0.05, 0.5: 0.1, 1.0: 0.2, 2.0: 0.25, 4.0: 0.5, 8.0: 1.0, 16.0: 2.0, 32.0: 4.0}[span]
+            k = 0
+            while k * step <= span + 1e-9:
+                t = k * step
+                lab = ("%d ms" % round(t * 1000)) if span <= 1.0 else (("%g s" % t) if t else "0")
+                tick(y0, t / span * (GCW - 1), True, lab if (k % (2 if span in (2.0, 4.0) else 1) == 0) else "")
+                if k * step + step / 2 <= span:
+                    tick(y0, (t + step / 2) / span * (GCW - 1), False, "")
+                k += 1
+    im.save(os.path.join(out, "tk_xruler.png"))
 
 
 def post034(tui, tabs, prm, done):
@@ -1016,9 +1081,10 @@ def post034(tui, tabs, prm, done):
         if name in ("DELAY", "REVERB", "CHORUS"):
             probe = {"DELAY": "Probe D", "REVERB": "Probe R", "CHORUS": "Probe C"}[name]
             add = [label("probe", "Value", prm(probe), rect(1180, 2, 90, 30), 14.0, "00000000"),
-                   image("fx bg", "ff1a1a1c", rect(GCX, 38, GCW, 120))]
+                   image("fx bg", "ff1a1a1c", rect(GCX, 38, GCW, XH))]
             for k in range(GCOLS):
-                add.append(strip("x%02d" % k, "tk_gcol_x.png", GFRAMES, prm("XC%02d" % k), rect(GCX + k * 10, 38, 10, 120)))
+                add.append(strip("x%02d" % k, "tk_gcol_x.png", GFRAMES, prm("XC%02d" % k), rect(GCX + k * 10, 38, 10, XH)))
+            add.append(strip("x ruler", "tk_xruler.png", 2 + len(RULER_SEC), prm("X Ruler"), rect(GCX, XRY, GCW, XRH)))
             add.append(label("fx info", "Value", prm("FX Info"), rect(GCX, 160, GCW, 30), 20.0, "ffbdbdbd"))
             comps.extend(P(add))
             done.append("%s picture" % name)
@@ -1174,6 +1240,7 @@ def main():
             switch_png(tmp, img, top, big, w, h, lit)
         make_pngs(tmp)
         make_fx_pngs(tmp)
+        make_xruler(tmp)
         for img, (text, w, h, on) in buttons.items():
             button_png(tmp, img, text.upper(), w, h, on)
         fill_qlinks(os.path.join(tmp, "Q-Links.json"), tui, idx)

@@ -83,6 +83,20 @@ file was loaded from) and the drives (`/media/*` on the MPC, `/Volumes/*` on a M
 - **BROWSE**: Browse is the only control of the page that takes the data wheel; **Clear** (in place of Open) leaves
   the current pad without sample. Cur Inst shows `-` when its pad has no sample. Page BROWSE 2 removed (its code stays).
 
+## 0.35
+- **Send 1..4** per pad (page SENDS): post-fader sends to four new outputs. On the MPC, an **MPCtakt Out** track with
+  Bus = **Send n** plays that send: route the track to a submix with the effect at 100 % wet (or use its send knob to an
+  MPC return with its fader down). No more doubling of the pads' outputs. The shared bus has 20 outputs (Bus 1..16 for
+  the pads and the effects, Send 1..4); MPCtakt and MPCtakt Out must both be 0.35.
+- Dly / Rev / Cho **Route** leave the pages (still read, for 0.34 projects); **Dly Out / Rev Out / Cho Out** stay.
+- **DELAY**: **Dly Sync** (in time: Dly Time 1/32..1 bar) or Free (**Dly Ms**, 1..2000 ms).
+- **Rulers** under the DELAY and REVERB pictures: 2 bars in bar.beat (delay in Sync), else seconds (0.25 to 32 s).
+- **Drive Pre** now drives the filter itself (input and resonating state saturated: the resonance growls and
+  compresses); before, Pre and Post sounded almost the same (about -25 dB of difference on LP filters).
+- **EQ**: each band's shape above its column, knobs with larger names and values.
+- LFO page: live text for the destinations SRR, Bits and the sends.
+- 2754 parameters.
+
 ## 0.34
 - **Sends to the MPC's returns**: Dly / Rev / Cho **Route** = MPCtakt (its own effect) or Bus 1..16: the dry send then
   goes to that bus; an MPCtakt Out on a track picks it up and the track's send feeds an MPC return (its fader down).

@@ -33,8 +33,10 @@
 namespace tktbus {
 
 constexpr uint32_t kMagic    = 0x53424B54u;   // 'TKBS'
-constexpr uint32_t kVersion  = 3;   // 3: 16 buses
-constexpr int      kBuses    = 16;
+constexpr uint32_t kVersion  = 4;   // 3: 16 buses; 4 (0.35): + 4 send outputs
+constexpr int      kPadBuses = 16;  // Bus 1..16: where pads (and effects) can go
+constexpr int      kSends    = 4;   // Send 1..4 (0.35): post-fader sends of the pads, for an MPC submix / return
+constexpr int      kBuses    = kPadBuses + kSends;
 constexpr uint32_t kCapacity = 16384;         // frames per bus (power of two): 0.37 s at 44.1 kHz
 constexpr uint32_t kMask     = kCapacity - 1;
 
@@ -64,7 +66,7 @@ inline int64_t systemNowNs()
 inline int64_t (*clockFn)() = &systemNowNs;
 inline int64_t nowNs() { return clockFn(); }
 
-inline const char*& segmentName() { static const char* n = "/mpctakt-bus3"; return n; }   // tests may change it
+inline const char*& segmentName() { static const char* n = "/mpctakt-bus4"; return n; }   // tests may change it
 
 #if !defined(_WIN32)
 // Create (first caller) or attach (later callers). nullptr on failure.

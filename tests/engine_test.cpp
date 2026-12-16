@@ -46,7 +46,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 2683, "2683 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 2754, "2754 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -890,6 +890,16 @@ int main()
             const float g0 = f.fadeGain(-0.5f); f.advance(tk::lmTrig, tk::lwSine, 1.0, 10.0, true);
             CHECK(g0 == 0.0f && f.fadeGain(-0.5f) == 1.0f && f.fadeGain(0.5f) == 0.0f, "LFO fade: negative fades in, positive fades out");
         }
+        {   // 0.35: Drive Pre drives the filter itself: clearly different from Post on LP 24 with resonance
+            const int N = 22016; std::vector<float> in((size_t)N);
+            for (int i = 0; i < N; ++i) { const double t = i / 44100.0; in[(size_t)i] = (float)(0.5 * (std::sin(2 * M_PI * 110 * t) + 0.5 * std::sin(2 * M_PI * 220 * t)) * std::exp(-3 * t)); }
+            std::vector<float> a(in), b(in); tk::Filter fa, fb;
+            for (int i = 0; i < N; i += 16) { fa.set(tk::ftLp24, 800, 0.5f, 0.8f, 44100, true, 0); fa.process(&a[(size_t)i], &a[(size_t)i], 16);
+                                               fb.set(tk::ftLp24, 800, 0.5f, 0.8f, 44100, false, 0); fb.process(&b[(size_t)i], &b[(size_t)i], 16); }
+            double df = 0, en = 0; bool fin = true; for (int i = 0; i < N; ++i) { df += (a[(size_t)i] - b[(size_t)i]) * (a[(size_t)i] - b[(size_t)i]); en += a[(size_t)i] * a[(size_t)i]; fin = fin && std::isfinite(b[(size_t)i]) && std::fabs(b[(size_t)i]) < 2.0f; }
+            const double db = 10.0 * std::log10(df / en + 1e-12);
+            CHECK(db > -10.0 && fin, "Drive Pre vs Post on LP 24, drive 80 %%: they differ by %.1f dB (was -22 dB in 0.34), Pre stays bounded", db);
+        }
         // EDIT mirrors follow Cur Pad; CC 74 on channel 5 = Cutoff of pad 5; CC 102 = LFO 1 speed
         r.setP("hold", 0.0f); r.setP("curInst", 3.0f); std::this_thread::sleep_for(std::chrono::milliseconds(200));
         r.setP("e_fcut", 500.0f); std::this_thread::sleep_for(std::chrono::milliseconds(200));
@@ -993,6 +1003,31 @@ int main()
         r.clear(); r.run(44100 * 3, { noteOn(1, 127) });
         const double notFed = rmsR(r, 44100 * 2 + 10000, 44100 * 3);
         CHECK(routed < 1e-5 && fed > notFed * 1.5, "Dly Route Bus 3: no echo on the main output (%.6f); Dly>Rev adds reverb to the echoes (%.5f vs %.5f)", routed, fed, notFed);
+        // 0.35: Send 1..4 go to the outputs read by MPCtakt Out (Bus = Send n), after the fader; the main keeps the pad
+        r.setP("sdly02", 0.0f); r.setP("snd302", 100.0f); r.clear(); r.run(44100 * 14);
+        float sendPk = 0.0f, otherPk = 0.0f;
+        r.clear();
+        for (int b = 0; b < 40; ++b)
+        {
+            r.run(128, b == 0 ? std::vector<mpc::MidiEvent>{ noteOn(1, 127) } : std::vector<mpc::MidiEvent>{});
+            for (int i = 0; i < 128; ++i) { sendPk = std::max(sendPk, std::fabs(r.p.busForTest(tktbus::kPadBuses + 2)[i])); otherPk = std::max(otherPk, std::fabs(r.p.busForTest(tktbus::kPadBuses)[i])); }
+        }
+        CHECK(sendPk > 0.05f && otherPk == 0.0f && r.peak(0, r.L.size()) > 0.05f, "Send 3 of pad 2 feeds the output Send 3 (%.3f), not Send 1 (%.3f); the pad stays on the main (%.3f)",
+              sendPk, otherPk, r.peak(0, r.L.size()));
+        r.setP("snd302", 0.0f);
+        // 0.35: Dly Sync off: the echo comes Dly Ms later (300 ms = 13230 frames)
+        r.setP("sdly02", 100.0f); r.setP("dlysync", 0.0f); r.setP("dlyms", 300.0f); r.setP("dlyfb", 0.0f); r.clear(); r.run(44100 * 14);
+        r.clear(); r.run(44100, { noteOn(1, 127) });
+        const double at300 = rmsR(r, 13230, 15000), at500 = rmsR(r, 22050, 23800);
+        CHECK(at300 > 0.001 && at300 > at500 * 3.0, "Dly Sync Free, 300 ms: echo at 0.3 s (%.4f), not at 0.5 s (%.5f)", at300, at500);
+        std::string pr; r.p.formatValue(r.idx("probed"), 0.0f, pr); std::this_thread::sleep_for(std::chrono::milliseconds(400));
+        const int rulerFree = (int)r.p.get(r.idx("xruler"));
+        r.setP("dlysync", 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(400));
+        const int rulerSync = (int)r.p.get(r.idx("xruler"));
+        r.p.formatValue(r.idx("prober"), 0.0f, pr); std::this_thread::sleep_for(std::chrono::milliseconds(400));
+        const int rulerRev = (int)r.p.get(r.idx("xruler"));
+        CHECK(rulerSync == 1 && rulerFree == 3 && rulerRev >= 3, "rulers: delay Sync = 2 bars (%d), Free 300 ms single echo = 0.5 s (%d), reverb in seconds (%d)", rulerSync, rulerFree, rulerRev);
+        r.setP("sdly02", 0.0f);
     }
 
     {   // 0.33: time-stretch

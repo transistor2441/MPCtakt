@@ -205,6 +205,7 @@ enum FxSet {
     fsDrvPos = 47,                                                          // 0.32: Drive before / after the filter
     fsSrr = 48, fsBits, fsDrvType, fsSndDly, fsSndRev, fsSndCho,            // 0.33: SRR / BR, drive character, sends
     fsTsMode, fsTsBpm, fsTsLoop, fsTsGrain, fsTsSync,                       // 0.33: time-stretch
+    fsSnd1, fsSnd2, fsSnd3, fsSnd4,                                         // 0.35: post-fader sends to the outputs Send 1..4
     kNumFx };                                                          // 0.31: 3 LFOs, Sync
 enum LfoField { lfWave = 0, lfSpeed, lfMult, lfDepth, lfDest, lfMode, lfFade, lfPhase, lfSync, kNumLfoFields };
 constexpr int kNumLfo = 3;
@@ -260,7 +261,13 @@ constexpr int kProbeD = kDlyRoute + 8, kProbeR = kDlyRoute + 9, kProbeC = kDlyRo
 constexpr int kXCol0 = kDlyRoute + 11;                       // 90 columns: the picture of DELAY / REVERB / CHORUS
 constexpr int kTsRegion = kXCol0 + kGCols;                   // text: the region in bars.beats.ticks at Orig BPM
 constexpr int kXInfo = kTsRegion + 1;                        // text: what the effect picture shows
-constexpr int kNumParams = kXInfo + 1;
+// 0.35: delay in time with the tempo or free (ms), time ruler under the effect pictures
+constexpr int kDlySync = kXInfo + 1;                         // Free / Sync
+constexpr int kDlyMs = kDlySync + 1;                         // delay time when Free (ms)
+constexpr int kXRuler = kDlyMs + 1;                          // frame of the ruler: 0 none, 1 = 2 bars, 2.. = kRulerSec
+constexpr int kNumParams = kXRuler + 1;
+const double kRulerSec[] = {0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0};   // spans of the time rulers (frames 2..9)
+constexpr int kNumRulers = 2 + (int)(sizeof(kRulerSec) / sizeof(kRulerSec[0]));
 const double kDlyBeats[] = {0.125, 1.0 / 6.0, 0.25, 1.0 / 3.0, 0.375, 0.5, 2.0 / 3.0, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0};
 const char kNameChars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.";
 constexpr int kNumNameChars = (int)sizeof(kNameChars) - 1;
@@ -387,7 +394,7 @@ public:
             addParam(mpc::choiceParam("follow", "Follow", {"Always", "Stopped", "Locked", "Pads"}, 3));
             addParam(mpc::intParam("hold", "Hold (s)", 0, 10, 4));
             std::vector<std::string> outNames = {"Main"};
-            for (int b = 1; b <= tktbus::kBuses; ++b) outNames.push_back("Bus " + std::to_string(b));
+            for (int b = 1; b <= tktbus::kPadBuses; ++b) outNames.push_back("Bus " + std::to_string(b));
             for (int i = 0; i < kInst; ++i)
             {
                 char id[24], nm[24]; std::snprintf(id, sizeof id, "out%02d", i + 1); std::snprintf(nm, sizeof nm, "Out %02d", i + 1);
@@ -609,7 +616,7 @@ public:
             disp(mpc::intParam("tsinfo", "TS Info", 0, 100000, 0));
             {
                 std::vector<std::string> route = {"MPCtakt"}, out = {"Main"};
-                for (int b = 1; b <= tktbus::kBuses; ++b) { route.push_back("Bus " + std::to_string(b)); out.push_back("Bus " + std::to_string(b)); }
+                for (int b = 1; b <= tktbus::kPadBuses; ++b) { route.push_back("Bus " + std::to_string(b)); out.push_back("Bus " + std::to_string(b)); }
                 addParam(mpc::choiceParam("dlyroute", "Dly Route", route, 0));
                 addParam(mpc::choiceParam("revroute", "Rev Route", route, 0));
                 addParam(mpc::choiceParam("choroute", "Cho Route", route, 0));
@@ -625,6 +632,9 @@ public:
             for (int c = 0; c < kGCols; ++c) { char id[16], nm[16]; std::snprintf(id, sizeof id, "xc%02d", c); std::snprintf(nm, sizeof nm, "XC%02d", c); disp(mpc::intParam(id, nm, 0, kGFrames - 1, 0)); }
             disp(mpc::intParam("tsregion", "TS Region", 0, 100000, 0));
             disp(mpc::intParam("xinfo", "FX Info", 0, 100000, 0));
+            addParam(mpc::choiceParam("dlysync", "Dly Sync", {"Free", "Sync"}, 1));
+            { mpc::Param q = mpc::floatParam("dlyms", "Dly Ms", 1.0f, 2000.0f, 250.0f, "ms", 0); q.logarithmic = true; addParam(q); }
+            disp(mpc::intParam("xruler", "X Ruler", 0, kNumRulers - 1, 0));
             for (bool& a : touchArmed_) a = true;
             for (auto& m : ccMap_) m.store(kNoParam);
         }
@@ -1099,6 +1109,8 @@ public:
             bool anyBus = false;
             for (int k = 0; k < kInst; ++k) if (get(kOutBase + k) >= 0.5f) { anyBus = true; break; }
             for (int q : {kDlyRoute, kRevRoute, kChoRoute, kDlyOut, kRevOut, kChoOut}) anyBus = anyBus || get(q) >= 0.5f;   // 0.34
+            for (int k = 0; k < kInst && !anyBus; ++k)   // 0.35: Send 1..4 used
+                for (int q = 0; q < tktbus::kSends; ++q) if (get(fxIdx(fsSnd1 + q, k)) > 0.0f) { anyBus = true; break; }
             const bool align = anyBus && get(kAlign) < 0.5f && n <= kMaxBlock;
             if (align)
             {
@@ -1123,8 +1135,8 @@ private:
         static const char* eid[4] = {"ty", "fq", "wd", "gn"}, *enm[4] = {"Type", "Freq", "Width", "Gain"};
         static const char* lid[9] = {"wav", "spd", "mul", "dep", "dst", "mod", "fad", "sph", "syn"};
         static const char* lnm[9] = {"Wave", "Speed", "Mult", "Depth", "Dest", "Mode", "Fade", "Phase", "Sync"};
-        static const char* xid[11] = {"fsrr", "fbits", "fdtyp", "sdly", "srev", "scho", "tsmode", "tsbpm", "tsloop", "tsgrain", "tssync"};
-        static const char* xnm[11] = {"SRR", "Bits", "Drv Type", "Dly Send", "Rev Send", "Cho Send", "Stretch", "Orig BPM", "TS Loop", "Grain", "TS Sync"};
+        static const char* xid[15] = {"fsrr", "fbits", "fdtyp", "sdly", "srev", "scho", "tsmode", "tsbpm", "tsloop", "tsgrain", "tssync", "snd1", "snd2", "snd3", "snd4"};
+        static const char* xnm[15] = {"SRR", "Bits", "Drv Type", "Dly Send", "Rev Send", "Cho Send", "Stretch", "Orig BPM", "TS Loop", "Grain", "TS Sync", "Send 1", "Send 2", "Send 3", "Send 4"};
         if (fs >= fsSrr) { std::snprintf(id, 16, "%s", xid[fs - fsSrr]); std::snprintf(nm, 16, "%s", xnm[fs - fsSrr]); }
         else if (fs == fsDrvPos) { std::snprintf(id, 16, "fdpos"); std::snprintf(nm, 16, "Drv Pos"); }
         else if (fs < fsEq0) { std::snprintf(id, 16, "%s", fid[fs]); std::snprintf(nm, 16, "%s", fnm[fs]); }
@@ -1148,7 +1160,8 @@ private:
             case fsSrr:     return mpc::floatParam(pid, pnm, 1.0f, 64.0f, 1.0f, "", 1, 0.5f);
             case fsBits:    return mpc::floatParam(pid, pnm, 1.0f, 16.0f, 16.0f, "bit", 1);
             case fsDrvType: return mpc::choiceParam(pid, pnm, {"Soft", "Tape", "Tube", "Fold", "Clip"}, 0);
-            case fsSndDly: case fsSndRev: case fsSndCho: return mpc::floatParam(pid, pnm, 0.0f, 100.0f, 0.0f, "%", 0);
+            case fsSndDly: case fsSndRev: case fsSndCho:
+            case fsSnd1: case fsSnd2: case fsSnd3: case fsSnd4: return mpc::floatParam(pid, pnm, 0.0f, 100.0f, 0.0f, "%", 0);
             case fsTsMode:  return mpc::choiceParam(pid, pnm, {"Off", "On"}, 0);
             case fsTsBpm:   return mpc::floatParam(pid, pnm, 40.0f, 240.0f, 120.0f, "BPM", 1);
             case fsTsLoop:  return mpc::choiceParam(pid, pnm, {"Off", "On"}, 1);
@@ -2264,6 +2277,7 @@ private:
     }
     const std::string& kitsDir() const { return kitsDir_; }
     static double bpmFromNameForTest(const std::string& n) { return bpmFromName(n); }
+    const float* busForTest(int b) const { return busL_[b]; }
     void browseForTest(const std::string& d) { std::lock_guard<std::mutex> l(stateMutex_); brwRead(d); brwShow(true); }
     void setKitsDirForTest(const std::string& d) { std::lock_guard<std::mutex> l(stateMutex_); kitsDir_ = d; kitNamesBank_ = -1; }
   private:
@@ -2692,6 +2706,12 @@ private:
                 std::snprintf(b, sizeof b, "-> %s %s", nm[d], hz(get(fxIdx(fsEq0 + 4 * (d - ldEq1F) + 1, ci)) * std::exp2(3.0 * v)).c_str()); break;
             case ldNxtSpeed: std::snprintf(b, sizeof b, "-> LFO %d Speed x%.2f", (l + 1) % kNumLfo + 1, std::exp2(2.0 * v)); break;
             case ldNxtDepth: std::snprintf(b, sizeof b, "-> LFO %d Depth x%.2f", (l + 1) % kNumLfo + 1, 1.0 + v); break;
+            case ldSrr:   std::snprintf(b, sizeof b, "-> SRR %.1f", std::min(64.0, std::max(1.0, (double)get(fxIdx(fsSrr, ci)) + 32.0 * v))); break;
+            case ldBits:  std::snprintf(b, sizeof b, "-> Bits %.1f", std::min(16.0, std::max(1.0, (double)get(fxIdx(fsBits, ci)) + 8.0 * v))); break;
+            case ldSndDly: case ldSndRev: case ldSndCho:
+            {   static const char* sn[3] = {"Dly Send", "Rev Send", "Cho Send"};
+                const int e = d - ldSndDly;
+                std::snprintf(b, sizeof b, "-> %s %.0f %%", sn[e], std::min(100.0, std::max(0.0, (double)get(fxIdx(fsSndDly + e, ci)) + 100.0 * v))); break; }
             default: std::snprintf(b, sizeof b, "-"); break;
         }
         return b;
@@ -2808,32 +2828,43 @@ private:
         double y[kGCols] = {};
         char info[128];
         const double bpm = blockTempo_;
+        int ruler = 0;
+        // smallest time ruler that holds `need` seconds
+        auto pickSpan = [&](double need) { int f = 0; while (f + 1 < (int)(sizeof(kRulerSec) / sizeof(kRulerSec[0])) && kRulerSec[f] < need) ++f; ruler = 2 + f; return kRulerSec[f]; };
         if (pg == pgDelay)
-        {   // echoes over 2 bars at the tempo: bar height = echo level (dB scale, -48..0)
-            const int ti = std::min(std::max((int)std::lround(get(kDlyTime)), 0), 12);
-            const double beats = kDlyBeats[ti], span = 8.0, fb = get(kDlyFb) * 0.01, lv = get(kDlyLevel) * 0.01;
+        {   // echoes: bar height = echo level (dB scale, -48..0). Sync: over 2 bars (ruler in bars.beats); Free: a time ruler
+            const bool sync = get(kDlySync) >= 0.5f;
+            const double sec = dlySeconds(), fb = get(kDlyFb) * 0.01, lv = get(kDlyLevel) * 0.01;
+            int audible = 1; for (double a = lv * std::max(fb, 0.0); a > 0.004 && audible < 64; a *= std::max(fb, 0.0)) ++audible;
+            double span;
+            if (sync) { span = 8.0 * 60.0 / std::max(20.0, bpm); ruler = 1; }
+            else span = pickSpan(sec * (std::min(audible, 8) + 0.5));
             double a = lv; int n = 0;
-            for (double t = beats; t < span && a > 0.004; t += beats, a *= std::max(fb, 0.0), ++n)
+            for (double t = sec; t < span && a > 0.004; t += sec, a *= std::max(fb, 0.0), ++n)
             {
                 const int c = std::min(kGCols - 1, (int)(t / span * kGCols));
                 y[c] = std::max(y[c], 1.0 + 20.0 * std::log10(std::max(a, 1e-6)) / 48.0);
                 if (fb <= 0.0) { ++n; break; }
             }
             static const char* nm[13] = {"1/32", "1/16T", "1/16", "1/8T", "1/16D", "1/8", "1/4T", "1/8D", "1/4", "1/4D", "1/2", "1/2D", "1 bar"};
-            std::snprintf(info, sizeof info, "%s = %.0f ms at %.1f BPM   %d echoes over 2 bars%s", nm[ti], beats * 60000.0 / bpm, bpm, n,
-                          get(kDlyPing) >= 0.5f ? "   ping-pong" : "");
+            const int ti = std::min(std::max((int)std::lround(get(kDlyTime)), 0), 12);
+            if (sync)
+                std::snprintf(info, sizeof info, "%s = %.0f ms at %.1f BPM   %d echoes over 2 bars%s", nm[ti], sec * 1000.0, bpm, n, get(kDlyPing) >= 0.5f ? "   ping-pong" : "");
+            else
+                std::snprintf(info, sizeof info, "%.0f ms (= %.2f beat at %.1f BPM)   %d echoes over %.2g s%s", sec * 1000.0, sec * bpm / 60.0, bpm, n, span,
+                              get(kDlyPing) >= 0.5f ? "   ping-pong" : "");
             drawCols(y, true, force);
         }
         else if (pg == pgReverb)
-        {   // level of the tail (dB, 0..-60) over 0..max(2 s, RT60): pre-delay, then the decay
+        {   // level of the tail (dB, 0..-60) over a time ruler that holds the pre-delay and the decay
             const double size = get(kRevSize) * 0.01, rt = 0.3 * std::pow(40.0, size), pre = get(kRevPre) * 0.001;
-            const double span = std::max(2.0, rt * 1.1);
+            const double span = pickSpan(pre + rt * 1.05);
             for (int c = 0; c < kGCols; ++c)
             {
                 const double t = (c + 0.5) / kGCols * span;
                 y[c] = t < pre ? 0.0 : 1.0 - (t - pre) / rt;   // -60 dB at RT60
             }
-            std::snprintf(info, sizeof info, "decay to -60 dB in %.1f s   pre-delay %.0f ms   picture: %.1f s", rt, pre * 1000.0, span);
+            std::snprintf(info, sizeof info, "decay to -60 dB in %.2f s (%.1f beats at %.1f BPM)   pre-delay %.0f ms", rt, rt * bpm / 60.0, bpm, pre * 1000.0);
             drawCols(y, true, force);
         }
         else
@@ -2843,6 +2874,7 @@ private:
             std::snprintf(info, sizeof info, "voice delay %.0f ms +- %.1f ms, one cycle in %.2f s   width %.0f %%", base, dep, 1.0 / std::max(0.01, hz), (double)get(kChoWidth));
             drawCols(y, false, force);
         }
+        setDisplay(kXRuler, ruler, force);
         bool changed;
         { std::lock_guard<std::mutex> l(kitMx_); changed = xInfo_ != info; if (changed) xInfo_ = info; }
         if (changed || force) { xSeq_ = (xSeq_ + 1) % 100000; set(kXInfo, (float)xSeq_); notifyHostParameterChanged(kXInfo); }
@@ -3548,7 +3580,7 @@ private:
         s->refs.fetch_add(1);
         vo.smp = s; vo.active = true; vo.age = ++ageCounter_;
         vo.regStart = a; vo.regEnd = b;
-        vo.bus = busOk_ ? std::min(std::max((int)std::lround(get(kOutBase + k)), 0), tktbus::kBuses) : 0;
+        vo.bus = busOk_ ? std::min(std::max((int)std::lround(get(kOutBase + k)), 0), tktbus::kPadBuses) : 0;
         vo.reverse = get(pidx(pReverse, k)) >= 0.5f;
         vo.gate = get(pidx(pMode, k)) >= 0.5f;
         vo.pos = vo.reverse ? b - 1.0 : a;
@@ -3600,6 +3632,8 @@ private:
             const int dtype = (int)std::lround(get(fxIdx(fsDrvType, k)));
             const float srrV = get(fxIdx(fsSrr, k)), bitsV = get(fxIdx(fsBits, k));
             const float sndV[3] = { get(fxIdx(fsSndDly, k)) * 0.01f, get(fxIdx(fsSndRev, k)) * 0.01f, get(fxIdx(fsSndCho, k)) * 0.01f };
+            float outSnd[tktbus::kSends]; bool anyOutSnd = false;   // 0.35: post-fader sends to the outputs Send 1..4
+            for (int q = 0; q < tktbus::kSends; ++q) { outSnd[q] = busOk_ ? get(fxIdx(fsSnd1 + q, k)) * 0.01f : 0.0f; anyOutSnd |= outSnd[q] > 0.0f; }
             int eqT[4]; float eqF[4], eqQ[4], eqG[4]; bool anyEq = false, eqOn[4] = {};
             for (int b = 0; b < 4; ++b)
             {
@@ -3647,7 +3681,7 @@ private:
                 continue;
             }
             tailWas_[k] = true;
-            const int busN = busOk_ ? std::min(std::max((int)std::lround(get(kOutBase + k)), 0), tktbus::kBuses) : 0;
+            const int busN = busOk_ ? std::min(std::max((int)std::lround(get(kOutBase + k)), 0), tktbus::kPadBuses) : 0;
             float* tl = busN > 0 ? busL_[busN - 1] : outL;
             float* tr = busN > 0 ? busR_[busN - 1] : outR;
             float* sl = scrL_[k]; float* srr = scrR_[k];
@@ -3702,6 +3736,13 @@ private:
                     if (tr != tl) tr[i] += b;
                     blockPk = std::max(blockPk, std::max(std::fabs(a), std::fabs(b)));
                 }
+                if (anyOutSnd)   // 0.35: Send 1..4, after the fader, to the outputs read by MPCtakt Out (Bus = Send n)
+                    for (int q = 0; q < tktbus::kSends; ++q)
+                        if (outSnd[q] > 0.0f)
+                        {
+                            float* bl = busL_[tktbus::kPadBuses + q]; float* br = busR_[tktbus::kPadBuses + q];
+                            for (int i = c0; i < c0 + cn; ++i) { bl[i] += sl[i] * rampL_[k][i] * pl * outSnd[q]; br[i] += srr[i] * rampR_[k][i] * pr * outSnd[q]; }
+                        }
                 if (anySend)   // 0.33: sends, after the pad's fader (Mute / Solo / Pan), into the shared effects
                 {
                     for (int e = 0; e < 3; ++e)
@@ -3723,7 +3764,7 @@ private:
         const double sr = blockSr_;
         if (fxRate_ != sr) { dly_.prepare(sr); rev_.prepare(sr); cho_.prepare(sr); fxRate_ = sr; }
         auto dest = [&](int param, float*& l, float*& r) {
-            const int b = std::min(std::max((int)std::lround(get(param)), 0), tktbus::kBuses);
+            const int b = std::min(std::max((int)std::lround(get(param)), 0), tktbus::kPadBuses);
             if (b > 0 && busOk_) { l = busL_[b - 1]; r = busR_[b - 1]; } else { l = outL; r = outR; }
         };
         // 0.34: a send routed to a bus leaves MPCtakt dry (for an MPC return); otherwise it feeds MPCtakt's effect
@@ -3731,7 +3772,7 @@ private:
         bool internal[3];
         for (int e = 0; e < 3; ++e)
         {
-            const int b = std::min(std::max((int)std::lround(get(routeP[e])), 0), tktbus::kBuses);
+            const int b = std::min(std::max((int)std::lround(get(routeP[e])), 0), tktbus::kPadBuses);
             internal[e] = b == 0 || !busOk_;
             if (!internal[e] && sendFed_)
                 for (int i = 0; i < n; ++i) { busL_[b - 1][i] += sendL_[e][i]; busR_[b - 1][i] += sendR_[e][i]; }
@@ -3748,8 +3789,7 @@ private:
         if (tail(0))
         {
             std::memset(fxTmpL_, 0, sizeof(float) * (size_t)n); std::memset(fxTmpR_, 0, sizeof(float) * (size_t)n);
-            const int ti = std::min(std::max((int)std::lround(get(kDlyTime)), 0), 12);
-            const float t = (float)(kDlyBeats[ti] * 60.0 / blockTempo_ * sr);
+            const float t = (float)(dlySeconds() * sr);
             dly_.process(sendL_[0], sendR_[0], fxTmpL_, fxTmpR_, n, sr, t, get(kDlyFb) * 0.01f, get(kDlyPing) >= 0.5f, get(kDlyWidth) * 0.01f,
                          get(kDlyHp), get(kDlyLp), get(kDlyLevel) * 0.01f);
             dest(kDlyOut, dl, dr);
@@ -3770,6 +3810,13 @@ private:
             rev_.process(sendL_[1], sendR_[1], dl, dr, n, get(kRevSize) * 0.01f, get(kRevPre), get(kRevDamp), get(kRevHp), get(kRevLp), get(kRevLevel) * 0.01f);
         }
         if (sendFed_) { for (int e = 0; e < 3; ++e) { std::memset(sendL_[e], 0, sizeof(float) * (size_t)n); std::memset(sendR_[e], 0, sizeof(float) * (size_t)n); } sendFed_ = false; }
+    }
+    // 0.35: the delay time in seconds: a note value at the tempo (Sync) or Dly Ms (Free)
+    double dlySeconds() const
+    {
+        if (get(kDlySync) < 0.5f) return std::min(2.0, std::max(0.001, (double)get(kDlyMs) * 0.001));
+        const int ti = std::min(std::max((int)std::lround(get(kDlyTime)), 0), 12);
+        return kDlyBeats[ti] * 60.0 / std::max(20.0, blockTempo_);
     }
     // Speed with Sync on: the nearest of +-1, 2, 4, 8, 16, 32, 64 (0 stays 0), so Speed x Mult is always in time (0.31)
     static float lfoSpeed(float spd, bool sync)

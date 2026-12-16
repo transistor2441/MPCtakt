@@ -194,6 +194,14 @@ struct Filter
         }
     }
     inline float pre(float x) const { return drive > 0.0f && !post ? sat(x) : x; }
+    // 0.35: Pre drives the filter itself: the input is saturated AND the resonating state is squashed, so the
+    // resonance growls and compresses (Post only distorts the filtered sound). Before, Pre and Post sounded alike.
+    inline void squash(Svf& s) const
+    {
+        if (post || drive <= 0.0f) return;
+        const float d = 0.6f + 3.0f * drive;
+        s.ic1 = fastTanh(s.ic1 * d) / d; s.ic2 = fastTanh(s.ic2 * 0.5f * d) / (0.5f * d);
+    }
     // process n frames in place (r == l for mono)
     void process(float* l, float* r, int n)
     {
@@ -213,7 +221,7 @@ struct Filter
                 case ftLp12: case ftHp12: case ftBp: case ftNotch:
                     for (int i = 0; i < n; ++i)
                     {
-                        float lo, bd, hi; s1[c].tick(pre(x[i]), lo, bd, hi);
+                        float lo, bd, hi; s1[c].tick(pre(x[i]), lo, bd, hi); squash(s1[c]);
                         x[i] = makeup * (type == ftLp12 ? lo : type == ftHp12 ? hi : type == ftBp ? bd * s1[c].k : lo + hi);
                     }
                     break;
@@ -221,8 +229,8 @@ struct Filter
                     for (int i = 0; i < n; ++i)
                     {
                         float lo, bd, hi, lo2, bd2, hi2;
-                        s1[c].tick(pre(x[i]), lo, bd, hi);
-                        s2[c].tick(type == ftLp24 ? lo : hi, lo2, bd2, hi2);
+                        s1[c].tick(pre(x[i]), lo, bd, hi); squash(s1[c]);
+                        s2[c].tick(type == ftLp24 ? lo : hi, lo2, bd2, hi2); squash(s2[c]);
                         x[i] = makeup * (type == ftLp24 ? lo2 : hi2);
                     }
                     break;
@@ -263,7 +271,7 @@ struct Filter
                     {
                         const float in = pre(x[i]);
                         float sum = 0.0f;
-                        for (int m = 0; m < 3; ++m) { float lo, bd, hi; vw[c][m].tick(in, lo, bd, hi); sum += bd * vw[c][m].k * vowG[m]; }
+                        for (int m = 0; m < 3; ++m) { float lo, bd, hi; vw[c][m].tick(in, lo, bd, hi); squash(vw[c][m]); sum += bd * vw[c][m].k * vowG[m]; }
                         x[i] = makeup * 2.0f * sum;
                     }
                     break;
