@@ -101,6 +101,7 @@ struct Filter
     // current coefficients
     int   type = ftOff;
     bool  post = true;                       // 0.32: Drive after the filter (Post, default) or before it (Pre)
+    int   dtype = 0;                         // 0.33: Soft, Tape, Tube, Fold, Clip
     float res = 0.0f, drive = 0.0f, makeup = 1.0f;
     double fc = 20000.0, sr = 44100.0;
     float ladF = 1.0f, ladFb = 0.0f, combD = 2.0f, combFb = 0.0f, apA = 0.0f;
@@ -127,10 +128,10 @@ struct Filter
         }
     }
     // cutoff fc (Hz), resonance 0..1, drive 0..1; called once per control chunk
-    void set(int t, double f, float r, float d, double rate, bool drivePost = true)
+    void set(int t, double f, float r, float d, double rate, bool drivePost = true, int driveType = 0)
     {
         if (t != type) { clear(); type = t; }
-        post = drivePost;
+        post = drivePost; dtype = driveType;
         sr = rate; fc = std::fmin(std::fmax(f, 20.0), 20000.0); res = std::fmin(std::fmax(r, 0.0f), 1.0f); drive = std::fmin(std::fmax(d, 0.0f), 1.0f);
         makeup = 1.0f / (1.0f + 1.5f * drive);
         switch (type)
@@ -180,7 +181,18 @@ struct Filter
             default: break;
         }
     }
-    inline float sat(float x) const { return fastTanh(x * (1.0f + 15.0f * drive * drive)); }
+    inline float sat(float x) const
+    {
+        const float g = x * (1.0f + 15.0f * drive * drive);
+        switch (dtype)
+        {
+            case 1: { const float y = fastTanh(g + 0.15f * drive) - fastTanh(0.15f * drive); return y * (1.0f - 0.15f * y * y); }   // Tape: soft, slightly asymmetric, compressed peaks
+            case 2: return g >= 0.0f ? fastTanh(g) : fastTanh(0.6f * g) / 0.6f * 0.75f;                                              // Tube: asymmetric (even harmonics)
+            case 3: { const float y = std::sin(g * 1.3f); return y; }                                                                     // Fold: sine wavefolder
+            case 4: return std::fmax(-0.8f, std::fmin(0.8f, g)) * 1.1f;                                                                // Clip: hard clip
+            default: return fastTanh(g);                                                                                               // Soft
+        }
+    }
     inline float pre(float x) const { return drive > 0.0f && !post ? sat(x) : x; }
     // process n frames in place (r == l for mono)
     void process(float* l, float* r, int n)
@@ -348,6 +360,25 @@ struct Filter
             default: break;
         }
         return 20.0 * std::log10(std::fmax(std::abs(h), 1e-6));
+    }
+};
+
+// ---- 0.33: sample-rate and bit reduction (Digitakt SRR / BR), before the filter --------------------------------
+struct Crush
+{
+    float hold[2] = {0.0f, 0.0f}; double acc = 1.0;
+    void clear() { hold[0] = hold[1] = 0.0f; acc = 1.0; }
+    // srr: 1 = off .. 64 (keep 1 sample in srr); bits: 16 = off .. 1
+    void process(float* l, float* r, int n, float srr, float bits)
+    {
+        const bool doS = srr > 1.01f, doB = bits < 15.99f;
+        if (!doS && !doB) return;
+        const float q = std::exp2(std::fmax(1.0f, bits) - 1.0f), iq = 1.0f / q;
+        for (int i = 0; i < n; ++i)
+        {
+            if (doS) { acc += 1.0; if (acc >= srr) { acc -= srr; hold[0] = l[i]; hold[1] = r[i]; } l[i] = hold[0]; if (r != l) r[i] = hold[1]; }
+            if (doB) { l[i] = std::round(l[i] * q) * iq; if (r != l) r[i] = std::round(r[i] * q) * iq; }
+        }
     }
 };
 

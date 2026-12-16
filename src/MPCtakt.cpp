@@ -27,6 +27,8 @@
 #include "tk_audio.h"
 #include "tk_xpm.h"
 #include "tk_fx.h"
+#include "tk_sendfx.h"
+#include "tk_stretch.h"
 #include "dsp/wav.h"
 #include "../common/mpctakt_bus.h"
 
@@ -201,12 +203,14 @@ enum FxSet {
     fsEq0 = 4,                                                              // band b: fsEq0 + 4b + (type, freq, width, gain)
     fsLfo0 = 20,                                                            // LFO l: fsLfo0 + 9l + (wave, speed, mult, depth, dest, mode, fade, phase, sync)
     fsDrvPos = 47,                                                          // 0.32: Drive before / after the filter
-    kNumFx = 48 };                                                          // 0.31: 3 LFOs, Sync
+    fsSrr = 48, fsBits, fsDrvType, fsSndDly, fsSndRev, fsSndCho,            // 0.33: SRR / BR, drive character, sends
+    fsTsMode, fsTsBpm, fsTsLoop, fsTsGrain, fsTsSync,                       // 0.33: time-stretch
+    kNumFx };                                                          // 0.31: 3 LFOs, Sync
 enum LfoField { lfWave = 0, lfSpeed, lfMult, lfDepth, lfDest, lfMode, lfFade, lfPhase, lfSync, kNumLfoFields };
 constexpr int kNumLfo = 3;
 inline int lfoSet(int l, int f) { return fsLfo0 + kNumLfoFields * l + f; }
 enum LfoDest { ldOff = 0, ldPitch, ldLevel, ldPan, ldCut, ldRes, ldDrive, ldStart, ldEq1G, ldEq2G, ldEq3G, ldEq4G,
-               ldEq1F, ldEq2F, ldEq3F, ldEq4F, ldNxtSpeed, ldNxtDepth, kNumLfoDests };
+               ldEq1F, ldEq2F, ldEq3F, ldEq4F, ldNxtSpeed, ldNxtDepth, ldSrr, ldBits, ldSndDly, ldSndRev, ldSndCho, kNumLfoDests };
 constexpr int kFxBase    = kCcMap + 1;                       // 1331..: 47 settings x 16
 constexpr int kEFx       = kFxBase + kNumFx * kInst;         // their EDIT mirrors
 inline int fxIdx(int s, int inst) { return kFxBase + s * kInst + inst; }
@@ -237,7 +241,17 @@ constexpr int kNameChr   = kNamePos + 1;                     // character under 
 constexpr int kRenKit    = kNameChr + 1;                     // push: give the name to the selected kit
 constexpr int kRenBank   = kRenKit + 1;                      // push: give the name to the selected bank
 constexpr int kEditName  = kRenBank + 1;                     // text: the name being edited
-constexpr int kNumParams = kEditName + 1;
+// 0.33: send effects (global) and time-stretch helpers
+constexpr int kDlyTime   = kEditName + 1;
+constexpr int kDlyFb = kDlyTime + 1, kDlyPing = kDlyTime + 2, kDlyWidth = kDlyTime + 3, kDlyHp = kDlyTime + 4, kDlyLp = kDlyTime + 5, kDlyLevel = kDlyTime + 6;
+constexpr int kRevSize   = kDlyTime + 7;
+constexpr int kRevPre = kRevSize + 1, kRevDamp = kRevSize + 2, kRevHp = kRevSize + 3, kRevLp = kRevSize + 4, kRevLevel = kRevSize + 5;
+constexpr int kChoDepth  = kRevSize + 6;
+constexpr int kChoSpeed = kChoDepth + 1, kChoWidth = kChoDepth + 2, kChoLevel = kChoDepth + 3;
+constexpr int kTsGuess   = kChoDepth + 4;                    // push: Orig BPM of Cur Pad from the file name or the length
+constexpr int kTsInfo    = kTsGuess + 1;                     // text: stretch ratio of Cur Pad
+constexpr int kNumParams = kTsInfo + 1;
+const double kDlyBeats[] = {0.125, 1.0 / 6.0, 0.25, 1.0 / 3.0, 0.375, 0.5, 2.0 / 3.0, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0};
 const char kNameChars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.";
 constexpr int kNumNameChars = (int)sizeof(kNameChars) - 1;
 constexpr int kNameLen = 24;
@@ -314,6 +328,8 @@ struct Voice
     float   gain = 0;
     uint32_t age = 0;
     tk::Env env;
+    bool    ts = false, tsLoop = false;   // 0.33: time-stretched voice (WSOLA grains), looping inside its region
+    tk::Stretch st;
 };
 
 } // namespace
@@ -562,6 +578,25 @@ public:
             { mpc::Param q = mpc::boolParam("renkit", "Rename Kit", false); q.automatable = false; addParam(q); }
             { mpc::Param q = mpc::boolParam("renbank", "Rename Bank", false); q.automatable = false; addParam(q); }
             disp(mpc::intParam("editname", "Edit Name", 0, 100000, 0));
+            addParam(mpc::choiceParam("dlytime", "Dly Time", {"1/32", "1/16T", "1/16", "1/8T", "1/16D", "1/8", "1/4T", "1/8D", "1/4", "1/4D", "1/2", "1/2D", "1 bar"}, 7));
+            addParam(mpc::floatParam("dlyfb", "Dly Fdbk", 0.0f, 95.0f, 40.0f, "%", 0));
+            addParam(mpc::choiceParam("dlyping", "Dly Ping", {"Off", "On"}, 1));
+            addParam(mpc::floatParam("dlywidth", "Dly Width", 0.0f, 100.0f, 100.0f, "%", 0));
+            { mpc::Param q = mpc::floatParam("dlyhp", "Dly HP", 20.0f, 2000.0f, 150.0f, "Hz", 0); q.logarithmic = true; addParam(q); }
+            { mpc::Param q = mpc::floatParam("dlylp", "Dly LP", 500.0f, 20000.0f, 6000.0f, "Hz", 0); q.logarithmic = true; addParam(q); }
+            addParam(mpc::floatParam("dlylevel", "Dly Level", 0.0f, 100.0f, 70.0f, "%", 0));
+            addParam(mpc::floatParam("revsize", "Rev Size", 0.0f, 100.0f, 50.0f, "%", 0));
+            addParam(mpc::floatParam("revpre", "Rev Pre", 0.0f, 200.0f, 20.0f, "ms", 0));
+            { mpc::Param q = mpc::floatParam("revdamp", "Rev Damp", 500.0f, 20000.0f, 6000.0f, "Hz", 0); q.logarithmic = true; addParam(q); }
+            { mpc::Param q = mpc::floatParam("revhp", "Rev HP", 20.0f, 2000.0f, 200.0f, "Hz", 0); q.logarithmic = true; addParam(q); }
+            { mpc::Param q = mpc::floatParam("revlp", "Rev LP", 500.0f, 20000.0f, 9000.0f, "Hz", 0); q.logarithmic = true; addParam(q); }
+            addParam(mpc::floatParam("revlevel", "Rev Level", 0.0f, 100.0f, 60.0f, "%", 0));
+            addParam(mpc::floatParam("chodepth", "Cho Depth", 0.0f, 100.0f, 50.0f, "%", 0));
+            { mpc::Param q = mpc::floatParam("chospeed", "Cho Speed", 0.05f, 8.0f, 0.6f, "Hz", 2); q.logarithmic = true; addParam(q); }
+            addParam(mpc::floatParam("chowidth", "Cho Width", 0.0f, 100.0f, 100.0f, "%", 0));
+            addParam(mpc::floatParam("cholevel", "Cho Level", 0.0f, 100.0f, 70.0f, "%", 0));
+            { mpc::Param q = mpc::boolParam("tsguess", "Guess BPM", false); q.automatable = false; addParam(q); }
+            disp(mpc::intParam("tsinfo", "TS Info", 0, 100000, 0));
             for (bool& a : touchArmed_) a = true;
             for (auto& m : ccMap_) m.store(kNoParam);
         }
@@ -603,7 +638,8 @@ public:
         for (int i = 0; i < kInst; ++i)
             for (int v = 0; v < kVoicesPerInst; ++v) killVoice(voices_[i][v]);
         snapRamps_ = true;
-        for (int k = 0; k < kInst; ++k) { filt_[k].clear(); eq_[k].clear(); tail_[k] = 0; pitchMod_[k] = 1.0f; }
+        for (int k = 0; k < kInst; ++k) { filt_[k].clear(); eq_[k].clear(); crush_[k].clear(); tail_[k] = 0; pitchMod_[k] = 1.0f; }
+        dly_.clear(); rev_.clear(); cho_.clear(); fxTail_[0] = fxTail_[1] = fxTail_[2] = 0;
         for (int l = 0; l < kNumLfo; ++l) { livePhase_[l].store(0.0f); liveRaw_[l].store(0.0f); liveVal_[l].store(0.0f); }
         for (auto& m : liveMod_) m.store(0.0f);
         std::memset(delayL_, 0, sizeof delayL_); std::memset(delayR_, 0, sizeof delayR_); delayN_ = 0;
@@ -722,6 +758,7 @@ public:
             out = " "; return true;
         }
         if (index == kEditName) { std::lock_guard<std::mutex> l(kitMx_); out = editNameText_; return true; }
+        if (index == kTsInfo) { out = tsInfoText(); return true; }
         if (index == kNameChr) { const int c = std::min(std::max((int)std::lround(plain), 0), kNumNameChars - 1); out = c == 0 ? std::string("(space)") : std::string(1, kNameChars[c]); return true; }
         if (index == kCutLive) { out = liveCutText(); return true; }
         if (index >= kLfoLive0 && index < kLfoLive0 + kNumLfo) { out = liveLfoText(index - kLfoLive0); return true; }
@@ -923,6 +960,13 @@ public:
         const int n = ctx.numFrames;
         float* outL = ctx.outputs[0];
         float* outR = ctx.numOutputs > 1 ? ctx.outputs[1] : ctx.outputs[0];
+        {   // 0.33: the transport stops: stretched loops stop too (released in Gate, faded in One Shot)
+            const bool nowPlaying = ctx.transport.valid && ctx.transport.playing;
+            if (wasPlaying_ && !nowPlaying)
+                for (auto& row : voices_) for (Voice& v : row)
+                    if (v.active && v.ts && v.tsLoop) { if (v.gate) v.env.noteOff(); else if (v.stealLeft == 0) v.stealLeft = kStealFrames; }
+            wasPlaying_ = nowPlaying;
+        }
         playing_.store(ctx.transport.valid && ctx.transport.playing, std::memory_order_relaxed);
         blockPpqValid_ = ctx.transport.valid && ctx.transport.ppqValid && ctx.transport.tempoValid && ctx.transport.bpm > 1.0;
         blockPpq_ = ctx.transport.ppqPos; blockBpm_ = ctx.transport.bpm; blockSr_ = ctx.sampleRate > 0 ? ctx.sampleRate : 44100.0;
@@ -1043,7 +1087,10 @@ private:
         static const char* eid[4] = {"ty", "fq", "wd", "gn"}, *enm[4] = {"Type", "Freq", "Width", "Gain"};
         static const char* lid[9] = {"wav", "spd", "mul", "dep", "dst", "mod", "fad", "sph", "syn"};
         static const char* lnm[9] = {"Wave", "Speed", "Mult", "Depth", "Dest", "Mode", "Fade", "Phase", "Sync"};
-        if (fs == fsDrvPos) { std::snprintf(id, 16, "fdpos"); std::snprintf(nm, 16, "Drv Pos"); }
+        static const char* xid[11] = {"fsrr", "fbits", "fdtyp", "sdly", "srev", "scho", "tsmode", "tsbpm", "tsloop", "tsgrain", "tssync"};
+        static const char* xnm[11] = {"SRR", "Bits", "Drv Type", "Dly Send", "Rev Send", "Cho Send", "Stretch", "Orig BPM", "TS Loop", "Grain", "TS Sync"};
+        if (fs >= fsSrr) { std::snprintf(id, 16, "%s", xid[fs - fsSrr]); std::snprintf(nm, 16, "%s", xnm[fs - fsSrr]); }
+        else if (fs == fsDrvPos) { std::snprintf(id, 16, "fdpos"); std::snprintf(nm, 16, "Drv Pos"); }
         else if (fs < fsEq0) { std::snprintf(id, 16, "%s", fid[fs]); std::snprintf(nm, 16, "%s", fnm[fs]); }
         else if (fs < fsLfo0) { const int b = (fs - fsEq0) / 4, f = (fs - fsEq0) % 4; std::snprintf(id, 16, "eq%d%s", b + 1, eid[f]); std::snprintf(nm, 16, "EQ%d %s", b + 1, enm[f]); }
         else { const int l = (fs - fsLfo0) / kNumLfoFields, f = (fs - fsLfo0) % kNumLfoFields; std::snprintf(id, 16, "l%d%s", l + 1, lid[f]); std::snprintf(nm, 16, "L%d %s", l + 1, lnm[f]); }
@@ -1060,11 +1107,25 @@ private:
         if (fs == fsRes)   return mpc::floatParam(pid, pnm, 0.0f, 100.0f, 0.0f, "%", 0);
         if (fs == fsDrive) return mpc::floatParam(pid, pnm, 0.0f, 100.0f, 0.0f, "%", 0);
         if (fs == fsDrvPos) return mpc::choiceParam(pid, pnm, {"Pre", "Post"}, 1);
+        switch (fs)
+        {
+            case fsSrr:     return mpc::floatParam(pid, pnm, 1.0f, 64.0f, 1.0f, "", 1, 0.5f);
+            case fsBits:    return mpc::floatParam(pid, pnm, 1.0f, 16.0f, 16.0f, "bit", 1);
+            case fsDrvType: return mpc::choiceParam(pid, pnm, {"Soft", "Tape", "Tube", "Fold", "Clip"}, 0);
+            case fsSndDly: case fsSndRev: case fsSndCho: return mpc::floatParam(pid, pnm, 0.0f, 100.0f, 0.0f, "%", 0);
+            case fsTsMode:  return mpc::choiceParam(pid, pnm, {"Off", "On"}, 0);
+            case fsTsBpm:   return mpc::floatParam(pid, pnm, 40.0f, 240.0f, 120.0f, "BPM", 1);
+            case fsTsLoop:  return mpc::choiceParam(pid, pnm, {"Off", "On"}, 1);
+            case fsTsGrain: return mpc::floatParam(pid, pnm, 10.0f, 200.0f, 60.0f, "ms", 0);
+            case fsTsSync:  return mpc::choiceParam(pid, pnm, {"Free", "Bar"}, 1);
+            default: break;
+        }
         if (fs < fsLfo0)
         {
             static const float defF[4] = {80.0f, 400.0f, 2000.0f, 8000.0f};
             const int b = (fs - fsEq0) / 4, f = (fs - fsEq0) % 4;
-            if (f == 0) return mpc::choiceParam(pid, pnm, {"Off", "Peak", "Lo Shelf", "Hi Shelf", "HP", "LP", "BP", "Notch"}, 0);
+            // 0.33: bands ready to use (Lo Shelf, Peak, Peak, Hi Shelf): Gain works at once; flat at 0 dB costs nothing
+            if (f == 0) return mpc::choiceParam(pid, pnm, {"Off", "Peak", "Lo Shelf", "Hi Shelf", "HP", "LP", "BP", "Notch"}, b == 0 ? 2 : b == 3 ? 3 : 1);
             if (f == 1) return logf(20.0f, 20000.0f, defF[b], "Hz", 0);
             if (f == 2) return logf(0.1f, 18.0f, 0.71f, "Q", 2);
             return mpc::floatParam(pid, pnm, -18.0f, 18.0f, 0.0f, "dB", 1);
@@ -1078,7 +1139,8 @@ private:
             case lfDepth: return mpc::floatParam(pid, pnm, -64.0f, 63.0f, 0.0f, "", 1);
             case lfDest:  return mpc::choiceParam(pid, pnm, {"Off", "Pitch", "Level", "Pan", "Cutoff", "Reso", "Drive", "Start",
                                                              "EQ1 Gain", "EQ2 Gain", "EQ3 Gain", "EQ4 Gain", "EQ1 Freq", "EQ2 Freq",
-                                                             "EQ3 Freq", "EQ4 Freq", "Nxt Speed", "Nxt Depth"}, 0);
+                                                             "EQ3 Freq", "EQ4 Freq", "Nxt Speed", "Nxt Depth", "SRR", "Bits",
+                                                             "Dly Send", "Rev Send", "Cho Send"}, 0);
             case lfMode:  return mpc::choiceParam(pid, pnm, {"Free", "Trig", "Hold", "One", "Half"}, 0);
             case lfFade:  return mpc::floatParam(pid, pnm, -64.0f, 63.0f, 0.0f, "", 1);
             case lfSync:  return mpc::choiceParam(pid, pnm, {"Free", "Sync"}, 1);   // 0.31: Sync = Speed on 1, 2, 4 .. 64 (in time)
@@ -2165,6 +2227,7 @@ private:
         return ksSaved;
     }
     const std::string& kitsDir() const { return kitsDir_; }
+    static double bpmFromNameForTest(const std::string& n) { return bpmFromName(n); }
     void browseForTest(const std::string& d) { std::lock_guard<std::mutex> l(stateMutex_); brwRead(d); brwShow(true); }
     void setKitsDirForTest(const std::string& d) { std::lock_guard<std::mutex> l(stateMutex_); kitsDir_ = d; kitNamesBank_ = -1; }
   private:
@@ -2222,6 +2285,7 @@ private:
                 updateWave(now);
                 updateFxDisplay(now);
                 updateRename();
+                updateStretch(now);
                 drainNotify();
             }
             std::this_thread::sleep_for(std::chrono::milliseconds(5));
@@ -2614,6 +2678,74 @@ private:
             lo = std::min(std::max(lo, 0), kGLevels - 1); hi = std::min(std::max(hi, lo), kGLevels - 1);
             setDisplay(col0 + c, 1 + hi * (hi + 1) / 2 + lo, force);
         }
+    }
+    // 0.33: time-stretch helpers: Guess BPM (from the file name, else from the region's length: the number of bars,
+    // 1..16, that puts the tempo nearest 120), and the ratio shown on STRETCH
+    static double bpmFromName(const std::string& name)
+    {
+        const std::string l = tk::lower(name);
+        auto numAt = [&](size_t i, size_t& len) { size_t j = i; while (j < l.size() && std::isdigit((unsigned char)l[j])) ++j; len = j - i; return len ? std::atof(l.substr(i, len).c_str()) : 0.0; };
+        const size_t p = l.find("bpm");
+        if (p != std::string::npos)
+        {
+            size_t e = p; while (e > 0 && (l[e - 1] == ' ' || l[e - 1] == '_' || l[e - 1] == '-')) --e;
+            size_t b = e; while (b > 0 && (std::isdigit((unsigned char)l[b - 1]) || l[b - 1] == '.')) --b;
+            if (b < e) { const double v = std::atof(l.substr(b, e - b).c_str()); if (v >= 40.0 && v <= 240.0) return v; }
+            size_t a = p + 3; while (a < l.size() && (l[a] == ' ' || l[a] == '_' || l[a] == '-')) ++a;
+            size_t len; const double v = numAt(a, len); if (v >= 40.0 && v <= 240.0) return v;
+        }
+        for (size_t i = 0; i < l.size(); ++i)   // a lone number 60..200 ("loop_128_...")
+            if (std::isdigit((unsigned char)l[i]) && (i == 0 || !std::isalnum((unsigned char)l[i - 1])))
+            {
+                size_t len; const double v = numAt(i, len);
+                if (len >= 2 && len <= 3 && (i + len >= l.size() || !std::isalnum((unsigned char)l[i + len])) && v >= 60.0 && v <= 200.0) return v;
+                i += len;
+            }
+        return 0.0;
+    }
+    void updateStretch(std::chrono::steady_clock::time_point now)
+    {
+        if (stateLoaded_.load(std::memory_order_acquire) || !tsBaseline_) { tsBaseline_ = true; pushSync(psTsGuess, psTsGuess); }
+        const int ci = std::min(std::max(curInst_.load(), 0), kInst - 1);
+        if (took(psTsGuess))
+        {
+            const int k = (int)std::lround(get(pidx(pSample, ci)));
+            double bpm = k >= 1 && k <= (int)files_.size() ? bpmFromName(baseName(files_[(size_t)k - 1])) : 0.0;
+            char how[48] = "from the name";
+            if (bpm <= 0.0)
+            {
+                const Sample* sm = published_[ci].load(std::memory_order_acquire);
+                const double sr = sampleRate_.load() > 0.0f ? (double)sampleRate_.load() : 44100.0;
+                if (sm && sm->frames > 0)
+                {
+                    const double len = std::fabs((double)get(pidx(pEnd, ci)) - (double)get(pidx(pStart, ci))) * sm->frames / sr;
+                    double best = 0.0;
+                    for (int bars = 1; bars <= 16; bars *= 2)
+                    {
+                        const double v = 240.0 * bars / std::max(0.05, len);
+                        if (v >= 40.0 && v <= 240.0 && (best == 0.0 || std::fabs(v - 120.0) < std::fabs(best - 120.0))) { best = v; std::snprintf(how, sizeof how, "= %d bar%s", bars, bars > 1 ? "s" : ""); }
+                    }
+                    bpm = best;
+                }
+            }
+            if (bpm > 0.0) { setPlain(fxIdx(fsTsBpm, ci), (float)bpm); notifyHostParameterChanged(fxIdx(fsTsBpm, ci)); }
+            char t[96]; if (bpm > 0.0) std::snprintf(t, sizeof t, "Orig BPM %.1f (%s)", bpm, how); else std::snprintf(t, sizeof t, "no tempo found");
+            { std::lock_guard<std::mutex> l(kitMx_); tsGuessText_ = t; }
+            tsGuessUntil_ = now + std::chrono::seconds(3);
+        }
+        if (now < tsTextAt_) return;
+        tsTextAt_ = now + std::chrono::milliseconds(300);
+        const std::string t = tsInfoText();
+        if (t != tsLastText_) { tsLastText_ = t; tsSeq_ = (tsSeq_ + 1) % 100000; set(kTsInfo, (float)tsSeq_); notifyHostParameterChanged(kTsInfo); }
+    }
+    std::string tsInfoText() const
+    {
+        if (std::chrono::steady_clock::now() < tsGuessUntil_) { std::lock_guard<std::mutex> l(kitMx_); return tsGuessText_; }
+        const int ci = std::min(std::max(curInst_.load(), 0), kInst - 1);
+        if (get(fxIdx(fsTsMode, ci)) < 0.5f) return "Stretch Off: the pad plays at its own speed";
+        const double o = std::max(20.0, (double)get(fxIdx(fsTsBpm, ci)));
+        char b[96]; std::snprintf(b, sizeof b, "Tempo %.1f / Orig %.1f = speed x%.3f", blockTempo_, o, blockTempo_ / o);
+        return b;
     }
     void updateFxDisplay(std::chrono::steady_clock::time_point now)
     {
@@ -3310,6 +3442,27 @@ private:
         vo.env.set(get(pidx(pAttack, k)), get(pidx(pDecay, k)), get(pidx(pSustain, k)), get(pidx(pRelease, k)),
                    get(cidx(cAttack, k)), get(cidx(cDecay, k)), get(cidx(cRelease, k)), sust >= kSusInf - 0.5f ? -1.0f : sust);
         vo.env.reset(); vo.env.noteOn();
+        // 0.33: time-stretch
+        vo.ts = get(fxIdx(fsTsMode, k)) >= 0.5f;
+        if (vo.ts)
+        {
+            vo.tsLoop = get(fxIdx(fsTsLoop, k)) >= 0.5f;
+            for (int v = 0; v < kVoicesPerInst; ++v)   // a new hit replaces the loop that plays
+                if (&voices_[k][v] != &vo && voices_[k][v].active && voices_[k][v].ts && voices_[k][v].stealLeft == 0) voices_[k][v].stealLeft = kStealFrames;
+            double startAt = vo.reverse ? b - 1.0 : a;
+            if (get(fxIdx(fsTsSync, k)) >= 0.5f && blockPpqValid_ && playing_.load(std::memory_order_relaxed))
+            {   // Bar: start where the loop would be if it had started on a bar line
+                const double sr = blockSr_;
+                const double beats = (b - a) / sr * std::max(20.0, (double)get(fxIdx(fsTsBpm, k))) / 60.0;
+                if (beats > 0.25)
+                {
+                    const double ph = std::fmod(std::max(0.0, blockPpq_), beats) / beats;
+                    startAt = vo.reverse ? b - 1.0 - ph * (b - a) : a + ph * (b - a);
+                }
+            }
+            vo.st.start(startAt, (int)(get(fxIdx(fsTsGrain, k)) * 0.001 * blockSr_));
+            vo.pos = startAt;
+        }
     }
 
     // 0.30: effects of each instrument, in control chunks of 16 frames: LFOs, then filter (drive first), EQ, LFO level
@@ -3327,12 +3480,14 @@ private:
             const int ftype = (int)std::lround(get(fxIdx(fsType, k)));
             const float cut = get(fxIdx(fsCut, k)), res = get(fxIdx(fsRes, k)) * 0.01f, drv = get(fxIdx(fsDrive, k)) * 0.01f;
             const bool drvPost = get(fxIdx(fsDrvPos, k)) >= 0.5f;
-            int eqT[4]; float eqF[4], eqQ[4], eqG[4]; bool anyEq = false;
+            const int dtype = (int)std::lround(get(fxIdx(fsDrvType, k)));
+            const float srrV = get(fxIdx(fsSrr, k)), bitsV = get(fxIdx(fsBits, k));
+            const float sndV[3] = { get(fxIdx(fsSndDly, k)) * 0.01f, get(fxIdx(fsSndRev, k)) * 0.01f, get(fxIdx(fsSndCho, k)) * 0.01f };
+            int eqT[4]; float eqF[4], eqQ[4], eqG[4]; bool anyEq = false, eqOn[4] = {};
             for (int b = 0; b < 4; ++b)
             {
                 eqT[b] = (int)std::lround(get(fxIdx(fsEq0 + 4 * b, k)));
                 eqF[b] = get(fxIdx(fsEq0 + 4 * b + 1, k)); eqQ[b] = get(fxIdx(fsEq0 + 4 * b + 2, k)); eqG[b] = get(fxIdx(fsEq0 + 4 * b + 3, k));
-                anyEq |= eqT[b] != tk::eqOff;
             }
             int lw[kNumLfo], lm[kNumLfo], ld[kNumLfo]; double lhz[kNumLfo]; float ldep[kNumLfo], lfad[kNumLfo], lsph[kNumLfo];
             for (int l = 0; l < kNumLfo; ++l)
@@ -3346,7 +3501,16 @@ private:
                 lsph[l] = get(fxIdx(lfoSet(l, lfPhase), k)) / 128.0f;
                 if (lfoTrig_[k][l]) { lfoTrig_[k][l] = false; lfoEver_[k][l] = true; lfo_[k][l].trig(lm[l], lw[l], lsph[l]); }
             }
-            const bool hasFx = ftype != tk::ftOff || anyEq || drv > 0.0f;
+            bool eqMod = false;
+            for (int l = 0; l < kNumLfo; ++l) eqMod |= ld[l] >= ldEq1G && ld[l] <= ldEq4F;
+            for (int b = 0; b < 4; ++b)   // 0.33: a Peak / shelf band at 0 dB is flat: skipped (unless an LFO moves it)
+            {
+                const bool gainType = eqT[b] == tk::eqPeak || eqT[b] == tk::eqLowShelf || eqT[b] == tk::eqHighShelf;
+                eqOn[b] = eqT[b] != tk::eqOff && (!gainType || std::fabs(eqG[b]) > 0.01f || eqMod);
+                anyEq |= eqOn[b];
+            }
+            const bool crushOn = srrV > 1.01f || bitsV < 15.99f;
+            const bool hasFx = ftype != tk::ftOff || anyEq || drv > 0.0f || crushOn;
             if (voiced_[k]) tail_[k] = (int)(sr * 2.5);
             else tail_[k] = std::max(0, tail_[k] - n);
             float mods[kNumLfoDests] = {};
@@ -3359,7 +3523,7 @@ private:
                     if (ld[l] > ldOff && ld[l] < kNumLfoDests) mods[ld[l]] += lfoVal_[k][l];
                 }
                 pitchMod_[k] = std::exp2(mods[ldPitch]);
-                if (tail_[k] == 0 && tailWas_[k]) { filt_[k].clear(); eq_[k].clear(); }
+                if (tail_[k] == 0 && tailWas_[k]) { filt_[k].clear(); eq_[k].clear(); crush_[k].clear(); }
                 meterVal_[k].store(meterVal_[k].load(std::memory_order_relaxed) * meterFall, std::memory_order_relaxed);
                 tailWas_[k] = tail_[k] > 0;
                 if (k == ci) publishLive(k, cut, mods);
@@ -3391,24 +3555,29 @@ private:
                     if (ld[l] == ldNxtDepth) nxtD[nx] += v;
                 }
                 for (int l = 0; l < kNumLfo; ++l) { othSpeed_[k][l] = nxtS[l]; othDepth_[k][l] = nxtD[l]; }
+                if (crushOn || mods[ldSrr] != 0.0f || mods[ldBits] != 0.0f)   // 0.33: SRR / BR before the filter
+                    crush_[k].process(sl + c0, srr + c0, cn, std::min(64.0f, std::max(1.0f, srrV + 32.0f * mods[ldSrr])),
+                                      std::min(16.0f, std::max(1.0f, bitsV + 8.0f * mods[ldBits])));
                 if (ftype != tk::ftOff || drv + mods[ldDrive] > 0.0f)
                 {
                     const float target = std::log2(std::max(cut, 20.0f)) + 5.0f * mods[ldCut];
                     logCut_[k] = filtOn_[k] ? logCut_[k] + (target - logCut_[k]) * 0.3f : target;
                     filtOn_[k] = true;
-                    filt_[k].set(ftype, std::exp2((double)logCut_[k]), res + mods[ldRes], drv + mods[ldDrive], sr, drvPost);
+                    filt_[k].set(ftype, std::exp2((double)logCut_[k]), res + mods[ldRes], drv + mods[ldDrive], sr, drvPost, dtype);
                     filt_[k].process(sl + c0, srr + c0, cn);
                 }
                 else if (filtOn_[k]) { filtOn_[k] = false; filt_[k].set(tk::ftOff, 20000.0, 0.0f, 0.0f, sr); }
                 if (anyEq)
                 {
                     for (int b = 0; b < 4; ++b)
-                        eq_[k].set(b, eqT[b], (double)eqF[b] * std::exp2(3.0 * (double)mods[ldEq1F + b]), (double)eqQ[b],
+                        eq_[k].set(b, eqOn[b] ? eqT[b] : (int)tk::eqOff, (double)eqF[b] * std::exp2(3.0 * (double)mods[ldEq1F + b]), (double)eqQ[b],
                                    std::min(24.0, std::max(-24.0, (double)eqG[b] + 18.0 * (double)mods[ldEq1G + b])), sr);
                     eq_[k].process(sl + c0, srr + c0, cn);
                 }
                 const float pm = std::min(std::max(mods[ldPan], -1.0f), 1.0f);
                 const float pl = levelF * std::min(1.0f, 1.0f - pm), pr = levelF * std::min(1.0f, 1.0f + pm);
+                float sv[3]; bool anySend = false;
+                for (int e = 0; e < 3; ++e) { sv[e] = std::min(1.0f, std::max(0.0f, sndV[e] + mods[ldSndDly + e])); anySend |= sv[e] > 0.0f; }
                 for (int i = c0; i < c0 + cn; ++i)
                 {
                     const float a = sl[i] * rampL_[k][i] * pl, b = srr[i] * rampR_[k][i] * pr;
@@ -3416,11 +3585,45 @@ private:
                     if (tr != tl) tr[i] += b;
                     blockPk = std::max(blockPk, std::max(std::fabs(a), std::fabs(b)));
                 }
+                if (anySend)   // 0.33: sends, after the pad's fader (Mute / Solo / Pan), into the shared effects
+                {
+                    for (int e = 0; e < 3; ++e)
+                        if (sv[e] > 0.0f)
+                            for (int i = c0; i < c0 + cn; ++i) { sendL_[e][i] += sl[i] * rampL_[k][i] * pl * sv[e]; sendR_[e][i] += srr[i] * rampR_[k][i] * pr * sv[e]; }
+                    sendFed_ = true;
+                }
             }
             meterVal_[k].store(std::max(blockPk, meterVal_[k].load(std::memory_order_relaxed) * meterFall), std::memory_order_relaxed);
             pitchMod_[k] = std::exp2(mods[ldPitch]);   // +-1 octave at full depth, for the next block's voices
             if (k == ci) publishLive(k, cut, mods);
         }
+        sendEffects(outL, outR, n);
+    }
+    // 0.33: delay, reverb and chorus on the sends, returned on the main output. Each runs while it has input and
+    // during its tail afterwards (delay 12 s, reverb 15 s, chorus 0.1 s), then stops costing anything.
+    void sendEffects(float* outL, float* outR, int n)
+    {
+        const double sr = blockSr_;
+        if (fxRate_ != sr) { dly_.prepare(sr); rev_.prepare(sr); cho_.prepare(sr); fxRate_ = sr; }
+        for (int e = 0; e < 3; ++e)
+        {
+            bool in = false;
+            for (int i = 0; i < n && !in; ++i) in = sendL_[e][i] != 0.0f || sendR_[e][i] != 0.0f;
+            static const double tailSec[3] = {12.0, 15.0, 0.1};
+            if (in) fxTail_[e] = (int)(tailSec[e] * sr); else fxTail_[e] = std::max(0, fxTail_[e] - n);
+        }
+        if (fxTail_[0] > 0)
+        {
+            const int ti = std::min(std::max((int)std::lround(get(kDlyTime)), 0), 12);
+            const float t = (float)(kDlyBeats[ti] * 60.0 / blockTempo_ * sr);
+            dly_.process(sendL_[0], sendR_[0], outL, outR, n, sr, t, get(kDlyFb) * 0.01f, get(kDlyPing) >= 0.5f, get(kDlyWidth) * 0.01f,
+                         get(kDlyHp), get(kDlyLp), get(kDlyLevel) * 0.01f);
+        }
+        if (fxTail_[1] > 0)
+            rev_.process(sendL_[1], sendR_[1], outL, outR, n, get(kRevSize) * 0.01f, get(kRevPre), get(kRevDamp), get(kRevHp), get(kRevLp), get(kRevLevel) * 0.01f);
+        if (fxTail_[2] > 0)
+            cho_.process(sendL_[2], sendR_[2], outL, outR, n, sr, get(kChoDepth) * 0.01f, get(kChoSpeed), get(kChoWidth) * 0.01f, get(kChoLevel) * 0.01f);
+        if (sendFed_) { for (int e = 0; e < 3; ++e) { std::memset(sendL_[e], 0, sizeof(float) * (size_t)n); std::memset(sendR_[e], 0, sizeof(float) * (size_t)n); } sendFed_ = false; }
     }
     // Speed with Sync on: the nearest of +-1, 2, 4, 8, 16, 32, 64 (0 stays 0), so Speed x Mult is always in time (0.31)
     static float lfoSpeed(float spd, bool sync)
@@ -3460,6 +3663,27 @@ private:
                 float* tr = scrR_[k];
                 const double inc = vo.inc * (double)pitchMod_[k];   // 0.30: LFO -> Pitch (updated once per block)
                 voiced_[k] = true;
+                if (vo.ts)
+                {   // 0.33: time-stretch: the content follows the host tempo, the grains the pitch
+                    const double rate = blockTempo_ / std::max(20.0, (double)get(fxIdx(fsTsBpm, k)));
+                    const int dir = vo.reverse ? -1 : 1;
+                    for (int i = from; i < to; ++i)
+                    {
+                        const float env = vo.env.process();
+                        if (!vo.env.isActive()) { killVoice(vo); break; }
+                        float sl, sr;
+                        if (!vo.st.tick(L, R, s->frames, vo.regStart, vo.regEnd, vo.tsLoop, rate, inc, dir, sl, sr)) { killVoice(vo); break; }
+                        float steal = 1.0f;
+                        if (vo.stealLeft > 0) { steal = (float)vo.stealLeft / (float)kStealFrames; if (--vo.stealLeft == 0) { killVoice(vo); break; } }
+                        const float g = env * vo.gain * steal;
+                        const int ri = i < kMaxBlock ? i : kMaxBlock - 1;
+                        float xl = sl, xr = sr;
+                        if (mono_[k]) xl = xr = 0.5f * (sl + sr);
+                        tl[ri] += xl * g; tr[ri] += xr * g;
+                    }
+                    if (vo.active) vo.pos = vo.st.content;   // the playhead of WAVE / VOL ENV
+                    continue;
+                }
                 for (int i = from; i < to; ++i)
                 {
                     const double remaining = vo.reverse ? (vo.pos - vo.regStart) : (vo.regEnd - vo.pos);
@@ -3490,6 +3714,12 @@ private:
     float scrL_[kInst][kMaxBlock] = {}, scrR_[kInst][kMaxBlock] = {};
     tk::Filter filt_[kInst];
     tk::Eq     eq_[kInst];
+    tk::Crush  crush_[kInst];
+    tk::StereoDelay dly_; tk::FdnReverb rev_; tk::StereoChorus cho_;
+    double fxRate_ = 0.0; int fxTail_[3] = {};
+    bool  wasPlaying_ = false;
+    float sendL_[3][kMaxBlock] = {}, sendR_[3][kMaxBlock] = {};
+    bool  sendFed_ = false;
     tk::Lfo    lfo_[kInst][kNumLfo];
     bool  lfoTrig_[kInst][kNumLfo] = {}, lfoEver_[kInst][kNumLfo] = {}, voiced_[kInst] = {}, tailWas_[kInst] = {}, filtOn_[kInst] = {};
     float lfoVal_[kInst][kNumLfo] = {}, othSpeed_[kInst][kNumLfo] = {}, othDepth_[kInst][kNumLfo] = {}, logCut_[kInst] = {};
@@ -3524,6 +3754,8 @@ private:
     std::vector<std::string> kitPrev_; size_t kitPrevStep_ = 0; std::chrono::steady_clock::time_point kitPrevAt_{};
     std::string editName_, editNameText_; int renSel_ = -1, lastNamePos_ = -1, lastNameChr_ = -1, editSeq_ = 0;
     bool renBaseline_ = false; std::chrono::steady_clock::time_point renInfoUntil_{};
+    bool tsBaseline_ = false; std::chrono::steady_clock::time_point tsGuessUntil_{}, tsTextAt_{};
+    std::string tsGuessText_, tsLastText_; int tsSeq_ = 0;
     enum PageId { pgUnknown = 0, pgOther, pgWave, pgEnv, pgFilter, pgEq, pgLfo1, pgLfo2, pgLfo3, pgMixer };
     std::atomic<int> page_{pgUnknown};
     std::vector<int> notifyQ_; size_t notifyHead_ = 0; std::vector<char> notifyQueued_;
@@ -3611,7 +3843,7 @@ private:
     // kits (0.18)
     int   loadedIdx_[kInst] = {};                       // worker thread: sample index published for each instrument
     std::string kitsDir_;
-    std::mutex  kitMx_;                                 // kitNames_ (read by formatValue on the UI thread)
+    mutable std::mutex kitMx_;                                 // kitNames_ (read by formatValue on the UI thread)
     std::string kitNames_[128], kitBankName_;
     int   kitNamesBank_ = -1;
     bool  kitNamesDirty_ = false;
@@ -3637,7 +3869,7 @@ private:
     // therefore counted as it arrives (parameterChanged, any thread): a press is 0 -> 1; a release does nothing, unless
     // the button stayed on for more than 1.5 s (it is latching: an old skin, a Q-Link, automation), then it counts too.
     // The worker takes the presses with took(); a state load or the first pass only records the count.
-    enum PushSlot { psKitLoad = 0, psKitSave, psLearn, psLearnClr, psUp, psOpen, psLoad, psFav, psClear, psRenKit, psRenBank, kNumPush };
+    enum PushSlot { psKitLoad = 0, psKitSave, psLearn, psLearnClr, psUp, psOpen, psLoad, psFav, psClear, psRenKit, psRenBank, psTsGuess, kNumPush };
     static int pushSlot(int index)
     {
         switch (index)
@@ -3645,7 +3877,7 @@ private:
             case kKitLoad: return psKitLoad; case kKitSave: return psKitSave; case kLearn: return psLearn;
             case kLearnClr: return psLearnClr; case kBrwUp: return psUp; case kBrwOpen: return psOpen;
             case kBrwLoad: return psLoad; case kBrwFav: return psFav; case kBrwClear: return psClear;
-            case kRenKit: return psRenKit; case kRenBank: return psRenBank;
+            case kRenKit: return psRenKit; case kRenBank: return psRenBank; case kTsGuess: return psTsGuess;
             default: return -1;
         }
     }

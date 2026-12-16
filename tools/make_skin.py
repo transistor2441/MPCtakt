@@ -49,7 +49,7 @@ HW = 34                              # x handle width (and height)
 VH = 20                              # y handle height
 WLEVELS, ELEVELS = 28, 24            # must match kWLevels / kELevels in src/MPCtakt.cpp
 EFRAMES = 1 + ELEVELS * (ELEVELS + 1) // 2
-EFH = 72                             # envelope frame height in the PNG (scaled on screen)
+EFH = 152                            # envelope frame height in the PNG (scaled on screen); 0.33: 152 (was 72) for thinner lines
 
 BG = "ff141414"
 ROWBG = "ff1a1a1a"
@@ -216,7 +216,7 @@ def make_pngs(out):
     for hi in range(ELEVELS):
         for lo in range(hi + 1):
             y0 = f * EFH
-            d.rectangle([0, y0 + ypos(hi), COLW - 1, y0 + ypos(lo) + 1], fill=ENVC)
+            d.rectangle([0, y0 + ypos(hi), COLW - 1, y0 + ypos(lo)], fill=ENVC)   # 0.33: 1 px when flat
             f += 1
     env.save(os.path.join(out, "tk_env.png"))
 
@@ -601,7 +601,7 @@ def make_fx_pngs(out):
             for lo in range(hi + 1):
                 y0 = f * h
                 d.rectangle([0, y0 + ypos(lo), 9, y0 + h - 1], fill=(0xd3, 0x11, 0x45, 0x40))
-                d.rectangle([0, y0 + ypos(hi) - 1, 9, y0 + ypos(lo) + 1], fill=(0xff, 0x4a, 0x7a, 0xff))
+                d.rectangle([0, y0 + ypos(hi), 9, y0 + ypos(lo) + 1], fill=(0xff, 0x4a, 0x7a, 0xff))   # 0.33: 2 px when flat
                 f += 1
         im.save(os.path.join(out, "tk_gcol_%s.png" % tag))
         g = Image.new("RGBA", (GCW, h), (0, 0, 0, 0))
@@ -617,19 +617,20 @@ def make_fx_pngs(out):
             d.text((4, max(0, y - 16)), "%+d" % db if db else "0 dB", fill=(0x77, 0x77, 0x7c, 0xff), font=font(12, bold=False))
             db += step
         g.save(os.path.join(out, "tk_gguides_%s.png" % tag))
-    im = Image.new("RGBA", (14, 300 * METER_FRAMES), (0, 0, 0, 0))
+    MH = MX_METER_H
+    im = Image.new("RGBA", (14, MH * METER_FRAMES), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    seg = 300 / (METER_FRAMES - 1)
+    seg = MH / (METER_FRAMES - 1)
     for fr in range(METER_FRAMES):
-        y0 = fr * 300
-        d.rectangle([0, y0, 13, y0 + 299], fill=(0x10, 0x10, 0x12, 0xff))
+        y0 = fr * MH
+        d.rectangle([0, y0, 13, y0 + MH - 1], fill=(0x10, 0x10, 0x12, 0xff))
         for s_ in range(fr):
             db = -48 + 51 * (s_ + 0.5) / (METER_FRAMES - 2)
             col = (0x4c, 0xe0, 0x6a, 0xff) if db < -9 else ((0xff, 0xd3, 0x4a, 0xff) if db < 0 else (0xff, 0x3a, 0x3a, 0xff))
-            yb = y0 + 299 - int(s_ * seg)
+            yb = y0 + MH - 1 - int(s_ * seg)
             d.rectangle([1, yb - int(seg) + 2, 12, yb], fill=col)
     im.save(os.path.join(out, "tk_meter.png"))
-    tr = Image.new("RGBA", (8, 300), (0, 0, 0, 0)); ImageDraw.Draw(tr).rounded_rectangle([2, 0, 5, 299], radius=2, fill=(0x44, 0x44, 0x48, 0xff)); tr.save(os.path.join(out, "tk_ftrack.png"))
+    tr = Image.new("RGBA", (8, MH), (0, 0, 0, 0)); ImageDraw.Draw(tr).rounded_rectangle([2, 0, 5, MH - 1], radius=2, fill=(0x44, 0x44, 0x48, 0xff)); tr.save(os.path.join(out, "tk_ftrack.png"))
     cap = Image.new("RGBA", (44, 18), (0, 0, 0, 0)); dc = ImageDraw.Draw(cap)
     dc.rounded_rectangle([0, 0, 43, 17], radius=4, fill=(0xd8, 0xd8, 0xdc, 0xff)); dc.line([(4, 9), (39, 9)], fill=(0xd3, 0x11, 0x45, 0xff), width=2)
     cap.save(os.path.join(out, "tk_fcap.png"))
@@ -637,12 +638,12 @@ def make_fx_pngs(out):
     dh.line([(0, 11), (67, 11)], fill=(0x44, 0x44, 0x48, 0xff), width=3); dh.line([(34, 5), (34, 17)], fill=(0x66, 0x66, 0x6c, 0xff), width=1)
     ht.save(os.path.join(out, "tk_htrack.png"))
     hc = Image.new("RGBA", (8, 22), (0, 0, 0, 0)); ImageDraw.Draw(hc).rounded_rectangle([0, 1, 7, 20], radius=2, fill=(0xff, 0xd3, 0x4a, 0xff)); hc.save(os.path.join(out, "tk_hcap.png"))
-    for nm, txt, on_col in (("m", "M", (0xff, 0xd3, 0x4a, 0xff)), ("s", "S", (0x4c, 0xe0, 0x6a, 0xff))):
+    for nm, txt, on_col in (("m", "MUTE", (0xff, 0xd3, 0x4a, 0xff)), ("s", "SOLO", (0x4c, 0xe0, 0x6a, 0xff))):
         for on in (False, True):
-            b = Image.new("RGBA", (34, 30), (0, 0, 0, 0)); db_ = ImageDraw.Draw(b)
-            db_.rounded_rectangle([0, 0, 33, 29], radius=5, fill=on_col if on else (0x3a, 0x3a, 0x40, 0xff), outline=(0x88, 0x88, 0x8c, 0xff), width=1)
-            tw = db_.textlength(txt, font=font(18))
-            db_.text(((34 - tw) / 2, 4), txt, fill=(0x10, 0x10, 0x10, 0xff) if on else (0xdd, 0xdd, 0xdd, 0xff), font=font(18))
+            b = Image.new("RGBA", (70, 36), (0, 0, 0, 0)); db_ = ImageDraw.Draw(b)
+            db_.rounded_rectangle([0, 0, 69, 35], radius=6, fill=on_col if on else (0x3a, 0x3a, 0x40, 0xff), outline=(0x88, 0x88, 0x8c, 0xff), width=1)
+            tw = db_.textlength(txt, font=font(17))
+            db_.text(((70 - tw) / 2, 7), txt, fill=(0x10, 0x10, 0x10, 0xff) if on else (0xdd, 0xdd, 0xdd, 0xff), font=font(17))
             b.save(os.path.join(out, "tk_mx_%s%s.png" % (nm, "_on" if on else "")))
     for on in (False, True):   # LFO Sync: a button that says its state
         b = Image.new("RGBA", (190, 58), (0, 0, 0, 0)); dbb = ImageDraw.Draw(b)
@@ -692,7 +693,7 @@ def page_fx(prm, name):
         c += curve(prm, "FC%02d", FGY, FGH, "f")
         c += [image("ruler", "0", rect(GCX, FGY + FGH + 2, GCW, RULH), "tk_ruler.png"),
               xypad("cut mark", prm("H Cut"), FIXED_MID, "tk_cutm.png", rect(GCX - 1, FGY + FGH + 2, GCW + 3, RULH)),
-              label("cut live", "Value", prm("Cut Live"), rect(663, 215, 598, 50), 34.0, "ff4ce06a"),
+              label("cut live", "Value", prm("Cut Live"), rect(GCX, FGY + FGH + RULH + 6, 700, 40), 30.0, "ff4ce06a"),
               image("audio path", "0", rect(23, 560, 1238, 56), "tk_path.png")]
     elif name == "EQ":
         c.append(label("probe", "Value", prm("Probe Q"), rect(1180, 2, 90, 30), 14.0, "00000000"))
@@ -707,35 +708,37 @@ def page_fx(prm, name):
     return c
 
 
-# ---- MIXER (0.32): 16 strips -----------------------------------------------------------------------------------------
+# ---- MIXER (0.32, 0.33): 16 strips -------------------------------------------------------------------------------
 MXW = 80
-MX_METER_Y, MX_METER_H = 70, 300
+MX_METER_Y, MX_METER_H = 70, 200
+
+
+def tiny_knob(name, kind, handle, r):
+    e = entry(name, kind, {"version": 1, "handleName": "Data"}, r)
+    set_(get(e, "handle remapping"), "map", [P({"key": "Data", "value": handle})])
+    set_(get(e, "bounds"), "acceptsHWFocus", "Yes")
+    return e
 
 
 def page_mixer(prm):
     c = [label("probe", "Value", prm("Probe M"), rect(1180, 2, 90, 30), 14.0, "00000000")]
     for k in range(16):
         x, n = k * MXW, "%02d" % (k + 1)
-        c += [image("strip bg %d" % k, "ff1a1a1c" if k % 2 == 0 else "ff202024", rect(x + 1, 36, MXW - 2, 556)),
+        c += [image("strip bg %d" % k, "ff1a1a1c" if k % 2 == 0 else "ff202024", rect(x + 1, 36, MXW - 2, 520)),
               label("name %d" % k, "Value", prm("Pad Name " + n), rect(x + 4, 38, MXW - 6, 28), 15.0, "ffffffff"),
               strip("meter %d" % k, "tk_meter.png", METER_FRAMES, prm("Meter " + n), rect(x + 8, MX_METER_Y, 14, MX_METER_H)),
               image("fader track %d" % k, "0", rect(x + 44, MX_METER_Y, 8, MX_METER_H), "tk_ftrack.png"),
               xypad("fader %d" % k, FIXED_MID, prm("Level " + n), "tk_fcap.png", rect(x + 26, MX_METER_Y - 9, 44, MX_METER_H + 18)),
-              label("level %d" % k, "Value", prm("Level " + n), rect(x + 4, 376, MXW - 6, 24), 16.0, "ffbdbdbd"),
-              image("pan track %d" % k, "0", rect(x + 6, 408, 68, 22), "tk_htrack.png"),
-              xypad("pan %d" % k, prm("Pan " + n), FIXED_MID, "tk_hcap.png", rect(x + 6, 408, 68, 22)),
-              image("gain track %d" % k, "0", rect(x + 6, 440, 68, 22), "tk_htrack.png"),
-              xypad("gain %d" % k, prm("Gain " + n), FIXED_MID, "tk_hcap.png", rect(x + 6, 440, 68, 22)),
-              label("gain v %d" % k, "Value", prm("Gain " + n), rect(x + 4, 462, MXW - 6, 22), 14.0, "ffbdbdbd"),
+              label("level %d" % k, "Value", prm("Level " + n), rect(x + 4, 276, MXW - 6, 22), 15.0, "ffbdbdbd"),
+              tiny_knob("pan %d" % k, "knobTinyBi", prm("Pan " + n), rect(x + 2, 302, 76, 66)),
+              tiny_knob("gain %d" % k, "knobTinyBi", prm("Gain " + n), rect(x + 2, 372, 76, 66)),
               entry("mute %d" % k, "Button", {"version": 2, "onImage": "tk_mx_m_on.png", "offImage": "tk_mx_m.png", "buttonId": 1,
                                              "numButtonsInGroup": 1, "handleName": prm("Mute " + n), "gestureBehaviour": "Instant"},
-                    rect(x + 4, 490, 34, 30)),
+                    rect(x + 5, 442, 70, 36)),
               entry("solo %d" % k, "Button", {"version": 2, "onImage": "tk_mx_s_on.png", "offImage": "tk_mx_s.png", "buttonId": 1,
                                              "numButtonsInGroup": 1, "handleName": prm("Solo " + n), "gestureBehaviour": "Instant"},
-                    rect(x + 42, 490, 34, 30)),
-              image("out track %d" % k, "0", rect(x + 6, 530, 68, 22), "tk_htrack.png"),
-              xypad("out %d" % k, prm("Out " + n), FIXED_MID, "tk_hcap.png", rect(x + 6, 530, 68, 22)),
-              label("out v %d" % k, "Value", prm("Out " + n), rect(x + 4, 554, MXW - 6, 24), 15.0, "ffbdbdbd")]
+                    rect(x + 5, 482, 70, 36)),
+              label("out v %d" % k, "Value", prm("Out " + n), rect(x + 4, 524, MXW - 6, 28), 17.0, "ffffffff")]
     return c
 
 
@@ -856,18 +859,15 @@ def post032(tui, tabs, prm, done):
                 rects.append("%d 244 %d 300" % (13 + b * 315, 304))
             set_(t, "qlinkBoundsData", rects)
             done.append("EQ small knobs")
-        elif name.startswith("LFO "):
-            for e in comps:
-                cd = get(e, "componentData")
-                if get(cd, "name").endswith(" Sync") and get(cd, "type") == "radio2":
-                    set_(cd, "type", "Button")
-                    set_(cd, "data", P({"version": 2, "onImage": "tk_sync_on.png", "offImage": "tk_sync.png", "buttonId": 1,
-                                        "numButtonsInGroup": 1, "handleName": "Data", "gestureBehaviour": "Instant"}))
         elif name == "MIXER":
             add = page_mixer(prm)
             comps.extend(P(add))
-            set_(t, "qlinkBoundsData", ["%d 34 320 560" % (320 * b) for b in range(4)])
+            set_(t, "qlinkBoundsData", ["%d 34 320 524" % (320 * b) for b in range(4)])
             done.append("MIXER +%d" % len(add))
+        elif name in ("STRETCH", "SENDS"):
+            comps.append(P(label("inst", "Value", prm("Inst Name"), rect(GX, 0, 700, 33), 26.0, "ffffffff")))
+            if name == "STRETCH":
+                comps.append(P(label("ts info", "Value", prm("TS Info"), rect(40, 350, 1200, 50), 32.0, "ff4ce06a")))
         elif name == "KITS":
             for e in comps:
                 if get(get(e, "componentData"), "name") == "kit name":
@@ -875,6 +875,99 @@ def post032(tui, tabs, prm, done):
             comps.append(P(label("edit name", "Value", prm("Edit Name"), rect(40, 530, 1200, 50), 34.0, "ff4ce06a")))
         if name not in ("WAVE", "VOL ENV", "FILTER", "EQ", "LFO 1", "LFO 2", "LFO 3", "MIXER"):
             comps.append(P(label("probe o", "Value", prm("Probe O"), rect(1180, 2, 90, 30), 14.0, "00000000")))
+
+
+TINY = {"Focus": "0 0 76 66", "Knob": "15 0 46 46", "Value": "0 46 76 20"}
+
+
+def make_tiny_knobs(out):
+    for src in ("knob_uni.png", "knob_bi.png"):
+        im = Image.open(os.path.join(out, src))
+        n = im.height // im.width
+        w = im.width
+        sm = Image.new("RGBA", (46, 46 * n), (0, 0, 0, 0))
+        for f in range(n):
+            sm.paste(im.crop((0, f * w, w, (f + 1) * w)).resize((46, 46), Image.LANCZOS), (0, f * 46))
+        sm.save(os.path.join(out, src.replace(".png", "_t.png")))
+
+
+def switch_png(out, name, top, big, w, h, lit):
+    """a two-state button that says what it does (0.33)"""
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle([1, 1, w - 2, h - 2], radius=12, fill=ACC if lit else (0x3a, 0x3a, 0x40, 0xff),
+                        outline=(0xff, 0xff, 0xff, 0xff) if lit else (0x8a, 0x8a, 0x92, 0xff), width=3)
+    if top:
+        ft = font(15, bold=False); tw = d.textlength(top, font=ft)
+        d.text(((w - tw) / 2, 6), top, fill=(0xee, 0xee, 0xee, 0xff) if lit else (0xaa, 0xaa, 0xb0, 0xff), font=ft)
+    fb = font(24 if len(big) <= 9 else 19); tw = d.textlength(big, font=fb)
+    d.text(((w - tw) / 2, (26 if top else (h - 28) / 2)), big, fill=(0xff, 0xff, 0xff, 0xff), font=fb)
+    im.save(os.path.join(out, name))
+
+
+def post033(tui, tabs, prm, pinfo, done):
+    """tiny knobs for the mixer; every remaining two-state switch becomes a button with its words inside"""
+    defs = get(get(get(tui, "pageData"), "componentDefinitions"), "localComponentDefinitions")
+    for key in ("knobBi", "knobUni"):
+        tkey = key.replace("knob", "knobTiny")
+        if any(get(d, "key") == tkey for d in defs):
+            continue
+        d = copy.deepcopy(next(x for x in defs if get(x, "key") == key))
+        set_(d, "key", tkey)
+        keep = []
+        for e in get(get(d, "value"), "componentsData"):
+            cd = get(e, "componentData"); t = get(cd, "type"); data = get(cd, "data")
+            if t == "Focus":
+                set_(get(e, "bounds"), "bounds", TINY["Focus"])
+            elif t == "Knob":
+                set_(get(e, "bounds"), "bounds", TINY["Knob"]); set_(data, "filmStrip", get(data, "filmStrip").replace(".png", "_t.png"))
+            elif t == "Label":
+                if get(data, "type") == "Name":
+                    continue
+                set_(get(e, "bounds"), "bounds", TINY["Value"])
+                set_(get(get(data, "textStyle"), "font"), "height", 15.0)
+                set_(get(data, "textStyle"), "justification", "centred")
+            keep.append(e)
+        set_(get(d, "value"), "componentsData", keep)
+        defs.append(d)
+    images = {}
+    n = 0
+    converted = set()
+    for t in tabs:
+        for e in get(get(t, "componentDefinition"), "componentsData"):
+            cd = get(e, "componentData")
+            if get(cd, "type") not in ("toggle", "radio2"):
+                continue
+            try:
+                h = get(get(get(e, "handle remapping"), "map")[0], "value")
+            except (KeyError, IndexError):
+                continue
+            if not h.startswith("Parameter "):
+                continue
+            p = pinfo.get(int(h.split()[1]))
+            if not p or len(p.get("choices") or []) != 2:
+                continue
+            nm, ch = p["name"], p["choices"]
+            slug = nm.lower().replace(" ", "_")
+            b = get(get(e, "bounds"), "bounds").split()
+            w, hh = min(int(b[2]) - 24, 230), min(int(b[3]) - 24, 72)
+            off, on = "tk_sw_%s.png" % slug, "tk_sw_%s_on.png" % slug
+            if ch[0] in ("Off", "Free"):   # on / off: the name, lit when on ("L1 Sync" -> SYNC)
+                word = nm.split()[-1] if nm[:1] == "L" and nm[1:2].isdigit() else nm
+                images[off] = ("", word.upper(), w, hh, False); images[on] = ("", word.upper(), w, hh, True)
+            else:                # two choices: the name small, the value large
+                images[off] = (nm, ch[0].upper(), w, hh, False); images[on] = (nm, ch[1].upper(), w, hh, True)
+            set_(cd, "type", "Button")
+            set_(cd, "data", P({"version": 2, "onImage": on, "offImage": off, "buttonId": 1, "numButtonsInGroup": 1,
+                                "handleName": "Data", "gestureBehaviour": "Instant"}))
+            n += 1
+            converted.add(get(cd, "name"))
+    # the segment captions of the converted switches go (the words are in the button now)
+    for t in tabs:
+        comps = get(get(t, "componentDefinition"), "componentsData")
+        comps[:] = [e for e in comps if not any(get(get(e, "componentData"), "name").startswith(c + " seg ") for c in converted)]
+    done.append("text switches %d" % n)
+    return images
 
 
 def fix_qlinks(path, tabs, prm):
@@ -968,7 +1061,7 @@ def main():
         # 0.28: action buttons are plain push buttons: an image Button (no switch look) whose handle is wrapped in
         # ResetOnGestureEnd (back to off when the finger lifts); the plugin acts on the press (see PushBtn in
         # MPCtakt.cpp). 0.29: red while the finger is down (gestureBehaviour Hold), grey again when it lifts.
-        push_names = ("Load Kit", "Save Kit", "MIDI Learn", "Clear Learn", "Up", "Open", "Load", "Fav", "Clear", "Rename Kit", "Rename Bank")
+        push_names = ("Load Kit", "Save Kit", "MIDI Learn", "Clear Learn", "Up", "Open", "Load", "Fav", "Clear", "Rename Kit", "Rename Bank", "Guess BPM")
         push = {prm(n): n for n in push_names}
         buttons = {}
         npush = 0
@@ -1017,9 +1110,13 @@ def main():
             if not any(get(e, "key") == key for e in reps):
                 reps.append(P({"key": key, "value": values}))
         post032(tui, tabs, prm, done)
+        sw_images = post033(tui, tabs, prm, {pp["index"]: pp for pp in params}, done)
         with open(tui_path, "w", encoding="utf-8") as f:
             f.write(dump(tui) + "\n")
         make_small_knobs(tmp)
+        make_tiny_knobs(tmp)
+        for img, (top, big, w, h, lit) in sw_images.items():
+            switch_png(tmp, img, top, big, w, h, lit)
         make_pngs(tmp)
         make_fx_pngs(tmp)
         for img, (text, w, h, on) in buttons.items():

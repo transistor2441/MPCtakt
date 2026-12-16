@@ -40,12 +40,13 @@ struct Rig
 };
 static mpc::MidiEvent noteOn(int n, int v, int off = 0) { mpc::MidiEvent e; e.sampleOffset = off; e.data[0] = 0x90; e.data[1] = (uint8_t)n; e.data[2] = (uint8_t)v; e.size = 3; return e; }
 static mpc::MidiEvent noteOff(int n, int off = 0) { mpc::MidiEvent e; e.sampleOffset = off; e.data[0] = 0x80; e.data[1] = (uint8_t)n; e.data[2] = 0; e.size = 3; return e; }
+static double MPCtaktBpmFromName(const std::string& n) { return MPCtakt::bpmFromNameForTest(n); }
 static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600)); }
 
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 2374, "2374 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 2580, "2580 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -954,6 +955,62 @@ int main()
         CHECK(r.finite() && r.peak(0, 4410) > 0.05f, "Drive works with the filter Off");
     }
 
+    {   // 0.33: SRR / BR, drive characters, send effects
+        Rig r; settle();
+        auto rmsR = [](const Rig& r, size_t a, size_t b) { double e = 0; size_t c = 0; for (size_t i = a; i < b && i < r.L.size(); ++i, ++c) e += (double)r.L[i] * r.L[i]; return c ? std::sqrt(e / c) : 0.0; };
+        r.clear(); r.run(8820, { noteOn(1, 120) }); const double dry = rmsR(r, 0, 8820); r.clear(); r.run(44100 * 2);
+        r.setP("fbits02", 2.0f); r.setP("fsrr02", 20.0f);
+        r.clear(); r.run(8820, { noteOn(1, 120) });
+        std::vector<float> crushed(r.L.begin(), r.L.begin() + 8820);
+        int steps = 0; for (int i = 1; i < 8820; ++i) steps += crushed[i] != crushed[i - 1];
+        CHECK(r.finite() && steps < 8820 / 10 && rmsR(r, 0, 8820) > dry * 0.3, "SRR 20 and 2 bits: the sound holds steps (%d changes in 8820 samples)", steps);
+        r.setP("fbits02", 16.0f); r.setP("fsrr02", 1.0f); r.clear(); r.run(44100 * 2);
+        bool dOk = true;
+        for (int t = 0; t < 5; ++t) { r.setP("fdtyp02", (float)t); r.setP("fdrv02", 90.0f); r.clear(); r.run(8820, { noteOn(1, 127) }); dOk = dOk && r.finite() && r.peak(0, 8820) > 0.05f && r.peak(0, 8820) <= 1.0f; r.clear(); r.run(44100); }
+        CHECK(dOk, "the 5 drive characters (Soft, Tape, Tube, Fold, Clip) sound and stay finite");
+        r.setP("fdrv02", 0.0f);
+        // delay: a short hit, then echoes after the hit has ended
+        r.setP("sus02", 0.0f); r.setP("dec02", 30.0f); r.setP("sdly02", 100.0f); r.setP("dlytime", 8.0f); r.setP("dlyfb", 50.0f);
+        r.clear(); r.run(44100 * 2, { noteOn(1, 127) });
+        const double echo = rmsR(r, 21800, 24500);   // 1/4 at 120 BPM = 0.5 s
+        r.setP("sdly02", 0.0f); r.clear(); r.run(44100 * 14);
+        r.clear(); r.run(44100 * 2, { noteOn(1, 127) });
+        const double noEcho = rmsR(r, 21800, 24500);
+        CHECK(echo > 0.001 && echo > noEcho * 5.0, "Delay send: echo 0.5 s later (%.4f, without send %.5f)", echo, noEcho);
+        r.setP("srev02", 100.0f); r.clear(); r.run(44100 * 2, { noteOn(1, 127) });
+        const double tailR = rmsR(r, 44100, 66150);
+        r.setP("srev02", 0.0f); r.setP("scho02", 100.0f); r.clear(); r.run(44100 * 16);
+        r.clear(); r.run(8820, { noteOn(1, 127) });
+        CHECK(tailR > 1e-4 && r.finite(), "Reverb send: a tail 1 s after a 30 ms hit (%.5f); Chorus send plays", tailR);
+    }
+
+    {   // 0.33: time-stretch
+        Rig r; settle();
+        auto G = [&](const char* id) { return r.p.get(r.idx(id)); };
+        // pad 15 (long pad): stretch on, orig 60 BPM, host 120 -> the content runs twice as fast as the clock
+        r.setP("hold", 0.0f); r.setP("curInst", 15.0f); r.setP("tsmode15", 1.0f); r.setP("tsbpm15", 60.0f); r.setP("tsloop15", 0.0f); r.setP("tssync15", 0.0f);
+        r.setP("sus15", 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        r.bpm = 120.0; r.ppqValid = true;
+        r.clear(); r.run(4410 * 4, { noteOn(14, 120) });   // 0.4 s
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        const float wp = G("wplay");
+        CHECK(r.finite() && r.peak(0, 4410 * 4) > 0.01f, "a stretched pad plays (peak %.3f)", r.peak(0, 4410 * 4));
+        // unit check of the stretcher: content speed and pitch are independent
+        {
+            const int N = 44100 * 2; std::vector<float> x(N); for (int i = 0; i < N; ++i) x[i] = (float)std::sin(2 * M_PI * 440.0 * i / 44100.0);
+            tk::Stretch st; st.start(0.0, 2646);
+            std::vector<float> y; float a, b;
+            for (int i = 0; i < 22050; ++i) { if (!st.tick(x.data(), x.data(), N, 0.0, N, false, 2.0, 1.0, 1, a, b)) break; y.push_back(a); }
+            int zc = 0; for (size_t i = 1; i < y.size(); ++i) zc += (y[i - 1] < 0) != (y[i] < 0);
+            const double f = zc / 2.0 / (y.size() / 44100.0);
+            CHECK(std::fabs(st.content - 44100.0) < 200.0 && std::fabs(f - 440.0) < 15.0, "stretcher: x2 speed covers 1 s of file in 0.5 s (%.0f), pitch stays 440 Hz (%.0f)", st.content, f);
+        }
+        std::string sp; (void)wp; (void)sp;
+        CHECK(std::fabs(MPCtaktBpmFromName("VTS1 Soothsayer Kit 138 BPM Voc FX.wav") - 138.0) < 0.01 && std::fabs(MPCtaktBpmFromName("loop_128_drums.wav") - 128.0) < 0.01 && MPCtaktBpmFromName("Kick 01.wav") == 0.0,
+              "Orig BPM from file names (138 BPM, loop_128_)");
+        r.ppqValid = false;
+    }
+
     { Rig r; settle();   // CPU 0.30: 16 instruments x 4 voices, each with Ladder + 4 EQ bands + 2 LFOs on cutoff / pan
       for (int k = 0; k < 16; ++k)
       {
@@ -961,6 +1018,7 @@ int main()
           S("smp", 15.0f); S("sus", 1.0f); S("fty", 7.0f); S("fcut", 1200.0f); S("fres", 50.0f); S("fdrv", 30.0f);
           for (int b = 1; b <= 4; ++b) { char f[8]; std::snprintf(f, sizeof f, "eq%dty", b); S(f, 1.0f); std::snprintf(f, sizeof f, "eq%dgn", b); S(f, 3.0f); }
           S("l1dst", 4.0f); S("l1dep", 40.0f); S("l2dst", 3.0f); S("l2dep", 30.0f); S("l2wav", 1.0f);
+          S("sdly", 30.0f); S("srev", 30.0f); S("scho", 30.0f); S("fsrr", 4.0f); S("fbits", 10.0f);   // 0.33
       }
       settle();
       std::vector<mpc::MidiEvent> ev; for (int v = 0; v < 4; ++v) for (int k = 0; k < 16; ++k) ev.push_back(noteOn(k, 100, v));
@@ -970,6 +1028,16 @@ int main()
       double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
       double per = ms / 300.0, budget = 128.0 / 44100.0 * 1000.0;
       CHECK(r.finite() && per < budget * 0.5, "64 voices with every effect on: %.3f ms per 128-frame block = %.1f%% of the budget (desktop CPU)", per, 100 * per / budget); }
+
+    { Rig r; settle();   // CPU 0.33: 16 stretched loops at once
+      for (int k = 0; k < 16; ++k) { char id[24]; std::snprintf(id, sizeof id, "smp%02d", k + 1); r.setP(id, 15.0f); std::snprintf(id, sizeof id, "tsmode%02d", k + 1); r.setP(id, 1.0f); std::snprintf(id, sizeof id, "tsbpm%02d", k + 1); r.setP(id, 97.0f); std::snprintf(id, sizeof id, "sus%02d", k + 1); r.setP(id, 1.0f); }
+      settle();
+      std::vector<mpc::MidiEvent> ev; for (int k = 0; k < 16; ++k) ev.push_back(noteOn(k, 100));
+      r.run(128, ev);
+      auto t0 = std::chrono::steady_clock::now();
+      for (int i = 0; i < 300; ++i) r.run(128);
+      double per = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() / 300.0, budget = 128.0 / 44100.0 * 1000.0;
+      CHECK(r.finite() && per < budget * 0.5, "16 stretched loops: %.3f ms per 128-frame block = %.1f%% of the budget (desktop CPU)", per, 100 * per / budget); }
 
     { Rig r; settle();   // CPU: 16 x 4 voices of the long pad
       for (int k = 0; k < 16; ++k) { r.setP((std::string("smp") + (k < 9 ? "0" : "") + std::to_string(k + 1)).c_str(), 15.0f); r.setP((std::string("sus") + (k < 9 ? "0" : "") + std::to_string(k + 1)).c_str(), 1.0f); }

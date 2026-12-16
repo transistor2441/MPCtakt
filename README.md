@@ -83,6 +83,29 @@ file was loaded from) and the drives (`/media/*` on the MPC, `/Volumes/*` on a M
 - **BROWSE**: Browse is the only control of the page that takes the data wheel; **Clear** (in place of Open) leaves
   the current pad without sample. Cur Inst shows `-` when its pad has no sample. Page BROWSE 2 removed (its code stays).
 
+## 0.33
+- **Effects**:
+  - per pad, page SENDS (FX key): **Dly Send, Rev Send, Cho Send** (after the pad's fader), **SRR** (1..64, keep one
+    sample in n) and **Bits** (16..1), before the filter, as on the Digitakt;
+  - FILTER: **Drv Type** Soft, Tape, Tube (asymmetric), Fold (sine wavefolder), Clip;
+  - shared effects on the main output, pages DLY CHO and REVERB (MIX key): a tempo-synced stereo **delay** (1/32 to
+    1 bar, feedback, ping-pong, width, HP / LP in the loop, level), an 8-line FDN **reverb** (size, pre-delay, damping,
+    HP, LP, level), a stereo **chorus** (depth, speed, width, level). Each runs while it gets a send and during its tail.
+  - LFO destinations SRR, Bits, Dly Send, Rev Send, Cho Send.
+- **Time-stretch**, page STRETCH (PAD key), per pad: Stretch On, Orig BPM, TS Loop, TS Sync (Bar: a hit starts the loop
+  where it would be had it started on a bar line), Grain (10..200 ms), Guess BPM (from the file name, "138 BPM" /
+  "loop_128_", else from the region's length in 1..16 bars), and the speed ratio shown live. WSOLA-style grains: the
+  content follows the host tempo, Pitch stays independent. Loops stop with the transport (and when the pad is hit
+  again). `src/tk_stretch.h`.
+- **Buttons with words**: every two-state control is a button that says what it does (REVERSE, MUTE, SOLO, SYNC...;
+  two-choice settings show their value, e.g. Mode ONE SHOT / GATE). Mono on EDIT too.
+- **MIXER**: Pan and Gain as small knobs, Out as text, larger MUTE / SOLO stacked, shorter meter and fader.
+- **EQ**: bands start as Lo Shelf, Peak, Peak, Hi Shelf (Gain works at once; a band at 0 dB costs nothing). Before,
+  they started Off, so Gain changed nothing, on the curve or in the sound.
+- Thinner lines on the VOL ENV / WAVE envelope and on the FILTER / EQ curves.
+- MUTE and SOLO pages removed (on MIXER now). 2580 parameters.
+- To do after validation: the MIDI CC map for the new settings.
+
 ## 0.32
 - **MIXER** (first page of MIX): 16 strips, pad 1 on the left: name, live meter (-48..+3 dB, after the effects, falling
   ~35 dB/s), Level fader, Pan, Gain, Mute / Solo buttons, Out. Faders and sliders are touch surfaces bound to the pads'

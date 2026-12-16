@@ -61,8 +61,7 @@
         },
         {
           "param": "Mono",
-          "widget": "knob",
-          "overlay": "menu"
+          "widget": "switch"
         },
         {
           "param": "Choke",
@@ -199,6 +198,41 @@
       ]
     },
     {
+      "name": "STRETCH",
+      "key": "PAD",
+      "controls": [
+        {
+          "param": "Stretch",
+          "widget": "switch"
+        },
+        {
+          "param": "Orig BPM",
+          "widget": "knob"
+        },
+        {
+          "param": "TS Loop",
+          "widget": "switch"
+        },
+        {
+          "param": "TS Sync",
+          "widget": "switch"
+        },
+        {
+          "param": "Grain",
+          "widget": "knob"
+        },
+        {
+          "param": "Guess BPM",
+          "widget": "switch"
+        },
+        {
+          "param": "Cur Pad",
+          "widget": "knob"
+        },
+        "empty"
+      ]
+    },
+    {
       "name": "FILTER",
       "key": "FX",
       "controls": [
@@ -227,7 +261,11 @@
           "param": "Drv Pos",
           "widget": "switch"
         },
-        "empty",
+        {
+          "param": "Drv Type",
+          "widget": "knob",
+          "overlay": "menu"
+        },
         "empty"
       ]
     },
@@ -456,6 +494,38 @@
       ]
     },
     {
+      "name": "SENDS",
+      "key": "FX",
+      "controls": [
+        {
+          "param": "Dly Send",
+          "widget": "knob"
+        },
+        {
+          "param": "Rev Send",
+          "widget": "knob"
+        },
+        {
+          "param": "Cho Send",
+          "widget": "knob"
+        },
+        {
+          "param": "Cur Pad",
+          "widget": "knob"
+        },
+        {
+          "param": "SRR",
+          "widget": "knob"
+        },
+        {
+          "param": "Bits",
+          "widget": "knob"
+        },
+        "empty",
+        "empty"
+      ]
+    },
+    {
       "name": "BROWSE",
       "key": "BROWSE",
       "controls": [
@@ -592,6 +662,90 @@
         "empty",
         "empty",
         "empty",
+        "empty",
+        "empty"
+      ]
+    },
+    {
+      "name": "DLY CHO",
+      "key": "MIX",
+      "controls": [
+        {
+          "param": "Dly Time",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Dly Fdbk",
+          "widget": "knob"
+        },
+        {
+          "param": "Dly Ping",
+          "widget": "switch"
+        },
+        {
+          "param": "Dly Level",
+          "widget": "knob"
+        },
+        {
+          "param": "Dly HP",
+          "widget": "knob"
+        },
+        {
+          "param": "Dly LP",
+          "widget": "knob"
+        },
+        {
+          "param": "Dly Width",
+          "widget": "knob"
+        },
+        "empty",
+        {
+          "param": "Cho Depth",
+          "widget": "knob"
+        },
+        {
+          "param": "Cho Speed",
+          "widget": "knob"
+        },
+        {
+          "param": "Cho Width",
+          "widget": "knob"
+        },
+        {
+          "param": "Cho Level",
+          "widget": "knob"
+        }
+      ]
+    },
+    {
+      "name": "REVERB",
+      "key": "MIX",
+      "controls": [
+        {
+          "param": "Rev Size",
+          "widget": "knob"
+        },
+        {
+          "param": "Rev Pre",
+          "widget": "knob"
+        },
+        {
+          "param": "Rev Damp",
+          "widget": "knob"
+        },
+        {
+          "param": "Rev Level",
+          "widget": "knob"
+        },
+        {
+          "param": "Rev HP",
+          "widget": "knob"
+        },
+        {
+          "param": "Rev LP",
+          "widget": "knob"
+        },
         "empty",
         "empty"
       ]
@@ -873,178 +1027,6 @@
         {
           "param": "Gain 04",
           "widget": "knob"
-        }
-      ]
-    },
-    {
-      "name": "MUTE",
-      "key": "MIX",
-      "controls": [
-        {
-          "param": "Mute 13",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Mute 14",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Mute 15",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Mute 16",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Mute 09",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Mute 10",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Mute 11",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Mute 12",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Mute 05",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Mute 06",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Mute 07",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Mute 08",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Mute 01",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Mute 02",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Mute 03",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Mute 04",
-          "widget": "knob",
-          "overlay": "menu"
-        }
-      ]
-    },
-    {
-      "name": "SOLO",
-      "key": "MIX",
-      "controls": [
-        {
-          "param": "Solo 13",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Solo 14",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Solo 15",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Solo 16",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Solo 09",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Solo 10",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Solo 11",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Solo 12",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Solo 05",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Solo 06",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Solo 07",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Solo 08",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Solo 01",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Solo 02",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Solo 03",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Solo 04",
-          "widget": "knob",
-          "overlay": "menu"
         }
       ]
     },
