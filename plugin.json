@@ -10,7 +10,7 @@
   "category": "Synth",
   "file32": "VST/mpctakt-arm32.so",
   "file64": "VST/mpctakt-arm64.so",
-  "description": "MPCtakt 0.31: 16-instrument drum sampler for MPC with filter, 4-band EQ and 3 LFOs per pad, sample browser and preview, MPC program (.xpm) import, kits (Program Change / Bank Select), MIDI CC and Learn, waveform and envelope pages, 16 buses (MPCtakt Out), Start/End, ADSR, choke, mute/solo.",
+  "description": "MPCtakt 0.32: 16-instrument drum sampler for MPC with filter, 4-band EQ and 3 LFOs per pad, sample browser and preview, MPC program (.xpm) import, kits (Program Change / Bank Select), MIDI CC and Learn, waveform and envelope pages, 16 buses (MPCtakt Out), Start/End, ADSR, choke, mute/solo.",
   "author": "transistor2441",
   "url": "",
   "license": "MIT"

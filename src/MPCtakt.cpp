@@ -200,7 +200,8 @@ enum FxSet {
     fsType = 0, fsCut, fsRes, fsDrive,                                       // filter
     fsEq0 = 4,                                                              // band b: fsEq0 + 4b + (type, freq, width, gain)
     fsLfo0 = 20,                                                            // LFO l: fsLfo0 + 9l + (wave, speed, mult, depth, dest, mode, fade, phase, sync)
-    kNumFx = 20 + 3 * 9 };                                                  // 0.31: 3 LFOs, Sync
+    fsDrvPos = 47,                                                          // 0.32: Drive before / after the filter
+    kNumFx = 48 };                                                          // 0.31: 3 LFOs, Sync
 enum LfoField { lfWave = 0, lfSpeed, lfMult, lfDepth, lfDest, lfMode, lfFade, lfPhase, lfSync, kNumLfoFields };
 constexpr int kNumLfo = 3;
 inline int lfoSet(int l, int f) { return fsLfo0 + kNumLfoFields * l + f; }
@@ -221,7 +222,25 @@ constexpr int kLfoLive0  = kLfoY0 + kNumLfo;                 // 3: text: destina
 constexpr int kProbeF    = kLfoLive0 + kNumLfo;              // FILTER page opened
 constexpr int kProbeQ    = kProbeF + 1;                      // EQ
 constexpr int kProbeL0   = kProbeQ + 1;                      // 3: LFO pages
-constexpr int kNumParams = kProbeL0 + kNumLfo;
+// 0.32: FILTER / EQ curves (columns on the frequency ruler), mixer meters, page probes, kit / bank renaming
+constexpr int kGCols     = 90;                               // columns of a curve (10 px each, 900 px = the ruler)
+constexpr int kGLevels   = 24;                               // heights per column
+constexpr int kGFrames   = 1 + kGLevels * (kGLevels + 1) / 2; // frame 0 = nothing, then (lo, hi) pairs (like VOL ENV)
+constexpr int kFCol0     = kProbeL0 + kNumLfo;               // FILTER curve
+constexpr int kQCol0     = kFCol0 + kGCols;                  // EQ curve
+constexpr int kMeter0    = kQCol0 + kGCols;                  // 16: mixer meters (frame 0..kMeterFrames-1)
+constexpr int kMeterFrames = 32;
+constexpr int kProbeO    = kMeter0 + kInst;                  // every page without a picture
+constexpr int kProbeM    = kProbeO + 1;                      // MIXER
+constexpr int kNamePos   = kProbeM + 1;                      // KITS: renaming, cursor 1..24
+constexpr int kNameChr   = kNamePos + 1;                     // character under the cursor
+constexpr int kRenKit    = kNameChr + 1;                     // push: give the name to the selected kit
+constexpr int kRenBank   = kRenKit + 1;                      // push: give the name to the selected bank
+constexpr int kEditName  = kRenBank + 1;                     // text: the name being edited
+constexpr int kNumParams = kEditName + 1;
+const char kNameChars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.";
+constexpr int kNumNameChars = (int)sizeof(kNameChars) - 1;
+constexpr int kNameLen = 24;
 constexpr double kPrevMaxSec = 30.0;                        // preview: the first 30 s of a file
 constexpr int kNoParam   = -1;
 enum KitState { ksNone = 0, ksLoaded, ksSaved, ksEmpty, ksBadFile, ksMissing, ksNoFolder, ksWriteErr };
@@ -533,6 +552,16 @@ public:
             disp(mpc::intParam("probef", "Probe F", 0, 1, 0));
             disp(mpc::intParam("probeq", "Probe Q", 0, 1, 0));
             for (int l = 0; l < kNumLfo; ++l) { char id[16], nm[16]; std::snprintf(id, sizeof id, "probel%d", l + 1); std::snprintf(nm, sizeof nm, "Probe L%d", l + 1); disp(mpc::intParam(id, nm, 0, 1, 0)); }
+            for (int c = 0; c < kGCols; ++c) { char id[16], nm[16]; std::snprintf(id, sizeof id, "fc%02d", c); std::snprintf(nm, sizeof nm, "FC%02d", c); disp(mpc::intParam(id, nm, 0, kGFrames - 1, 0)); }
+            for (int c = 0; c < kGCols; ++c) { char id[16], nm[16]; std::snprintf(id, sizeof id, "qc%02d", c); std::snprintf(nm, sizeof nm, "QC%02d", c); disp(mpc::intParam(id, nm, 0, kGFrames - 1, 0)); }
+            for (int i = 0; i < kInst; ++i) { char id[16], nm[16]; std::snprintf(id, sizeof id, "meter%02d", i + 1); std::snprintf(nm, sizeof nm, "Meter %02d", i + 1); disp(mpc::intParam(id, nm, 0, kMeterFrames - 1, 0)); }
+            disp(mpc::intParam("probeo", "Probe O", 0, 1, 0));
+            disp(mpc::intParam("probem", "Probe M", 0, 1, 0));
+            { mpc::Param q = mpc::intParam("namepos", "Name Pos", 1, kNameLen, 1); q.automatable = false; addParam(q); }
+            { mpc::Param q = mpc::intParam("namechr", "Name Chr", 0, kNumNameChars - 1, 0); q.automatable = false; addParam(q); }
+            { mpc::Param q = mpc::boolParam("renkit", "Rename Kit", false); q.automatable = false; addParam(q); }
+            { mpc::Param q = mpc::boolParam("renbank", "Rename Bank", false); q.automatable = false; addParam(q); }
+            disp(mpc::intParam("editname", "Edit Name", 0, 100000, 0));
             for (bool& a : touchArmed_) a = true;
             for (auto& m : ccMap_) m.store(kNoParam);
         }
@@ -682,7 +711,18 @@ public:
     bool formatValue(int index, float plain, std::string& out) override
     {
         if (index == kProbeF || index == kProbeQ || (index >= kProbeL0 && index < kProbeL0 + kNumLfo))
-        { fxPageOpened_.store(true, std::memory_order_release); probeAsks_.fetch_add(1, std::memory_order_relaxed); out = " "; return true; }
+        {
+            page_.store(index == kProbeF ? pgFilter : index == kProbeQ ? pgEq : pgLfo1 + (index - kProbeL0), std::memory_order_release);
+            fxPageOpened_.store(true, std::memory_order_release); probeAsks_.fetch_add(1, std::memory_order_relaxed); out = " "; return true;
+        }
+        if (index == kProbeO || index == kProbeM)   // 0.32: which page is shown (the MPC asks these texts when a page opens)
+        {
+            page_.store(index == kProbeM ? pgMixer : pgOther, std::memory_order_release);
+            if (index == kProbeM) fxPageOpened_.store(true, std::memory_order_release);
+            out = " "; return true;
+        }
+        if (index == kEditName) { std::lock_guard<std::mutex> l(kitMx_); out = editNameText_; return true; }
+        if (index == kNameChr) { const int c = std::min(std::max((int)std::lround(plain), 0), kNumNameChars - 1); out = c == 0 ? std::string("(space)") : std::string(1, kNameChars[c]); return true; }
         if (index == kCutLive) { out = liveCutText(); return true; }
         if (index >= kLfoLive0 && index < kLfoLive0 + kNumLfo) { out = liveLfoText(index - kLfoLive0); return true; }
         if (index >= kFxBase && index < kIcFType)   // 0.31: Speed with Sync on shows the speed in use
@@ -698,7 +738,7 @@ public:
                 out = b; return true;
             }
         }
-        if (index == kProbeW || index == kProbeE) { pageOpened_.store(true, std::memory_order_release); probeAsks_.fetch_add(1, std::memory_order_relaxed); out = " "; return true; }
+        if (index == kProbeW || index == kProbeE) { page_.store(index == kProbeW ? pgWave : pgEnv, std::memory_order_release); pageOpened_.store(true, std::memory_order_release); probeAsks_.fetch_add(1, std::memory_order_relaxed); out = " "; return true; }
         if (index == kKitProg)
         {
             const int k = std::min(std::max((int)std::lround(plain), 1), 128);
@@ -741,8 +781,8 @@ public:
         if (index == kKitName)
         {
             const int v = (int)std::lround(plain), b = v / 129, k = std::min(std::max(v % 129, 1), 128);
-            std::string nm; { std::lock_guard<std::mutex> l(kitMx_); if (b == kitNamesBank_) nm = kitNames_[k - 1]; }
-            char t[96]; std::snprintf(t, sizeof t, "Bank %03d  -  %03d  %s", b, k, nm.empty() ? "(empty)" : nm.substr(0, 40).c_str());
+            std::string nm, bn; { std::lock_guard<std::mutex> l(kitMx_); if (b == kitNamesBank_) { nm = kitNames_[k - 1]; bn = kitBankName_; } }
+            char t[128]; std::snprintf(t, sizeof t, "Bank %03d%s%s  -  %03d  %s", b, bn.empty() ? "" : " ", bn.substr(0, 24).c_str(), k, nm.empty() ? "(empty)" : nm.substr(0, 40).c_str());
             out = t; return true;
         }
         if (index == kKitBank) { char b[16]; std::snprintf(b, sizeof b, "Bank %03d", (int)std::lround(plain)); out = b; return true; }
@@ -1003,7 +1043,8 @@ private:
         static const char* eid[4] = {"ty", "fq", "wd", "gn"}, *enm[4] = {"Type", "Freq", "Width", "Gain"};
         static const char* lid[9] = {"wav", "spd", "mul", "dep", "dst", "mod", "fad", "sph", "syn"};
         static const char* lnm[9] = {"Wave", "Speed", "Mult", "Depth", "Dest", "Mode", "Fade", "Phase", "Sync"};
-        if (fs < fsEq0) { std::snprintf(id, 16, "%s", fid[fs]); std::snprintf(nm, 16, "%s", fnm[fs]); }
+        if (fs == fsDrvPos) { std::snprintf(id, 16, "fdpos"); std::snprintf(nm, 16, "Drv Pos"); }
+        else if (fs < fsEq0) { std::snprintf(id, 16, "%s", fid[fs]); std::snprintf(nm, 16, "%s", fnm[fs]); }
         else if (fs < fsLfo0) { const int b = (fs - fsEq0) / 4, f = (fs - fsEq0) % 4; std::snprintf(id, 16, "eq%d%s", b + 1, eid[f]); std::snprintf(nm, 16, "EQ%d %s", b + 1, enm[f]); }
         else { const int l = (fs - fsLfo0) / kNumLfoFields, f = (fs - fsLfo0) % kNumLfoFields; std::snprintf(id, 16, "l%d%s", l + 1, lid[f]); std::snprintf(nm, 16, "L%d %s", l + 1, lnm[f]); }
     }
@@ -1018,6 +1059,7 @@ private:
         if (fs == fsCut)   return logf(20.0f, 20000.0f, 20000.0f, "Hz", 0);
         if (fs == fsRes)   return mpc::floatParam(pid, pnm, 0.0f, 100.0f, 0.0f, "%", 0);
         if (fs == fsDrive) return mpc::floatParam(pid, pnm, 0.0f, 100.0f, 0.0f, "%", 0);
+        if (fs == fsDrvPos) return mpc::choiceParam(pid, pnm, {"Pre", "Post"}, 1);
         if (fs < fsLfo0)
         {
             static const float defF[4] = {80.0f, 400.0f, 2000.0f, 8000.0f};
@@ -1159,7 +1201,7 @@ private:
     // data wheel) moves one line per step and plays the file once it rests. Load puts the file into Cur Inst; with Pad
     // Load On, the next pad hit after a new selection loads the file into that pad instead of playing (then the pad plays
     // normally). Favourites, recent folders and the last folder are kept in Content/browser.json.
-    static bool isWav(const std::string& n) { return tk::isAudioFile(n) || isXpm(n); }   // 0.24: every format; 0.27: MPC programs
+    static bool isWav(const std::string& n) { return tk::isAudioFile(n) || isXpm(n) || tk::extOf(n) == "json"; }   // 0.24: every format; 0.27: MPC programs; 0.32: kits
     static bool isXpm(const std::string& n) { return tk::extOf(n) == "xpm"; }
     static std::string baseName(const std::string& p) { const size_t k = p.find_last_of('/'); return k == std::string::npos ? p : p.substr(k + 1); }
     static std::string parentOf(const std::string& p) { const size_t k = p.find_last_of('/'); return (k == std::string::npos || k == 0) ? std::string() : p.substr(0, k); }
@@ -1191,6 +1233,7 @@ private:
         if (dir.empty())   // the drives (and the samples folder)
         {
             v.push_back({"Samples (MPCtakt)", samplesDir_, true, 2});
+        if (!kitsDir_.empty()) v.push_back({"Kits (MPCtakt)", kitsDir_, true, 2});   // 0.32
             for (const std::string& d : drives()) v.push_back({baseName(d), d, true, 2});
         }
         else
@@ -1306,6 +1349,19 @@ private:
             brwShow(false);
             return;
         }
+        if (tk::extOf(e.name) == "json")   // 0.32: a kit: its name, and its pads' samples played in pad order
+        {
+            std::vector<std::string> smp = kitSamples(e.path);
+            int n = 0; for (const auto& f : smp) n += !f.empty();
+            { std::lock_guard<std::mutex> l(brwMx_); char b[96]; std::snprintf(b, sizeof b, smp.empty() ? "not an MPCtakt kit" : "kit: %d pads, Load = load the kit", n); brwInfo_ = b; }
+            padLoadArmed_.store(false);
+            kitPrev_.clear(); kitPrevStep_ = 0;
+            if (get(kAutoPrev) >= 0.5f) for (const auto& f : smp) if (!f.empty()) kitPrev_.push_back(f);
+            kitPrevAt_ = std::chrono::steady_clock::now();
+            brwShow(false);
+            return;
+        }
+        kitPrev_.clear();
         std::string info;
         Sample* s = loadFile(e.path, kPrevMaxSec, &info);
         { std::lock_guard<std::mutex> l(brwMx_); brwInfo_ = s ? info : std::string("cannot read this file"); }
@@ -1340,6 +1396,14 @@ private:
     void brwLoadInto(int inst)
     {
         BrwEntry e; if (!brwSelected(e) || e.dir) return;
+        if (tk::extOf(e.name) == "json")   // 0.32: load the kit; inside the kits folder Kit Bank / Kit Prog follow it
+        {
+            kitPrev_.clear();
+            const KitState st = loadKitFile(e.path);
+            { std::lock_guard<std::mutex> l(brwMx_); brwInfo_ = st == ksBadFile ? "not an MPCtakt kit" : st == ksMissing ? "kit loaded, samples missing" : "kit loaded"; }
+            brwShow(false);
+            return;
+        }
         if (isXpm(e.name))   // 0.27: the whole program becomes the kit (pads A01..A16)
         {
             int nf = 0, nt = 0;
@@ -1397,6 +1461,7 @@ private:
             { std::lock_guard<std::mutex> l(brwMx_); char t[48]; std::snprintf(t, sizeof t, "pad %02d cleared", ci + 1); brwInfo_ = t; }
             brwShow(false);
         }
+        stepKitPreview(now);
         // Pad Load: a pad hit posted by the audio thread
         const int pl = padLoadHit_.exchange(-1);
         if (pl >= 0) brwLoadInto(pl);
@@ -1662,13 +1727,123 @@ private:
     }
     void refreshKitNames(int bank)
     {
-        const std::string dir = kitsDir_ + "/" + tk::bankFolder(bank);
+        const std::string dir = bankDir(bank);
         std::string names[128];
         for (int k = 1; k <= 128; ++k) { std::string nm; if (!tk::findKitFile(dir, k, &nm).empty()) names[k - 1] = nm.empty() ? std::string("(kit)") : nm; }
+        std::string bn; tk::findBankFolder(kitsDir_, bank, &bn);
         std::lock_guard<std::mutex> l(kitMx_);
         for (int k = 0; k < 128; ++k) kitNames_[k] = names[k];
-        kitNamesBank_ = bank; kitNamesDirty_ = true;
+        kitNamesBank_ = bank; kitNamesDirty_ = true; kitBankName_ = bn;
     }
+
+    // ---- 0.32: renaming a kit / a bank with two knobs (the MPC has no text entry for plugins) -------------------
+    // Name Pos moves the cursor, Name Chr changes the character under it; Rename Kit / Rename Bank give the name.
+    void updateEditText()
+    {
+        std::string t = "Name:  ";
+        const int pos = lastNamePos_ < 1 ? 1 : lastNamePos_;
+        int last = (int)editName_.size(); while (last > 0 && editName_[(size_t)last - 1] == ' ') --last;
+        last = std::max(last, pos);
+        for (int i = 0; i < last; ++i)
+        {
+            const char c = editName_[(size_t)i];
+            if (i + 1 == pos) { t += '['; t += c == ' ' ? '_' : c; t += ']'; } else t += c;
+        }
+        { std::lock_guard<std::mutex> l(kitMx_); editNameText_ = t; }
+        editSeq_ = (editSeq_ + 1) % 100000; set(kEditName, (float)editSeq_); notifyHostParameterChanged(kEditName);
+    }
+    static int charIndex(char c) { for (int i = 0; i < kNumNameChars; ++i) if (kNameChars[i] == c) return i; return 0; }
+    std::string trimmedName() const
+    {
+        std::string n = editName_;
+        while (!n.empty() && n.back() == ' ') n.pop_back();
+        while (!n.empty() && n.front() == ' ') n.erase(n.begin());
+        return n;
+    }
+    void setRenameInfo(const char* msg)
+    {
+        { std::lock_guard<std::mutex> l(kitMx_); editNameText_ = msg; }
+        editSeq_ = (editSeq_ + 1) % 100000; set(kEditName, (float)editSeq_); notifyHostParameterChanged(kEditName);
+        renInfoUntil_ = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    }
+    void updateRename()
+    {
+        if (stateLoaded_.load(std::memory_order_acquire) || !renBaseline_) { renBaseline_ = true; pushSync(psRenKit, psRenBank); }
+        const int bank = (int)std::lround(get(kKitBank)), prog = (int)std::lround(get(kKitProg));
+        const int sel = (bank << 8) | prog;
+        if (sel != renSel_)
+        {   // another kit selected: its name becomes the name being edited, cursor at the start
+            renSel_ = sel;
+            std::string nm; tk::findKitFile(bankDir(bank), prog, &nm);
+            if (nm.empty()) { char b[16]; std::snprintf(b, sizeof b, "Kit %03d", prog); nm = b; }
+            editName_.assign((size_t)kNameLen, ' ');
+            for (size_t i = 0; i < nm.size() && i < (size_t)kNameLen; ++i) editName_[i] = kNameChars[charIndex(nm[i])] == nm[i] ? nm[i] : '_';
+            lastNamePos_ = -1;
+            set(kNamePos, 1.0f); notifyHostParameterChanged(kNamePos);
+        }
+        const int pos = std::min(std::max((int)std::lround(get(kNamePos)), 1), kNameLen);
+        const int chr = std::min(std::max((int)std::lround(get(kNameChr)), 0), kNumNameChars - 1);
+        if (pos != lastNamePos_)
+        {
+            lastNamePos_ = pos;
+            lastNameChr_ = charIndex(editName_[(size_t)pos - 1]);
+            set(kNameChr, (float)lastNameChr_); notifyHostParameterChanged(kNameChr);
+            updateEditText();
+        }
+        else if (chr != lastNameChr_)
+        {
+            lastNameChr_ = chr; editName_[(size_t)pos - 1] = kNameChars[chr];
+            updateEditText();
+        }
+        else if (renInfoUntil_.time_since_epoch().count() != 0 && std::chrono::steady_clock::now() >= renInfoUntil_)
+        { renInfoUntil_ = {}; updateEditText(); }
+        if (took(psRenKit)) renameKit(bank, prog);
+        if (took(psRenBank)) renameBank(bank);
+    }
+  public:
+    bool renameKit(int bank, int prog)
+    {
+        const std::string dir = bankDir(bank);
+        const std::string file = tk::findKitFile(dir, prog);
+        if (file.empty()) { setRenameInfo("no kit in this slot: Save Kit first"); return false; }
+        const std::string name = tk::safeName(trimmedName());
+        char f[96]; std::snprintf(f, sizeof f, "%03d %s.json", prog, name.c_str());
+        std::string text;
+        if (tk::readFile(dir + "/" + file, text))
+        {   // the "name" inside the file too
+            const size_t k = text.find("\"name\":");
+            if (k != std::string::npos)
+            {
+                const size_t q0 = text.find('"', k + 7);
+                size_t q1 = q0 == std::string::npos ? q0 : q0 + 1;
+                while (q1 != std::string::npos && q1 < text.size() && text[q1] != '"') q1 += text[q1] == '\\' ? 2 : 1;
+                if (q0 != std::string::npos && q1 < text.size()) text = text.substr(0, q0) + tk::jsonQuote(name) + text.substr(q1 + 1);
+            }
+            if (!tk::writeFile(dir + "/" + f, text)) { setRenameInfo("cannot write the kit"); return false; }
+            if (std::string(f) != file) std::remove((dir + "/" + file).c_str());
+        }
+        else { setRenameInfo("cannot read the kit"); return false; }
+        refreshKitNames(bank);
+        set(kKitName, (float)(bank * 129 + prog)); notifyHostParameterChanged(kKitName); notifyHostParameterChanged(kKitProg);
+        setRenameInfo("kit renamed");
+        return true;
+    }
+    bool renameBank(int bank)
+    {
+        tk::makeDir(kitsDir_);
+        const std::string cur = tk::findBankFolder(kitsDir_, bank);
+        const std::string name = trimmedName();
+        const std::string target = tk::bankFolder(bank) + (name.empty() ? std::string() : " " + tk::safeName(name));
+        bool ok;
+        if (cur.empty()) ok = tk::makeDir(kitsDir_ + "/" + target);
+        else ok = cur == target || std::rename((kitsDir_ + "/" + cur).c_str(), (kitsDir_ + "/" + target).c_str()) == 0;
+        if (!ok) { setRenameInfo("cannot rename the bank"); return false; }
+        refreshKitNames(bank);
+        notifyHostParameterChanged(kKitName); notifyHostParameterChanged(kKitBank);
+        setRenameInfo("bank renamed");
+        return true;
+    }
+  private:
     void setKitState(KitState st, int prog = 0) { kitStateProg_.store(prog); set(kKitState, (float)st); notifyHostParameterChanged(kKitState); }
     bool notifying() const { const int m = (int)std::lround(get(kSync)); return m == 1 || m == 3; }
 
@@ -1710,7 +1885,15 @@ private:
         // Load Kit / Save Kit: every change of the button counts (pressed or released, on / off): the MPC's toggle
         // buttons do not always take back a value the plugin resets, so a press is never lost (0.18.1).
         lastBtn_[0] = btnLoad; lastBtn_[1] = btnSave;
-        if (took(psKitLoad)) { selPending_ = false; lastSel_ = (bank << 8) | prog; loadKit(bank, prog); }
+        if (took(psKitLoad))   // 0.32: Load Kit opens the bank's folder in the browser (BROWSE shows the kits; Load loads)
+        {
+            const std::string d = tk::findBankFolder(kitsDir_, bank).empty() ? kitsDir_ : bankDir(bank);
+            tk::makeDir(kitsDir_);
+            const std::string file = tk::findKitFile(bankDir(bank), prog);
+            brwGo(d, file.empty() ? std::string() : bankDir(bank) + "/" + file);
+            { std::lock_guard<std::mutex> l(brwMx_); brwInfo_ = "kits: choose one, Load = load the kit"; }
+            brwShow(false);
+        }
         if (took(psKitSave)) saveKit(bank, prog);
         // Auto Load: turning Kit Prog / Kit Bank loads that kit once the knob rests for 0.4 s
         const int sel = (bank << 8) | prog;
@@ -1727,7 +1910,7 @@ private:
     // switch together. Voices already playing finish with their old sample (hot swap). Worker thread (or tests).
     KitState loadKit(int bank, int prog)
     {
-        const std::string dir = kitsDir_ + "/" + tk::bankFolder(bank);
+        const std::string dir = bankDir(bank);
         const std::string file = tk::findKitFile(dir, prog);
         if (file.empty()) { clearKit(); setKitState(ksEmpty, prog); return ksEmpty; }   // 0.22: an empty slot = empty instruments
         std::string text; tk::Json j;
@@ -1888,10 +2071,69 @@ private:
 
     // Save the 16 instruments as kit (bank, prog): overwrites the kit in that slot (its old file is kept as .bak),
     // or creates "NNN Kit NNN.json".
+    // 0.32: the samples of a kit file, pad by pad (full paths, "" when none / not found)
+    std::vector<std::string> kitSamples(const std::string& path)
+    {
+        std::vector<std::string> out;
+        std::string text; tk::Json j;
+        if (!tk::readFile(path, text) || !tk::JsonReader(text).parse(j) || j.t != tk::Json::T::Obj) return out;
+        const tk::Json* ins = j.get("instruments");
+        if (!ins || ins->t != tk::Json::T::Arr) return out;
+        for (const tk::Json& o : ins->a)
+        {
+            std::string f = o.t == tk::Json::T::Obj ? o.str("sample") : std::string();
+            if (!f.empty() && f[0] != '/') f = samplesDir_ + "/" + f;
+            out.push_back(f);
+        }
+        return out;
+    }
+    KitState loadKitFile(const std::string& path)
+    {
+        std::string text; tk::Json j;
+        if (!tk::readFile(path, text) || !tk::JsonReader(text).parse(j) || j.t != tk::Json::T::Obj) { setKitState(ksBadFile, 0); return ksBadFile; }
+        const tk::Json* ins = j.get("instruments");
+        if (!ins || ins->t != tk::Json::T::Arr) { setKitState(ksBadFile, 0); return ksBadFile; }
+        // a kit of the kits folder ("<kits>/Bank 007 .../012 Name.json"): Kit Bank / Kit Prog point at it
+        int bank = -1, prog = -1;
+        if (path.compare(0, kitsDir_.size() + 1, kitsDir_ + "/") == 0)
+        {
+            const std::string rest = path.substr(kitsDir_.size() + 1), dirn = rest.substr(0, rest.find('/')), file = baseName(path);
+            if (dirn.size() >= 8 && dirn.compare(0, 5, "Bank ") == 0) bank = std::atoi(dirn.substr(5, 3).c_str());
+            if (!file.empty() && std::isdigit((unsigned char)file[0])) prog = std::atoi(file.c_str());
+        }
+        int p = prog >= 1 && prog <= 128 ? prog : 0;
+        if (bank >= 0 && bank < 128 && p > 0)
+        {
+            set(kKitBank, (float)bank); set(kKitProg, (float)p); notifyHostParameterChanged(kKitBank); notifyHostParameterChanged(kKitProg);
+            lastSel_ = (bank << 8) | p; selPending_ = false;
+            if (bank != kitNamesBank_) refreshKitNames(bank);
+        }
+        return applyKit(ins, baseName(path), p);
+    }
+    // worker: the kit preview plays its pads' samples one after the other (0.35 s apart)
+    void stepKitPreview(std::chrono::steady_clock::time_point now)
+    {
+        if (kitPrev_.empty() || now < kitPrevAt_) return;
+        if (kitPrevStep_ >= kitPrev_.size()) { kitPrev_.clear(); return; }
+        const std::string f = kitPrev_[kitPrevStep_++];
+        kitPrevAt_ = now + std::chrono::milliseconds(350);
+        if (Sample* s = loadFile(f, 2.0, nullptr))
+        {
+            s->refs.fetch_add(1);
+            retired_.push_back({s, now});
+            if (Sample* old = prevNew_.exchange(s)) old->refs.fetch_sub(1);
+        }
+    }
+    // 0.32: the folder of a bank (renamed or not)
+    std::string bankDir(int bank) const
+    {
+        const std::string f = tk::findBankFolder(kitsDir_, bank);
+        return kitsDir_ + "/" + (f.empty() ? tk::bankFolder(bank) : f);
+    }
     KitState saveKit(int bank, int prog)
     {
         tk::makeDir(kitsDir_);
-        const std::string dir = kitsDir_ + "/" + tk::bankFolder(bank);
+        const std::string dir = bankDir(bank);
         if (!tk::makeDir(dir)) { setKitState(ksNoFolder, prog); return ksNoFolder; }
         std::string name;
         std::string file = tk::findKitFile(dir, prog, &name);
@@ -1979,6 +2221,8 @@ private:
                 syncEditor(now, lastRefresh, lastDisplay, lastProxy, displayPending);
                 updateWave(now);
                 updateFxDisplay(now);
+                updateRename();
+                drainNotify();
             }
             std::this_thread::sleep_for(std::chrono::milliseconds(5));
         }
@@ -2279,14 +2523,34 @@ private:
         const float n = getNormalised(index), eps = forceFlip_ ? 1e-6f : 2e-6f;
         const float base = (float)std::round(n * 1e5f) / 1e5f;   // remove an earlier hair
         values_hair(index, base + (base > 0.5f ? -eps : eps));
-        notifyHostParameterChanged(index);
+        queueNotify(index);
+    }
+    // 0.32: display notifications are queued and sent at most kNotifyPerPass per worker pass (5 ms), so opening a page
+    // with hundreds of picture columns no longer sends them all at once (audible crackles during playback).
+    static constexpr int kNotifyPerPass = 24;
+    void queueNotify(int index)
+    {
+        if (index < 0 || index >= kNumParams) return;
+        if (notifyQueued_.empty()) notifyQueued_.assign((size_t)kNumParams, 0);
+        if (notifyQueued_[(size_t)index]) return;
+        notifyQueued_[(size_t)index] = 1; notifyQ_.push_back(index);
+    }
+    void drainNotify()
+    {
+        int sent = 0;
+        while (notifyHead_ < notifyQ_.size() && sent < kNotifyPerPass)
+        {
+            const int i = notifyQ_[notifyHead_++];
+            notifyQueued_[(size_t)i] = 0; notifyHostParameterChanged(i); ++sent;
+        }
+        if (notifyHead_ >= notifyQ_.size()) { notifyQ_.clear(); notifyHead_ = 0; }
     }
     void values_hair(int index, float norm) { setNormalised(index, std::min(1.0f, std::max(0.0f, norm))); }
     // force: report the value again with a hair of change; else write it when it changed
     void setDisplay(int index, double v, bool force)
     {
         const float f = (float)v;
-        if (std::fabs(get(index) - f) > 1e-5f) { set(index, f); notifyHostParameterChanged(index); }
+        if (std::fabs(get(index) - f) > 1e-5f) { set(index, f); queueNotify(index); }
         else if (force) nudgeAndNotify(index);
     }
     void setHandle(int index, double x, bool force) { setDisplay(index, std::min(1.0, std::max(0.0, x)), force); }
@@ -2332,6 +2596,25 @@ private:
         }
         return b;
     }
+    // a curve over the 20 Hz..20 kHz ruler: column c covers the line from the middle with its left neighbour to the
+    // middle with its right one (frame = (lo, hi) pair, as on VOL ENV)
+    template <typename F> void drawCurve(int col0, F db, double top, double bot, bool force)
+    {
+        double y[kGCols];
+        for (int c = 0; c < kGCols; ++c)
+        {
+            const double f = 20.0 * std::pow(1000.0, (c + 0.5) / kGCols);
+            const double v = std::min(top, std::max(bot, db(f)));
+            y[c] = (v - bot) / (top - bot) * (kGLevels - 1);
+        }
+        for (int c = 0; c < kGCols; ++c)
+        {
+            const double a = c > 0 ? 0.5 * (y[c - 1] + y[c]) : y[c], b = c + 1 < kGCols ? 0.5 * (y[c] + y[c + 1]) : y[c];
+            int lo = (int)std::lround(std::min({a, b, y[c]})), hi = (int)std::lround(std::max({a, b, y[c]}));
+            lo = std::min(std::max(lo, 0), kGLevels - 1); hi = std::min(std::max(hi, lo), kGLevels - 1);
+            setDisplay(col0 + c, 1 + hi * (hi + 1) / 2 + lo, force);
+        }
+    }
     void updateFxDisplay(std::chrono::steady_clock::time_point now)
     {
         if (stateLoaded_.load(std::memory_order_acquire)) return;
@@ -2339,9 +2622,43 @@ private:
         if (fxPageOpened_.exchange(false, std::memory_order_acq_rel))
         { force = true; fxFlipAt_[0] = now + std::chrono::milliseconds(250); fxFlipAt_[1] = now + std::chrono::milliseconds(900); }
         for (auto& t : fxFlipAt_) if (t.time_since_epoch().count() != 0 && now >= t) { t = {}; force = true; }
-        if (now >= fxResend_) { force = true; fxResend_ = now + std::chrono::seconds(3); }
+        const int pg = page_.load(std::memory_order_acquire);
+        const bool onFx = pg >= pgFilter && pg <= pgMixer;
+        if (now >= fxResend_) { if (onFx) force = true; fxResend_ = now + std::chrono::seconds(3); }
         if (force) forceFlip_ = !forceFlip_;
         const int ci = std::min(std::max(curInst_.load(), 0), kInst - 1);
+        // 0.32: curves and meters, only for the page shown (about 15 times a second)
+        if (force || now >= fxCurveAt_)
+        {
+            fxCurveAt_ = now + std::chrono::milliseconds(66);
+            const bool freshC = liveInst_.load(std::memory_order_acquire) == ci;
+            const double sr = sampleRate_.load() > 0.0f ? (double)sampleRate_.load() : 44100.0;
+            if (pg == pgFilter || pg == pgUnknown)
+            {
+                const int ft = (int)std::lround(get(fxIdx(fsType, ci)));
+                const double fcut = freshC ? (double)liveCut_.load() : (double)get(fxIdx(fsCut, ci));
+                const float rs = freshC ? liveRes_.load() : get(fxIdx(fsRes, ci)) * 0.01f;
+                drawCurve(kFCol0, [&](double f) { return ft == tk::ftOff ? 0.0 : tk::Filter::responseDb(ft, fcut, rs, f, sr); }, 24.0, -36.0, force);
+            }
+            if (pg == pgEq || pg == pgUnknown)
+            {
+                for (int b = 0; b < 4; ++b)
+                {
+                    const float mf = freshC ? liveMod_[ldEq1F + b].load() : 0.0f, mg = freshC ? liveMod_[ldEq1G + b].load() : 0.0f;
+                    eqView_.set(b, (int)std::lround(get(fxIdx(fsEq0 + 4 * b, ci))), (double)get(fxIdx(fsEq0 + 4 * b + 1, ci)) * std::exp2(3.0 * mf),
+                                (double)get(fxIdx(fsEq0 + 4 * b + 2, ci)), std::min(24.0, std::max(-24.0, (double)get(fxIdx(fsEq0 + 4 * b + 3, ci)) + 18.0 * mg)), sr);
+                }
+                drawCurve(kQCol0, [&](double f) { return eqView_.responseDb(f, sr); }, 18.0, -18.0, force);
+            }
+            if (pg == pgMixer || pg == pgUnknown)
+                for (int k = 0; k < kInst; ++k)
+                {
+                    const float pk = meterVal_[k].load(std::memory_order_relaxed);
+                    const double db = pk > 1e-6f ? 20.0 * std::log10((double)pk) : -120.0;
+                    const int fr = db <= -48.0 ? 0 : std::min(kMeterFrames - 1, 1 + (int)((db + 48.0) / 51.0 * (kMeterFrames - 2)));
+                    setDisplay(kMeter0 + k, fr, force && pg == pgMixer);
+                }
+        }
         setDisplay(kIcFType, std::lround(get(fxIdx(fsType, ci))), force);
         for (int b = 0; b < 4; ++b) setDisplay(kIcEq0 + b, std::lround(get(fxIdx(fsEq0 + 4 * b, ci))), force);
         for (int l = 0; l < kNumLfo; ++l) setDisplay(kIcWave0 + l, std::lround(get(fxIdx(lfoSet(l, lfWave), ci))), force);
@@ -2422,7 +2739,12 @@ private:
             if (redraw == 1 || redraw == 3) { flipAt_[0] = now + std::chrono::milliseconds(250); flipAt_[1] = now + std::chrono::milliseconds(900); }
             if (redraw == 2) flipAt_[0] = now + std::chrono::milliseconds(500);
         }
-        if (now >= nextResend_) { force = true; nextResend_ = now + std::chrono::seconds(3); }
+        if (now >= nextResend_)   // 0.32: only while WAVE / VOL ENV is the page shown (or not known yet)
+        {
+            const int pg = page_.load(std::memory_order_acquire);
+            if (pg == pgUnknown || pg == pgWave || pg == pgEnv) force = true;
+            nextResend_ = now + std::chrono::seconds(3);
+        }
         if (force) forceFlip_ = !forceFlip_;
         if (flip) { flipping_ = true; flipUntil_ = now + std::chrono::milliseconds(100); }
 
@@ -2998,11 +3320,13 @@ private:
         const double barSec = 240.0 / blockTempo_;
         static const int multOf[12] = {1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048};
         const int ci = std::min(std::max(curInst_.load(std::memory_order_relaxed), 0), kInst - 1);
+        const float meterFall = (float)std::exp(-(double)n / (0.25 * sr));   // meters fall ~35 dB/s
         for (int k = 0; k < kInst; ++k)
         {
             // settings of this block
             const int ftype = (int)std::lround(get(fxIdx(fsType, k)));
             const float cut = get(fxIdx(fsCut, k)), res = get(fxIdx(fsRes, k)) * 0.01f, drv = get(fxIdx(fsDrive, k)) * 0.01f;
+            const bool drvPost = get(fxIdx(fsDrvPos, k)) >= 0.5f;
             int eqT[4]; float eqF[4], eqQ[4], eqG[4]; bool anyEq = false;
             for (int b = 0; b < 4; ++b)
             {
@@ -3022,7 +3346,7 @@ private:
                 lsph[l] = get(fxIdx(lfoSet(l, lfPhase), k)) / 128.0f;
                 if (lfoTrig_[k][l]) { lfoTrig_[k][l] = false; lfoEver_[k][l] = true; lfo_[k][l].trig(lm[l], lw[l], lsph[l]); }
             }
-            const bool hasFx = ftype != tk::ftOff || anyEq;
+            const bool hasFx = ftype != tk::ftOff || anyEq || drv > 0.0f;
             if (voiced_[k]) tail_[k] = (int)(sr * 2.5);
             else tail_[k] = std::max(0, tail_[k] - n);
             float mods[kNumLfoDests] = {};
@@ -3036,6 +3360,7 @@ private:
                 }
                 pitchMod_[k] = std::exp2(mods[ldPitch]);
                 if (tail_[k] == 0 && tailWas_[k]) { filt_[k].clear(); eq_[k].clear(); }
+                meterVal_[k].store(meterVal_[k].load(std::memory_order_relaxed) * meterFall, std::memory_order_relaxed);
                 tailWas_[k] = tail_[k] > 0;
                 if (k == ci) publishLive(k, cut, mods);
                 continue;
@@ -3045,6 +3370,7 @@ private:
             float* tl = busN > 0 ? busL_[busN - 1] : outL;
             float* tr = busN > 0 ? busR_[busN - 1] : outR;
             float* sl = scrL_[k]; float* srr = scrR_[k];
+            float blockPk = 0.0f;
             for (int c0 = 0; c0 < n; c0 += 16)
             {
                 const int cn = std::min(16, n - c0);
@@ -3065,12 +3391,12 @@ private:
                     if (ld[l] == ldNxtDepth) nxtD[nx] += v;
                 }
                 for (int l = 0; l < kNumLfo; ++l) { othSpeed_[k][l] = nxtS[l]; othDepth_[k][l] = nxtD[l]; }
-                if (ftype != tk::ftOff)
+                if (ftype != tk::ftOff || drv + mods[ldDrive] > 0.0f)
                 {
                     const float target = std::log2(std::max(cut, 20.0f)) + 5.0f * mods[ldCut];
                     logCut_[k] = filtOn_[k] ? logCut_[k] + (target - logCut_[k]) * 0.3f : target;
                     filtOn_[k] = true;
-                    filt_[k].set(ftype, std::exp2((double)logCut_[k]), res + mods[ldRes], drv + mods[ldDrive], sr);
+                    filt_[k].set(ftype, std::exp2((double)logCut_[k]), res + mods[ldRes], drv + mods[ldDrive], sr, drvPost);
                     filt_[k].process(sl + c0, srr + c0, cn);
                 }
                 else if (filtOn_[k]) { filtOn_[k] = false; filt_[k].set(tk::ftOff, 20000.0, 0.0f, 0.0f, sr); }
@@ -3085,10 +3411,13 @@ private:
                 const float pl = levelF * std::min(1.0f, 1.0f - pm), pr = levelF * std::min(1.0f, 1.0f + pm);
                 for (int i = c0; i < c0 + cn; ++i)
                 {
-                    tl[i] += sl[i] * rampL_[k][i] * pl;
-                    if (tr != tl) tr[i] += srr[i] * rampR_[k][i] * pr;
+                    const float a = sl[i] * rampL_[k][i] * pl, b = srr[i] * rampR_[k][i] * pr;
+                    tl[i] += a;
+                    if (tr != tl) tr[i] += b;
+                    blockPk = std::max(blockPk, std::max(std::fabs(a), std::fabs(b)));
                 }
             }
+            meterVal_[k].store(std::max(blockPk, meterVal_[k].load(std::memory_order_relaxed) * meterFall), std::memory_order_relaxed);
             pitchMod_[k] = std::exp2(mods[ldPitch]);   // +-1 octave at full depth, for the next block's voices
             if (k == ci) publishLive(k, cut, mods);
         }
@@ -3111,6 +3440,7 @@ private:
         }
         for (int d = 0; d < kNumLfoDests; ++d) liveMod_[d].store(mods[d], std::memory_order_relaxed);
         liveCut_.store(std::exp2(std::log2(std::max(cut, 20.0f)) + 5.0f * mods[ldCut]), std::memory_order_relaxed);
+        liveRes_.store(get(fxIdx(fsRes, k)) * 0.01f + mods[ldRes], std::memory_order_relaxed);
         liveInst_.store(k, std::memory_order_release);
     }
 
@@ -3163,7 +3493,7 @@ private:
     tk::Lfo    lfo_[kInst][kNumLfo];
     bool  lfoTrig_[kInst][kNumLfo] = {}, lfoEver_[kInst][kNumLfo] = {}, voiced_[kInst] = {}, tailWas_[kInst] = {}, filtOn_[kInst] = {};
     float lfoVal_[kInst][kNumLfo] = {}, othSpeed_[kInst][kNumLfo] = {}, othDepth_[kInst][kNumLfo] = {}, logCut_[kInst] = {};
-    std::atomic<float> livePhase_[kNumLfo], liveRaw_[kNumLfo], liveVal_[kNumLfo], liveMod_[kNumLfoDests], liveCut_{20000.0f};
+    std::atomic<float> livePhase_[kNumLfo], liveRaw_[kNumLfo], liveVal_[kNumLfo], liveMod_[kNumLfoDests], liveCut_{20000.0f}, liveRes_{0.0f};
     std::atomic<int>   liveInst_{-1};
     float pitchMod_[kInst] = {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1};
     int   tail_[kInst] = {};
@@ -3191,7 +3521,15 @@ private:
     bool   touchArmed_[kTouchPads] = {};
     std::atomic<bool> pageOpened_{false};
     std::atomic<bool> fxPageOpened_{false};
-    std::chrono::steady_clock::time_point fxFlipAt_[2]{}, fxResend_{}, fxLiveAt_{}, fxTextAt_{};
+    std::vector<std::string> kitPrev_; size_t kitPrevStep_ = 0; std::chrono::steady_clock::time_point kitPrevAt_{};
+    std::string editName_, editNameText_; int renSel_ = -1, lastNamePos_ = -1, lastNameChr_ = -1, editSeq_ = 0;
+    bool renBaseline_ = false; std::chrono::steady_clock::time_point renInfoUntil_{};
+    enum PageId { pgUnknown = 0, pgOther, pgWave, pgEnv, pgFilter, pgEq, pgLfo1, pgLfo2, pgLfo3, pgMixer };
+    std::atomic<int> page_{pgUnknown};
+    std::vector<int> notifyQ_; size_t notifyHead_ = 0; std::vector<char> notifyQueued_;
+    std::chrono::steady_clock::time_point fxFlipAt_[2]{}, fxResend_{}, fxLiveAt_{}, fxTextAt_{}, fxCurveAt_{};
+    tk::Eq eqView_;                                       // worker: the EQ of Cur Pad, for the EQ page's curve
+    std::atomic<float> meterVal_[kInst] = {};             // audio thread: peak of each pad after its effects, falling
     std::string liveText_[1 + kNumLfo];
     int liveSeq_ = 0;
     bool   forceFlip_ = false;
@@ -3274,7 +3612,7 @@ private:
     int   loadedIdx_[kInst] = {};                       // worker thread: sample index published for each instrument
     std::string kitsDir_;
     std::mutex  kitMx_;                                 // kitNames_ (read by formatValue on the UI thread)
-    std::string kitNames_[128];
+    std::string kitNames_[128], kitBankName_;
     int   kitNamesBank_ = -1;
     bool  kitNamesDirty_ = false;
     int   kitNameSel_ = -1;
@@ -3299,7 +3637,7 @@ private:
     // therefore counted as it arrives (parameterChanged, any thread): a press is 0 -> 1; a release does nothing, unless
     // the button stayed on for more than 1.5 s (it is latching: an old skin, a Q-Link, automation), then it counts too.
     // The worker takes the presses with took(); a state load or the first pass only records the count.
-    enum PushSlot { psKitLoad = 0, psKitSave, psLearn, psLearnClr, psUp, psOpen, psLoad, psFav, psClear, kNumPush };
+    enum PushSlot { psKitLoad = 0, psKitSave, psLearn, psLearnClr, psUp, psOpen, psLoad, psFav, psClear, psRenKit, psRenBank, kNumPush };
     static int pushSlot(int index)
     {
         switch (index)
@@ -3307,6 +3645,7 @@ private:
             case kKitLoad: return psKitLoad; case kKitSave: return psKitSave; case kLearn: return psLearn;
             case kLearnClr: return psLearnClr; case kBrwUp: return psUp; case kBrwOpen: return psOpen;
             case kBrwLoad: return psLoad; case kBrwFav: return psFav; case kBrwClear: return psClear;
+            case kRenKit: return psRenKit; case kRenBank: return psRenBank;
             default: return -1;
         }
     }

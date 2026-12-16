@@ -32,29 +32,11 @@
         },
         {
           "param": "Reverse",
-          "widget": "knob",
-          "overlay": "menu"
+          "widget": "switch"
         },
         {
           "param": "Mode",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Attack",
-          "widget": "knob"
-        },
-        {
-          "param": "Decay",
-          "widget": "knob"
-        },
-        {
-          "param": "Sus Level",
-          "widget": "knob"
-        },
-        {
-          "param": "Release",
-          "widget": "knob"
+          "widget": "switch"
         },
         {
           "param": "Out",
@@ -67,14 +49,27 @@
         },
         {
           "param": "Mute",
+          "widget": "switch"
+        },
+        {
+          "param": "Solo",
+          "widget": "switch"
+        },
+        {
+          "param": "Gain",
+          "widget": "knob"
+        },
+        {
+          "param": "Mono",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Solo",
+          "param": "Choke",
           "widget": "knob",
           "overlay": "menu"
-        }
+        },
+        "empty"
       ]
     },
     {
@@ -228,7 +223,10 @@
           "param": "Cur Pad",
           "widget": "knob"
         },
-        "empty",
+        {
+          "param": "Drv Pos",
+          "widget": "switch"
+        },
         "empty",
         "empty"
       ]
@@ -557,7 +555,45 @@
         {
           "param": "Auto Load",
           "widget": "switch"
+        },
+        {
+          "param": "Name Pos",
+          "widget": "knob"
+        },
+        {
+          "param": "Name Chr",
+          "widget": "knob"
+        },
+        {
+          "param": "Rename Kit",
+          "widget": "switch"
+        },
+        {
+          "param": "Rename Bank",
+          "widget": "switch"
         }
+      ]
+    },
+    {
+      "name": "MIXER",
+      "key": "MIX",
+      "controls": [
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty",
+        "empty"
       ]
     },
     {
@@ -1424,46 +1460,6 @@
           "param": "Redraw",
           "widget": "knob",
           "overlay": "menu"
-        }
-      ]
-    },
-    {
-      "name": "EDIT 2",
-      "key": "SETUP",
-      "controls": [
-        {
-          "param": "Cur Pad",
-          "widget": "knob"
-        },
-        {
-          "param": "Choke",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Mono",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Gain",
-          "widget": "knob"
-        },
-        {
-          "param": "A Curve",
-          "widget": "knob"
-        },
-        {
-          "param": "D Curve",
-          "widget": "knob"
-        },
-        {
-          "param": "R Curve",
-          "widget": "knob"
-        },
-        {
-          "param": "Sus Time",
-          "widget": "knob"
         }
       ]
     },

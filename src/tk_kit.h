@@ -181,6 +181,21 @@ inline std::string lower(std::string s) { for (char& c : s) c = (char)std::tolow
 // "Bank 007" folder of a bank
 inline std::string bankFolder(int bank) { char b[16]; std::snprintf(b, sizeof b, "Bank %03d", bank); return b; }
 
+// 0.32: the folder of a bank inside the kits folder: "Bank 007", or "Bank 007 <name>" once renamed ("" if none yet)
+inline std::string findBankFolder(const std::string& kitsDir, int bank, std::string* name = nullptr)
+{
+    const std::string base = bankFolder(bank);
+    std::vector<std::string> v = listDir(kitsDir);
+    std::sort(v.begin(), v.end());
+    for (const std::string& f : v)
+        if (f == base || (f.size() > base.size() + 1 && f.compare(0, base.size(), base) == 0 && f[base.size()] == ' '))
+        {
+            if (name) *name = f.size() > base.size() + 1 ? f.substr(base.size() + 1) : std::string();
+            return f;
+        }
+    return "";
+}
+
 // The file of program `prog` (1..128) in a bank folder: the first "NNN*.json" whose number is prog (or "" if none).
 // Its name (between the number and ".json") is the kit name.
 inline std::string findKitFile(const std::string& bankDir, int prog, std::string* name = nullptr)

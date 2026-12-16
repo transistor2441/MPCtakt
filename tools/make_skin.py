@@ -246,12 +246,14 @@ def make_pngs(out):
         tw = d.textlength(txt, font=fn)
         d.text((8 + (VW - 8 - tw) / 2, 1), txt, fill=DARK, font=fn)
         im.save(os.path.join(out, name))
-    # MIDI page: the fixed CC tables (must match tableSync() / tableSyncDt() in src/MPCtakt.cpp); 0.29: both maps
+    # MIDI page: the fixed CC tables (must match tableSync() / tableSyncDt() / fxCc() in src/MPCtakt.cpp); 0.32: 4 columns
     tab = [("Sample", 14, 19), ("Level", 7, 89), ("Pitch", 18, 16), ("Start", 16, 20), ("End", 17, 21),
            ("Attack", 20, 79), ("Decay", 21, 81), ("Sus Level", 22, 82), ("Sus Time", 23, 80), ("Release", 24, 83),
            ("Gain", 19, 23), ("Pan", 10, 90), ("Mute", 9, 94), ("Solo", 15, 84), ("Reverse", 28, 17),
            ("Mode", 29, 85), ("Choke", 30, 86), ("Mono", 31, 87), ("A Curve", 25, 88), ("D Curve", 26, 91),
-           ("R Curve", 27, 92)]
+           ("R Curve", 27, 92), ("F Type", 70, 76), ("Cutoff", 74, 74), ("Reso", 71, 75), ("Drive", 75, 57),
+           ("EQ 1-4", "33-48", "33-48"), ("LFO 1", "102-109", "102-109"), ("LFO 2", "110-117", "110-117"),
+           ("LFO 3", "49-56", "49-56"), ("Sync L1 L2", "118 119", "118 119")]
     YEL, CYA = (0xff, 0xd3, 0x4a, 0xff), (0x7f, 0xd4, 0xff, 0xff)
     im = Image.new("RGBA", (1200, 250), (0x23, 0x23, 0x26, 0xff))
     d = ImageDraw.Draw(im)
@@ -260,21 +262,16 @@ def make_pngs(out):
     d.text((204, 6), "/ Digitakt", fill=CYA, font=font(18))
     d.text((310, 6), "  CC Target Channel: MIDI channel n = pad n;  Cur Pad: the pad shown by EDIT", fill=TXT, font=font(18, bold=False))
     for i, (nm, a, b) in enumerate(tab):
-        col, row = i // 7, i % 7
-        x, y = 16 + col * 400, 32 + row * 24
-        d.text((x, y), nm, fill=(0xff, 0xff, 0xff, 0xff), font=font(19, bold=False))
-        d.text((x + 150, y), "%d" % a, fill=YEL, font=font(19))
-        d.text((x + 215, y), "%d" % b, fill=CYA, font=font(19))
-    # 0.30: effects
-    y = 204
-    xx = 16
-    for nm, a, b in (("F Type", 70, 76), ("Cutoff", 74, 74), ("Reso", 71, 75), ("Drive", 75, 57)):
-        d.text((xx, y), nm, fill=(0xff, 0xff, 0xff, 0xff), font=font(18, bold=False)); xx += d.textlength(nm, font=font(18, bold=False)) + 8
-        d.text((xx, y), "%d" % a, fill=YEL, font=font(18)); xx += 34
-        d.text((xx, y), "%d" % b, fill=CYA, font=font(18)); xx += 52
-    d.text((xx, y), "EQ 33-48: band 1..4 type, freq, width, gain", fill=(0xff, 0xff, 0xff, 0xff), font=font(18, bold=False))
-    d.text((16, 226), "LFO 1 102-109, LFO 2 110-117: speed, mult, fade, dest, wave, phase, mode, depth.   CC 0 / 32 = Bank Select.",
-           fill=TXT, font=font(16, bold=False))
+        col, row = i // 8, i % 8
+        x, y = 12 + col * 298, 32 + row * 24
+        d.text((x, y), nm, fill=(0xff, 0xff, 0xff, 0xff), font=font(18, bold=False))
+        if isinstance(a, int):
+            d.text((x + 118, y), "%d" % a, fill=YEL, font=font(18))
+            d.text((x + 172, y), "%d" % b, fill=CYA, font=font(18))
+        else:
+            d.text((x + 118, y), a, fill=(0xff, 0xff, 0xff, 0xff), font=font(18))
+    d.text((12, 228), "EQ: per band type, freq, width, gain.  LFO: speed, mult, fade, dest, wave, phase, mode, depth.  CC 0 / 32 = Bank Select.",
+           fill=TXT, font=font(15, bold=False))
     im.save(os.path.join(out, "tk_cctable.png"))
     # page BROWSE
     im = Image.new("RGBA", (BW, BRH * BROWS), (0x1a, 0x1a, 0x1c, 0xff))
@@ -473,7 +470,7 @@ def page_browse2(prm):
 # ---- FX pages (0.31): type pictures, live cutoff, LFO scope with a moving dot, audio path --------------------------
 ICW, ICH = 140, 21                      # small type pictures under the type knobs
 FSHW, FSHH = 300, 150                   # filter shape picture
-RULX, RULY, RULW, RULH = 343, 372, 918, 40
+RULX, RULY, RULW, RULH = 190, 474, 900, 34
 SCX, SCY, SCW, SCH = 663, 340, 598, 230 # LFO scope
 ACC = (0xd3, 0x11, 0x45, 0xff)
 LIVE = (0x4c, 0xe0, 0x6a, 0xff)
@@ -594,10 +591,69 @@ def make_fx_pngs(out):
     dot = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
     ImageDraw.Draw(dot).ellipse([1, 1, 14, 14], fill=LIVE, outline=(0xff, 0xff, 0xff, 0xff), width=2)
     dot.save(os.path.join(out, "tk_dot.png"))
+    # 0.32: curve columns (frame = (lo, hi) pair, line + dim fill below), guides, mixer pieces
+    for tag, h, top_db, bot_db in (("f", FGH, 24.0, -36.0), ("e", EGH, 18.0, -18.0)):
+        im = Image.new("RGBA", (10, h * GFRAMES), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        ypos = lambda lv: int(round((h - 3) * (1.0 - lv / (GLEVELS - 1)))) + 1
+        f = 1
+        for hi in range(GLEVELS):
+            for lo in range(hi + 1):
+                y0 = f * h
+                d.rectangle([0, y0 + ypos(lo), 9, y0 + h - 1], fill=(0xd3, 0x11, 0x45, 0x40))
+                d.rectangle([0, y0 + ypos(hi) - 1, 9, y0 + ypos(lo) + 1], fill=(0xff, 0x4a, 0x7a, 0xff))
+                f += 1
+        im.save(os.path.join(out, "tk_gcol_%s.png" % tag))
+        g = Image.new("RGBA", (GCW, h), (0, 0, 0, 0))
+        d = ImageDraw.Draw(g)
+        for f in (100, 1000, 10000):
+            x = int(round(math.log(f / 20) / math.log(1000) * (GCW - 1)))
+            d.line([(x, 0), (x, h - 1)], fill=(0x33, 0x33, 0x38, 0xff), width=1)
+        step = 12 if tag == "f" else 6
+        db = bot_db
+        while db <= top_db:
+            y = int(round((h - 3) * (top_db - db) / (top_db - bot_db))) + 1
+            d.line([(0, y), (GCW - 1, y)], fill=(0x55, 0x55, 0x5a, 0xff) if db == 0 else (0x2c, 0x2c, 0x30, 0xff), width=1)
+            d.text((4, max(0, y - 16)), "%+d" % db if db else "0 dB", fill=(0x77, 0x77, 0x7c, 0xff), font=font(12, bold=False))
+            db += step
+        g.save(os.path.join(out, "tk_gguides_%s.png" % tag))
+    im = Image.new("RGBA", (14, 300 * METER_FRAMES), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    seg = 300 / (METER_FRAMES - 1)
+    for fr in range(METER_FRAMES):
+        y0 = fr * 300
+        d.rectangle([0, y0, 13, y0 + 299], fill=(0x10, 0x10, 0x12, 0xff))
+        for s_ in range(fr):
+            db = -48 + 51 * (s_ + 0.5) / (METER_FRAMES - 2)
+            col = (0x4c, 0xe0, 0x6a, 0xff) if db < -9 else ((0xff, 0xd3, 0x4a, 0xff) if db < 0 else (0xff, 0x3a, 0x3a, 0xff))
+            yb = y0 + 299 - int(s_ * seg)
+            d.rectangle([1, yb - int(seg) + 2, 12, yb], fill=col)
+    im.save(os.path.join(out, "tk_meter.png"))
+    tr = Image.new("RGBA", (8, 300), (0, 0, 0, 0)); ImageDraw.Draw(tr).rounded_rectangle([2, 0, 5, 299], radius=2, fill=(0x44, 0x44, 0x48, 0xff)); tr.save(os.path.join(out, "tk_ftrack.png"))
+    cap = Image.new("RGBA", (44, 18), (0, 0, 0, 0)); dc = ImageDraw.Draw(cap)
+    dc.rounded_rectangle([0, 0, 43, 17], radius=4, fill=(0xd8, 0xd8, 0xdc, 0xff)); dc.line([(4, 9), (39, 9)], fill=(0xd3, 0x11, 0x45, 0xff), width=2)
+    cap.save(os.path.join(out, "tk_fcap.png"))
+    ht = Image.new("RGBA", (68, 22), (0, 0, 0, 0)); dh = ImageDraw.Draw(ht)
+    dh.line([(0, 11), (67, 11)], fill=(0x44, 0x44, 0x48, 0xff), width=3); dh.line([(34, 5), (34, 17)], fill=(0x66, 0x66, 0x6c, 0xff), width=1)
+    ht.save(os.path.join(out, "tk_htrack.png"))
+    hc = Image.new("RGBA", (8, 22), (0, 0, 0, 0)); ImageDraw.Draw(hc).rounded_rectangle([0, 1, 7, 20], radius=2, fill=(0xff, 0xd3, 0x4a, 0xff)); hc.save(os.path.join(out, "tk_hcap.png"))
+    for nm, txt, on_col in (("m", "M", (0xff, 0xd3, 0x4a, 0xff)), ("s", "S", (0x4c, 0xe0, 0x6a, 0xff))):
+        for on in (False, True):
+            b = Image.new("RGBA", (34, 30), (0, 0, 0, 0)); db_ = ImageDraw.Draw(b)
+            db_.rounded_rectangle([0, 0, 33, 29], radius=5, fill=on_col if on else (0x3a, 0x3a, 0x40, 0xff), outline=(0x88, 0x88, 0x8c, 0xff), width=1)
+            tw = db_.textlength(txt, font=font(18))
+            db_.text(((34 - tw) / 2, 4), txt, fill=(0x10, 0x10, 0x10, 0xff) if on else (0xdd, 0xdd, 0xdd, 0xff), font=font(18))
+            b.save(os.path.join(out, "tk_mx_%s%s.png" % (nm, "_on" if on else "")))
+    for on in (False, True):   # LFO Sync: a button that says its state
+        b = Image.new("RGBA", (190, 58), (0, 0, 0, 0)); dbb = ImageDraw.Draw(b)
+        dbb.rounded_rectangle([1, 1, 188, 56], radius=12, fill=ACC if on else (0x3a, 0x3a, 0x40, 0xff), outline=(0xff, 0xff, 0xff, 0xff) if on else (0x8a, 0x8a, 0x92, 0xff), width=3)
+        t = "SYNC ON" if on else "SYNC OFF"; tw = dbb.textlength(t, font=font(24))
+        dbb.text(((190 - tw) / 2, 14), t, fill=(0xff, 0xff, 0xff, 0xff), font=font(24))
+        b.save(os.path.join(out, "tk_sync%s.png" % ("_on" if on else "")))
     # audio path of an instrument
     im = Image.new("RGBA", (1238, 56), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    steps = ["Sample", "Drive", "Filter", "EQ", "LFO Level / Pan", "Mute / Solo / Pan", "Out / Bus"]
+    steps = ["Sample", "Filter + Drive (Drv Pos)", "EQ", "LFO Level / Pan", "Mute / Solo / Pan", "Out / Bus"]
     x = 0
     fn = font(19)
     for i, st in enumerate(steps):
@@ -612,28 +668,74 @@ def make_fx_pngs(out):
     im.save(os.path.join(out, "tk_path.png"))
 
 
+GCX, GCW, GCOLS = 190, 900, 90          # curves: left, width (= the ruler), columns of 10 px (0.32)
+GLEVELS = 24
+GFRAMES = 1 + GLEVELS * (GLEVELS + 1) // 2
+METER_FRAMES = 32
+FGY, FGH = 322, 150                     # FILTER curve: top, height; ruler below
+EGY, EGH = 38, 170                      # EQ curve
+
+
+def curve(prm, fmt, top, h, tag):
+    c = [image("curve bg", "ff1a1a1c", rect(GCX, top, GCW, h)),
+         image("curve guides", "0", rect(GCX, top, GCW, h), "tk_gguides_%s.png" % tag)]
+    for k in range(GCOLS):
+        c.append(strip("c%02d" % k, "tk_gcol_%s.png" % tag, GFRAMES, prm(fmt % k), rect(GCX + k * 10, top, 10, h)))
+    return c
+
+
 def page_fx(prm, name):
-    """additions to the FX pages (0.31)"""
+    """additions to the FX pages (0.31, 0.32)"""
     c = [label("inst", "Value", prm("Inst Name"), rect(GX, 0, 700, 33), 26.0, "ffffffff")]
     if name == "FILTER":
-        c += [label("probe", "Value", prm("Probe F"), rect(1180, 2, 90, 30), 14.0, "00000000"),
-              strip("ftype icon", "tk_ic_ftype.png", len(FILTER_TYPES), prm("Ic FType"), rect(133, 163, ICW, ICH)),
-              strip("filter shape", "tk_fshape.png", len(FILTER_TYPES), prm("Ic FType"), rect(343, 196, FSHW, FSHH)),
-              label("cut live", "Value", prm("Cut Live"), rect(670, 250, 590, 50), 34.0, "ff4ce06a"),
-              image("ruler", "0", rect(RULX, RULY, RULW, RULH), "tk_ruler.png"),
-              xypad("cut mark", prm("H Cut"), FIXED_MID, "tk_cutm.png", rect(RULX - 1, RULY, RULW + 3, RULH)),
-              image("audio path", "0", rect(23, 470, 1238, 56), "tk_path.png")]
+        c.append(label("probe", "Value", prm("Probe F"), rect(1180, 2, 90, 30), 14.0, "00000000"))
+        c += curve(prm, "FC%02d", FGY, FGH, "f")
+        c += [image("ruler", "0", rect(GCX, FGY + FGH + 2, GCW, RULH), "tk_ruler.png"),
+              xypad("cut mark", prm("H Cut"), FIXED_MID, "tk_cutm.png", rect(GCX - 1, FGY + FGH + 2, GCW + 3, RULH)),
+              label("cut live", "Value", prm("Cut Live"), rect(663, 215, 598, 50), 34.0, "ff4ce06a"),
+              image("audio path", "0", rect(23, 560, 1238, 56), "tk_path.png")]
     elif name == "EQ":
         c.append(label("probe", "Value", prm("Probe Q"), rect(1180, 2, 90, 30), 14.0, "00000000"))
-        for b, y in enumerate((163, 314, 465, 616)):
-            c.append(strip("eq%d icon" % (b + 1), "tk_ic_eq.png", len(EQ_TYPES), prm("Ic EQ%d" % (b + 1)), rect(133, y, ICW, ICH)))
+        c += curve(prm, "QC%02d", EGY, EGH, "e")
+        c.append(image("ruler", "0", rect(GCX, EGY + EGH + 2, GCW, RULH), "tk_ruler.png"))
     else:
         l = int(name[-1])
         c += [label("probe", "Value", prm("Probe L%d" % l), rect(1180, 2, 90, 30), 14.0, "00000000"),
-              strip("wave icon", "tk_ic_wave.png", len(WAVES), prm("Ic Wave%d" % l), rect(133, 314, ICW, ICH)),
               strip("scope", "tk_scope.png", len(WAVES), prm("Ic Wave%d" % l), rect(SCX, SCY, SCW, SCH)),
-              xypad("dot", prm("H L%dX" % l), prm("H L%dY" % l), "tk_dot.png", rect(SCX + 8 - 8, SCY + 8 - 8, SCW - 16 + 16, SCH - 16 + 16)),
+              xypad("dot", prm("H L%dX" % l), prm("H L%dY" % l), "tk_dot.png", rect(SCX, SCY, SCW, SCH)),
               label("lfo live", "Value", prm("L%d Live" % l), rect(23, 480, 630, 50), 32.0, "ff4ce06a")]
+    return c
+
+
+# ---- MIXER (0.32): 16 strips -----------------------------------------------------------------------------------------
+MXW = 80
+MX_METER_Y, MX_METER_H = 70, 300
+
+
+def page_mixer(prm):
+    c = [label("probe", "Value", prm("Probe M"), rect(1180, 2, 90, 30), 14.0, "00000000")]
+    for k in range(16):
+        x, n = k * MXW, "%02d" % (k + 1)
+        c += [image("strip bg %d" % k, "ff1a1a1c" if k % 2 == 0 else "ff202024", rect(x + 1, 36, MXW - 2, 556)),
+              label("name %d" % k, "Value", prm("Pad Name " + n), rect(x + 4, 38, MXW - 6, 28), 15.0, "ffffffff"),
+              strip("meter %d" % k, "tk_meter.png", METER_FRAMES, prm("Meter " + n), rect(x + 8, MX_METER_Y, 14, MX_METER_H)),
+              image("fader track %d" % k, "0", rect(x + 44, MX_METER_Y, 8, MX_METER_H), "tk_ftrack.png"),
+              xypad("fader %d" % k, FIXED_MID, prm("Level " + n), "tk_fcap.png", rect(x + 26, MX_METER_Y - 9, 44, MX_METER_H + 18)),
+              label("level %d" % k, "Value", prm("Level " + n), rect(x + 4, 376, MXW - 6, 24), 16.0, "ffbdbdbd"),
+              image("pan track %d" % k, "0", rect(x + 6, 408, 68, 22), "tk_htrack.png"),
+              xypad("pan %d" % k, prm("Pan " + n), FIXED_MID, "tk_hcap.png", rect(x + 6, 408, 68, 22)),
+              image("gain track %d" % k, "0", rect(x + 6, 440, 68, 22), "tk_htrack.png"),
+              xypad("gain %d" % k, prm("Gain " + n), FIXED_MID, "tk_hcap.png", rect(x + 6, 440, 68, 22)),
+              label("gain v %d" % k, "Value", prm("Gain " + n), rect(x + 4, 462, MXW - 6, 22), 14.0, "ffbdbdbd"),
+              entry("mute %d" % k, "Button", {"version": 2, "onImage": "tk_mx_m_on.png", "offImage": "tk_mx_m.png", "buttonId": 1,
+                                             "numButtonsInGroup": 1, "handleName": prm("Mute " + n), "gestureBehaviour": "Instant"},
+                    rect(x + 4, 490, 34, 30)),
+              entry("solo %d" % k, "Button", {"version": 2, "onImage": "tk_mx_s_on.png", "offImage": "tk_mx_s.png", "buttonId": 1,
+                                             "numButtonsInGroup": 1, "handleName": prm("Solo " + n), "gestureBehaviour": "Instant"},
+                    rect(x + 42, 490, 34, 30)),
+              image("out track %d" % k, "0", rect(x + 6, 530, 68, 22), "tk_htrack.png"),
+              xypad("out %d" % k, prm("Out " + n), FIXED_MID, "tk_hcap.png", rect(x + 6, 530, 68, 22)),
+              label("out v %d" % k, "Value", prm("Out " + n), rect(x + 4, 554, MXW - 6, 24), 15.0, "ffbdbdbd")]
     return c
 
 
@@ -696,6 +798,98 @@ def fill_qlinks(path, tui, idx):
                 val["Q-Link %d" % n] = v
         for i, (key, _v) in enumerate(ql):
             ql[i] = (key, val[key])
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(dump(q) + "\n")
+
+
+# ---- 0.32: layout changes made after gen_ui ------------------------------------------------------------------------
+SMALL = {"Focus": "0 0 172 66", "Knob": "4 4 58 58", "Name": "68 2 102 28", "Value": "68 32 102 32"}
+
+
+def make_small_knobs(out):
+    for src in ("knob_uni.png", "knob_bi.png"):
+        im = Image.open(os.path.join(out, src))
+        n = im.height // im.width
+        w = im.width
+        sm = Image.new("RGBA", (58, 58 * n), (0, 0, 0, 0))
+        for f in range(n):
+            sm.paste(im.crop((0, f * w, w, (f + 1) * w)).resize((58, 58), Image.LANCZOS), (0, f * 58))
+        sm.save(os.path.join(out, src.replace(".png", "_s.png")))
+
+
+def post032(tui, tabs, prm, done):
+    defs = get(get(get(tui, "pageData"), "componentDefinitions"), "localComponentDefinitions")
+    # small knobs: copies of the kit's knobs at 172 x 66
+    for key in ("knobUni", "knobBi", "knobUniMenu"):
+        if any(get(d, "key") == key + "S" for d in defs):
+            continue
+        d = copy.deepcopy(next(x for x in defs if get(x, "key") == key))
+        set_(d, "key", key + "S")
+        for e in get(get(d, "value"), "componentsData"):
+            cd = get(e, "componentData"); t = get(cd, "type"); data = get(cd, "data")
+            if t == "Focus":
+                set_(get(e, "bounds"), "bounds", SMALL["Focus"])
+            elif t == "Knob":
+                set_(get(e, "bounds"), "bounds", SMALL["Knob"])
+                set_(data, "filmStrip", get(data, "filmStrip").replace(".png", "_s.png"))
+            elif t == "Label":
+                kind = get(data, "type")
+                set_(get(e, "bounds"), "bounds", SMALL["Name" if kind == "Name" else "Value"])
+                font_ = get(get(data, "textStyle"), "font")
+                set_(font_, "height", 18.0 if kind == "Name" else 22.0)
+        defs.append(d)
+    for t in tabs:
+        name = get(t, "tabName")
+        comps = get(get(t, "componentDefinition"), "componentsData")
+        if name == "EQ":   # the curve on top, the four bands as columns of small knobs, type picture beside Type
+            rects = []
+            for e in comps:
+                cd = get(e, "componentData"); nm = get(cd, "name")
+                if len(nm) > 4 and nm[:2] == "EQ" and nm[2].isdigit() and get(cd, "type") in ("knobUni", "knobBi", "knobUniMenu"):
+                    b = int(nm[2]) - 1
+                    f = ["Type", "Freq", "Width", "Gain"].index(nm[4:])
+                    set_(cd, "type", get(cd, "type") + "S")
+                    set_(get(e, "bounds"), "bounds", "%d %d 172 66" % (23 + b * 315, 252 + f * 72))
+            for b in range(4):
+                comps.append(P(strip("eq%d icon" % (b + 1), "tk_ic_eq.png", len(EQ_TYPES), prm("Ic EQ%d" % (b + 1)),
+                                     rect(23 + b * 315 + 178, 252 + 22, 112, 21))))
+                rects.append("%d 244 %d 300" % (13 + b * 315, 304))
+            set_(t, "qlinkBoundsData", rects)
+            done.append("EQ small knobs")
+        elif name.startswith("LFO "):
+            for e in comps:
+                cd = get(e, "componentData")
+                if get(cd, "name").endswith(" Sync") and get(cd, "type") == "radio2":
+                    set_(cd, "type", "Button")
+                    set_(cd, "data", P({"version": 2, "onImage": "tk_sync_on.png", "offImage": "tk_sync.png", "buttonId": 1,
+                                        "numButtonsInGroup": 1, "handleName": "Data", "gestureBehaviour": "Instant"}))
+        elif name == "MIXER":
+            add = page_mixer(prm)
+            comps.extend(P(add))
+            set_(t, "qlinkBoundsData", ["%d 34 320 560" % (320 * b) for b in range(4)])
+            done.append("MIXER +%d" % len(add))
+        elif name == "KITS":
+            for e in comps:
+                if get(get(e, "componentData"), "name") == "kit name":
+                    set_(get(e, "bounds"), "bounds", "40 470 1200 56")
+            comps.append(P(label("edit name", "Value", prm("Edit Name"), rect(40, 530, 1200, 50), 34.0, "ff4ce06a")))
+        if name not in ("WAVE", "VOL ENV", "FILTER", "EQ", "LFO 1", "LFO 2", "LFO 3", "MIXER"):
+            comps.append(P(label("probe o", "Value", prm("Probe O"), rect(1180, 2, 90, 30), 14.0, "00000000")))
+
+
+def fix_qlinks(path, tabs, prm):
+    """0.32: SubTab counted from 0 (the MPC's fnKeySubIndex), and the MIXER's knobs on the 16 levels"""
+    q = load_pairs(path)
+    m = get(get(q, "Screen Mode Q-Links"), "map")
+    names = [get(t, "tabName") for t in tabs]
+    for i, e in enumerate(m):
+        set_(e, "SubTab", get(e, "SubTab") - 1)
+        if i < len(names) and names[i] == "MIXER":
+            ql = get(e, "Q-Links")
+            order = [13, 14, 15, 16, 9, 10, 11, 12, 5, 6, 7, 8, 1, 2, 3, 4]   # RowTopDown: bank 1 = pads 1..4
+            val = {"Q-Link %d" % n: int(prm("Level %02d" % (k + 1)).split()[1]) for k, n in enumerate(order)}
+            for j, (key, _v) in enumerate(ql):
+                ql[j] = (key, val[key])
     with open(path, "w", encoding="utf-8") as f:
         f.write(dump(q) + "\n")
 
@@ -774,7 +968,7 @@ def main():
         # 0.28: action buttons are plain push buttons: an image Button (no switch look) whose handle is wrapped in
         # ResetOnGestureEnd (back to off when the finger lifts); the plugin acts on the press (see PushBtn in
         # MPCtakt.cpp). 0.29: red while the finger is down (gestureBehaviour Hold), grey again when it lifts.
-        push_names = ("Load Kit", "Save Kit", "MIDI Learn", "Clear Learn", "Up", "Open", "Load", "Fav", "Clear")
+        push_names = ("Load Kit", "Save Kit", "MIDI Learn", "Clear Learn", "Up", "Open", "Load", "Fav", "Clear", "Rename Kit", "Rename Bank")
         push = {prm(n): n for n in push_names}
         buttons = {}
         npush = 0
@@ -815,18 +1009,23 @@ def main():
         # replacementStrings make it discrete; its strings replace the value text (so the kit name is shown by the
         # Kit Name label instead).
         reps = get(get(tui, "pageData"), "replacementStrings")
+        name_chars = " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_."   # = kNameChars in MPCtakt.cpp
         for name, values in (("Kit Prog", ["%03d" % k for k in range(1, 129)]), ("Kit Bank", ["%03d" % k for k in range(128)]),
-                             ("Browse", ["<  >"] * 128)):
+                             ("Browse", ["<  >"] * 128), ("Name Pos", [str(k) for k in range(1, 25)]),
+                             ("Name Chr", ["(space)" if ch == " " else ch for ch in name_chars])):
             key = prm(name)
             if not any(get(e, "key") == key for e in reps):
                 reps.append(P({"key": key, "value": values}))
+        post032(tui, tabs, prm, done)
         with open(tui_path, "w", encoding="utf-8") as f:
             f.write(dump(tui) + "\n")
+        make_small_knobs(tmp)
         make_pngs(tmp)
         make_fx_pngs(tmp)
         for img, (text, w, h, on) in buttons.items():
             button_png(tmp, img, text.upper(), w, h, on)
         fill_qlinks(os.path.join(tmp, "Q-Links.json"), tui, idx)
+        fix_qlinks(os.path.join(tmp, "Q-Links.json"), tabs, prm)
         skins = os.path.join(project, "skins")
         if os.path.isdir(skins):
             shutil.rmtree(skins)

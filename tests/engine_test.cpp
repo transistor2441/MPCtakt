@@ -45,7 +45,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 2154, "2154 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 2374, "2374 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -508,7 +508,7 @@ int main()
       std::string nm; r.p.formatValue(r.idx("kitProg"), 5.0f, nm);
       CHECK(nm == "005 Kit 005", "Kit Prog shows the kit name (%s)", nm.c_str());
       r.setP("pit03", -3.0f); r.setP("smp03", 2.0f); r.setP("sust03", 10000.0f); r.setP("mode03", 0.0f); w(); w();
-      press("kitLoad"); w(); w();
+      r.p.loadKit((int)std::lround(G("kitBank")), (int)std::lround(G("kitProg"))); w(); w();
       CHECK(std::fabs(G("pit03") - 5.0f) < 0.01f && (int)G("smp03") == 7 && std::fabs(G("sust03") - 250.0f) < 1.0f && G("mode03") > 0.5f && G("rev03") > 0.5f && (int)G("kitState") == ksLoaded,
             "Load Kit restores pitch, sample, Sus Time, mode, reverse");
       // Program Change with Bank Select (CC0) while a note plays: hot swap
@@ -528,13 +528,13 @@ int main()
       // a kit with a sample that is not there
       std::string t2 = txt; size_t at = t2.find("\"sample\": \"07"); t2.replace(at, 13, "\"sample\": \"zz");
       tk::writeFile(dir + "/Bank 002/006 Broken.json", t2);
-      r.setP("kitProg", 6.0f); press("kitLoad"); w(); w();
+      r.setP("kitProg", 6.0f); r.p.loadKit((int)std::lround(G("kitBank")), (int)std::lround(G("kitProg"))); w(); w();
       CHECK((int)G("kitState") == ksMissing && (int)G("smp03") == 0, "a missing sample is reported (Missing smp) and left empty");
-      r.setP("kitProg", 7.0f); press("kitLoad"); w(); w();
+      r.setP("kitProg", 7.0f); r.p.loadKit((int)std::lround(G("kitBank")), (int)std::lround(G("kitProg"))); w(); w();
       CHECK((int)G("kitState") == ksEmpty && (int)G("smp01") == 0 && (int)G("smp16") == 0 && std::fabs(G("pit03")) < 0.01f,
             "an empty slot is reported and empties the instruments (0.22)");
       r.p.setKitsDirForTest("/home/claude/mpctakt/Content/Kits"); w();
-      for (int k = 1; k <= 3; ++k) { r.setP("kitBank", 0.0f); r.setP("kitProg", (float)k); press("kitLoad"); w(); w();
+      for (int k = 1; k <= 3; ++k) { r.setP("kitBank", 0.0f); r.setP("kitProg", (float)k); r.p.loadKit((int)std::lround(G("kitBank")), (int)std::lround(G("kitProg"))); w(); w();
         CHECK((int)G("kitState") == ksLoaded, "demo kit %d of Content/Kits loads (state %d)", k, (int)G("kitState")); }
       CHECK((int)G("smp01") == 16 && G("rev02") > 0.5f && G("sta02") > G("end02"), "Demo Swap: samples swapped, reversed ones play from the right");
       // Auto Load: turning Kit Prog loads the kit once it rests
@@ -543,6 +543,34 @@ int main()
       const float before = G("pit03");
       std::this_thread::sleep_for(std::chrono::milliseconds(400));
       CHECK(std::fabs(before - 2.0f) < 0.01f && std::fabs(G("pit03") + 5.0f) < 0.01f, "Auto Load: Kit Prog loads the kit after 0.4 s at rest (%.1f -> %.1f)", before, G("pit03"));
+      // 0.32: Load Kit opens the bank in the browser; a kit file loads from there; renaming kits and banks
+      r.setP("autoLoad", 0.0f); r.p.setKitsDirForTest(dir); r.setP("kitBank", 2.0f); r.setP("kitProg", 5.0f); w(); w();
+      press("kitLoad"); w(); w();
+      std::string bp; r.p.formatValue(r.idx("brpath"), 0.0f, bp);
+      std::string bi; r.p.formatValue(r.idx("brinfo"), 0.0f, bi);
+      CHECK(bp.find("Bank 002") != std::string::npos, "Load Kit opens Bank 002 in the browser (%s / %s)", bp.c_str(), bi.c_str());
+      r.setP("pit03", -7.0f); r.setP("kitProg", 1.0f); w();
+      press("brload"); w(); w(); w();
+      CHECK(std::fabs(G("pit03") - 5.0f) < 0.01f && (int)G("kitProg") == 5 && (int)G("kitBank") == 2, "Load on the selected kit file loads it; Kit Bank / Prog follow (%d / %d)", (int)G("kitBank"), (int)G("kitProg"));
+      // rename: cursor 1, character "D", then "r" "u" "m" "s" and spaces
+      const char* want = "Drums";
+      for (int i = 0; i < 24; ++i)
+      {
+          r.setP("namepos", (float)(i + 1)); w();
+          const char c = i < 5 ? want[i] : ' ';
+          int ci = 0; for (int q = 0; kNameChars[q]; ++q) if (kNameChars[q] == c) ci = q;
+          r.setP("namechr", (float)ci); w();
+      }
+      press("renkit"); w(); w();
+      std::string kn2; r.p.formatValue(r.idx("kitProg"), 5.0f, kn2);
+      std::string dummy; const bool renamed = tk::readFile(dir + "/Bank 002/005 Drums.json", dummy);
+      CHECK(renamed && kn2 == "005 Drums" && dummy.find("\"name\": \"Drums\"") != std::string::npos, "Rename Kit: 005 Drums.json, Kit Prog shows '%s'", kn2.c_str());
+      press("renbank"); w(); w();
+      std::string kname; r.p.formatValue(r.idx("kitName"), G("kitName"), kname);
+      CHECK(tk::readFile(dir + "/Bank 002 Drums/005 Drums.json", dummy) && kname.find("Bank 002 Drums") == 0, "Rename Bank: folder 'Bank 002 Drums', kits still found (%s)", kname.c_str());
+      r.p.loadKit(2, 5); w();
+      CHECK((int)G("kitState") == ksLoaded, "a kit of a renamed bank loads");
+      r.p.setKitsDirForTest("/home/claude/mpctakt/Content/Kits"); r.setP("kitBank", 0.0f); r.setP("kitProg", 2.0f); w(); w(); r.p.loadKit(0, 2); w(); w();
       std::string st; r.p.formatValue(r.idx("kitState"), G("kitState"), st);
       CHECK(st == "Loaded 002", "Kit State names the kit (%s)", st.c_str());
       std::string kn; r.p.formatValue(r.idx("kitName"), G("kitName"), kn);
@@ -897,6 +925,33 @@ int main()
         r.p.formatValue(r.idx("cutlive"), 0.0f, ct);
         CHECK(ct.find("Cutoff now") == 0 && r.p.get(r.idx("cutmark")) > 0.0f, "FILTER page live cutoff: '%s', marker %.2f", ct.c_str(), r.p.get(r.idx("cutmark")));
         CHECK((int)r.p.get(r.idx("icfty")) == 1 && (int)r.p.get(r.idx("icwav3")) == 2, "type pictures follow Cur Pad (filter %d, LFO 3 wave %d)", (int)r.p.get(r.idx("icfty")), (int)r.p.get(r.idx("icwav3")));
+    }
+
+    {   // 0.32: FILTER / EQ curves, mixer meters, drive position
+        Rig r; settle();
+        auto G = [&](const char* id) { return r.p.get(r.idx(id)); };
+        auto lvlOf = [](int fr) { if (fr <= 0) return -1; int hi = 0; while ((hi + 1) * (hi + 2) / 2 < fr) ++hi; return hi; };   // top of the column
+        r.setP("hold", 0.0f); r.setP("curInst", 1.0f); r.setP("fty01", 2.0f); r.setP("fcut01", 1000.0f); r.setP("fres01", 80.0f);
+        std::string t; r.p.formatValue(r.idx("probef"), 0.0f, t);
+        std::this_thread::sleep_for(std::chrono::milliseconds(400));
+        auto col = [&](const char* fmt, int c) { char id[16]; std::snprintf(id, sizeof id, fmt, c); return lvlOf((int)G(id)); };
+        const int lo = col("fc%02d", 10), atCut = col("fc%02d", 45), hi = col("fc%02d", 80);   // ~43 Hz, ~1 kHz, ~9 kHz
+        CHECK(lo > hi + 8 && atCut > lo, "FILTER curve LP 24 at 1 kHz, Reso 80 %%: flat below, peak at the cutoff, falling above (%d / %d / %d)", lo, atCut, hi);
+        r.setP("eq2ty01", 1.0f); r.setP("eq2fq01", 1000.0f); r.setP("eq2gn01", 12.0f);
+        r.p.formatValue(r.idx("probeq"), 0.0f, t);
+        std::this_thread::sleep_for(std::chrono::milliseconds(400));
+        CHECK(col("qc%02d", 50) >= col("qc%02d", 10) + 6, "EQ curve: +12 dB bell at 1 kHz (%d vs %d at 43 Hz)", col("qc%02d", 50), col("qc%02d", 10));
+        r.p.formatValue(r.idx("probem"), 0.0f, t);
+        r.setP("fty01", 0.0f); r.setP("eq2ty01", 0.0f);
+        r.clear(); r.run(4410, { noteOn(0, 127) }); std::this_thread::sleep_for(std::chrono::milliseconds(150));
+        CHECK((int)G("meter01") > 10 && (int)G("meter05") == 0, "MIXER meters: pad 1 playing (%d), pad 5 silent (%d)", (int)G("meter01"), (int)G("meter05"));
+        // Drive: Post saturates after the filter, Pre before it; both audible and finite
+        r.setP("fdrv01", 80.0f); r.setP("fty01", 1.0f); r.setP("fcut01", 3000.0f);
+        r.setP("fdpos01", 1.0f); r.clear(); r.run(8820, { noteOn(0, 127) }); const float pPost = r.peak(0, 8820); r.clear(); r.run(44100 * 3);
+        r.setP("fdpos01", 0.0f); r.clear(); r.run(8820, { noteOn(0, 127) }); const float pPre = r.peak(0, 8820);
+        CHECK(r.finite() && pPost > 0.05f && pPre > 0.05f && std::fabs(pPost - pPre) > 1e-4f, "Drive Post / Pre both sound, differently (%.3f / %.3f)", pPost, pPre);
+        r.setP("fty01", 0.0f); r.setP("fdrv01", 50.0f); r.clear(); r.run(44100 * 3); r.clear(); r.run(4410, { noteOn(0, 127) });
+        CHECK(r.finite() && r.peak(0, 4410) > 0.05f, "Drive works with the filter Off");
     }
 
     { Rig r; settle();   // CPU 0.30: 16 instruments x 4 voices, each with Ladder + 4 EQ bands + 2 LFOs on cutoff / pan

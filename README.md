@@ -83,6 +83,32 @@ file was loaded from) and the drives (`/media/*` on the MPC, `/Volumes/*` on a M
 - **BROWSE**: Browse is the only control of the page that takes the data wheel; **Clear** (in place of Open) leaves
   the current pad without sample. Cur Inst shows `-` when its pad has no sample. Page BROWSE 2 removed (its code stays).
 
+## 0.32
+- **MIXER** (first page of MIX): 16 strips, pad 1 on the left: name, live meter (-48..+3 dB, after the effects, falling
+  ~35 dB/s), Level fader, Pan, Gain, Mute / Solo buttons, Out. Faders and sliders are touch surfaces bound to the pads'
+  own parameters; the Q-Links turn the 16 levels (bank 1 = pads 1..4).
+- **Q-Links**: SubTab is written counted from 0 (as the MPC's sub-tab index). Before, each sub-tab got the Q-Links of
+  the one before it (WAVE had EDIT's, EQ had FILTER's...).
+- **EDIT**: Cur Pad, Sample, Level, Pitch / Start, End, Reverse, Mode / Out, Pan, Mute, Solo / Gain, Mono, Choke
+  (the envelope stays on VOL ENV); EDIT 2 removed.
+- **FILTER**: **Drv Pos** Pre / Post (default Post: the drive saturates the filtered sound, as on the Digitakt; Pre
+  drives the filter's input, Moog style); the drive also works with the filter Off. The picture is now the filter's
+  real response (exact, from the same coefficients) on the 20 Hz..20 kHz ruler, redrawn live with the modulated cutoff
+  and resonance; the yellow mark shows the cutoff.
+- **EQ**: smaller knobs, the four bands as columns, type picture beside Type, the EQ's response curve (live with the
+  LFOs) over the ruler.
+- **LFO**: Sync is a button that says SYNC ON / SYNC OFF; the small wave picture is gone (the scope shows it).
+- **KITS**: Load Kit opens the bank's folder in the browser (BROWSE shows the kits: a kit previews its pads' samples in
+  pad order, Load loads it and Kit Bank / Kit Prog follow). The browser has a "Kits (MPCtakt)" place. **Renaming**:
+  Name Pos (cursor) and Name Chr (character) edit the name shown under the kit name; Rename Kit renames the selected
+  kit ("005 Name.json" and its name inside), Rename Bank renames the bank's folder ("Bank 002 Name"). The MPC has no text
+  entry for plugins, hence the two knobs.
+- **MIDI**: the CC table has a 4th column (filter, EQ, LFO 1..3, Sync).
+- **Crackles when opening WAVE / VOL ENV while playing**: display notifications go through a queue (24 per 5 ms) and
+  the pictures' 3 s safety resend happens only while their page is shown; every page now has a probe so the plugin
+  knows which page is open (FILTER / EQ / LFO / MIXER pictures are computed only for their page).
+- 2374 parameters.
+
 ## 0.31
 - **LFO 3** (page LFO 3 on the FX key; CC 49..56 in both maps).
 - **Sync** per LFO (default Sync): Speed snaps to +-1, 2, 4, 8, 16, 32, 64, so Speed x Mult is always in time (the

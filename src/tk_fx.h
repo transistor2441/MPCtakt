@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <complex>
 
 namespace tk {
 
@@ -99,6 +100,7 @@ struct Filter
     float ap[2][6] = {}, apFb[2] = {};
     // current coefficients
     int   type = ftOff;
+    bool  post = true;                       // 0.32: Drive after the filter (Post, default) or before it (Pre)
     float res = 0.0f, drive = 0.0f, makeup = 1.0f;
     double fc = 20000.0, sr = 44100.0;
     float ladF = 1.0f, ladFb = 0.0f, combD = 2.0f, combFb = 0.0f, apA = 0.0f;
@@ -125,9 +127,10 @@ struct Filter
         }
     }
     // cutoff fc (Hz), resonance 0..1, drive 0..1; called once per control chunk
-    void set(int t, double f, float r, float d, double rate)
+    void set(int t, double f, float r, float d, double rate, bool drivePost = true)
     {
         if (t != type) { clear(); type = t; }
+        post = drivePost;
         sr = rate; fc = std::fmin(std::fmax(f, 20.0), 20000.0); res = std::fmin(std::fmax(r, 0.0f), 1.0f); drive = std::fmin(std::fmax(d, 0.0f), 1.0f);
         makeup = 1.0f / (1.0f + 1.5f * drive);
         switch (type)
@@ -177,11 +180,18 @@ struct Filter
             default: break;
         }
     }
-    inline float pre(float x) const { return drive > 0.0f ? fastTanh(x * (1.0f + 15.0f * drive * drive)) : x; }
+    inline float sat(float x) const { return fastTanh(x * (1.0f + 15.0f * drive * drive)); }
+    inline float pre(float x) const { return drive > 0.0f && !post ? sat(x) : x; }
     // process n frames in place (r == l for mono)
     void process(float* l, float* r, int n)
     {
-        if (type == ftOff) return;
+        if (type == ftOff)
+        {   // no filter: Drive alone
+            if (drive <= 0.0f) return;
+            for (int i = 0; i < n; ++i) l[i] = sat(l[i]) * makeup;
+            if (r != l) for (int i = 0; i < n; ++i) r[i] = sat(r[i]) * makeup;
+            return;
+        }
         float* ch[2] = {l, r};
         for (int c = 0; c < 2; ++c)
         {
@@ -210,7 +220,7 @@ struct Filter
                     const float G = ladF, k = ladFb, comp = 1.0f + 0.8f * res;
                     for (int i = 0; i < n; ++i)
                     {
-                        float u = fastTanh(x[i] * (1.0f + 6.0f * drive) - k * yl);
+                        float u = fastTanh(x[i] * (post ? 1.0f : 1.0f + 6.0f * drive) - k * yl);
                         for (int p = 0; p < 4; ++p) { const float v = (u - st[p]) * G; const float y = v + st[p]; st[p] = y + v; u = y; }
                         yl = u;
                         x[i] = u * comp * makeup;
@@ -262,9 +272,82 @@ struct Filter
                     break;
                 default: break;
             }
+            if (post && drive > 0.0f && type != ftLadder)
+                for (int i = 0; i < n; ++i) x[i] = sat(x[i] / makeup) * makeup;   // Post: saturate the filtered sound
+            else if (post && drive > 0.0f) for (int i = 0; i < n; ++i) x[i] = sat(x[i]) * makeup;
             if (r == l) break;   // mono buffer
         }
         flush();
+    }
+
+    // 0.32: magnitude (dB) at frequency f of a filter of this type, for the FILTER page's curve. Same structures and
+    // coefficients as process() (bilinear forms evaluated on the unit circle); Drive is left out (not linear).
+    static double responseDb(int type, double fc, float res, double f, double sr)
+    {
+        using C = std::complex<double>;
+        fc = std::fmin(std::fmax(fc, 20.0), 20000.0); res = std::fmin(std::fmax(res, 0.0f), 1.0f);
+        f = std::fmin(f, sr * 0.499);
+        const double w = 2.0 * kPi * f / sr;
+        const C z1 = std::polar(1.0, -w);                                   // z^-1
+        auto sOf = [&](double fcut) { return C(0.0, std::tan(w / 2.0) / std::tan(kPi * std::fmin(fcut, sr * 0.49) / sr)); };
+        C h(1.0, 0.0);
+        switch (type)
+        {
+            case ftLp12: case ftHp12: case ftBp: case ftNotch:
+            {
+                const double k = 2.0 - 1.96 * res; const C s = sOf(fc), d = s * s + k * s + 1.0;
+                h = type == ftLp12 ? 1.0 / d : type == ftHp12 ? s * s / d : type == ftBp ? k * s / d : (s * s + 1.0) / d;
+                break;
+            }
+            case ftLp24: case ftHp24:
+            {
+                const double k1 = 1.848, k2 = 0.765 * (1.0 - res) + 0.02; const C s = sOf(fc);
+                const C d1 = s * s + k1 * s + 1.0, d2 = s * s + k2 * s + 1.0;
+                h = type == ftLp24 ? 1.0 / (d1 * d2) : (s * s) * (s * s) / (d1 * d2);
+                break;
+            }
+            case ftLadder:
+            {
+                const C s = sOf(std::fmin(fc, sr * 0.45)), p = 1.0 / (1.0 + s), p4 = p * p * p * p;
+                h = (1.0 + 0.8 * res) * p4 / (1.0 + 3.8 * res * z1 * p4);
+                break;
+            }
+            case ftCombP: case ftCombN:
+            {
+                const double D = std::fmin(std::fmax(sr / fc, 2.0), (double)kCombLen - 2.0);
+                const double fb = (type == ftCombP ? 1.0 : -1.0) * (0.2 + 0.77 * res);
+                const C lp = 0.6 / (1.0 - 0.4 * z1), zd = std::polar(1.0, -w * D);
+                h = 0.6 * (1.0 + 1.0 / (1.0 - fb * lp * zd));
+                break;
+            }
+            case ftVowel:
+            {
+                static const float F[5][3] = {{730, 1090, 2440}, {530, 1840, 2480}, {270, 2290, 3010}, {570, 840, 2410}, {300, 870, 2240}};
+                static const float G[3] = {1.0f, 0.5f, 0.25f};
+                const double pos = std::log(fc / 20.0) / std::log(1000.0) * 4.0;
+                const int i0 = std::min(3, (int)pos); const double fr = pos - i0;
+                const double k = 0.3 - 0.25 * res;
+                C sum(0.0, 0.0);
+                for (int m = 0; m < 3; ++m)
+                {
+                    const C s = sOf(F[i0][m] + (F[i0 + 1][m] - F[i0][m]) * fr);
+                    sum += G[m] * k * s / (s * s + k * s + 1.0);
+                }
+                h = 2.0 * sum;
+                break;
+            }
+            case ftPhaser:
+            {
+                const double t = std::tan(kPi * std::fmin(fc, sr * 0.45) / sr), a = (t - 1.0) / (t + 1.0);
+                const C ap = (a + z1) / (1.0 + a * z1);
+                C a6 = ap * ap; a6 = a6 * a6 * a6;
+                const double fbk = 0.2 + 0.75 * res;
+                h = 0.5 * (1.0 + a6 / (1.0 - fbk * z1 * a6));
+                break;
+            }
+            default: break;
+        }
+        return 20.0 * std::log10(std::fmax(std::abs(h), 1e-6));
     }
 };
 
@@ -284,6 +367,21 @@ struct Eq
         key[band][0] = (float)f; key[band][1] = (float)q; key[band][2] = (float)g;
         Biquad c; eqCoeffs(t, f, q, g, sr, c);
         for (auto& bq : b[band]) { bq.b0 = c.b0; bq.b1 = c.b1; bq.b2 = c.b2; bq.a1 = c.a1; bq.a2 = c.a2; }
+    }
+    // 0.32: magnitude (dB) of the 4 bands together at frequency f (exact, from the current coefficients)
+    double responseDb(double f, double sr) const
+    {
+        using C = std::complex<double>;
+        const C z1 = std::polar(1.0, -2.0 * kPi * std::fmin(f, sr * 0.499) / sr), z2 = z1 * z1;
+        double db = 0.0;
+        for (int band = 0; band < 4; ++band)
+        {
+            if (type[band] == eqOff) continue;
+            const Biquad& q = b[band][0];
+            const C h = ((double)q.b0 + (double)q.b1 * z1 + (double)q.b2 * z2) / (1.0 + (double)q.a1 * z1 + (double)q.a2 * z2);
+            db += 20.0 * std::log10(std::fmax(std::abs(h), 1e-6));
+        }
+        return db;
     }
     void process(float* l, float* r, int n)
     {
