@@ -83,13 +83,16 @@ file was loaded from) and the drives (`/media/*` on the MPC, `/Volumes/*` on a M
 - **BROWSE**: Browse is the only control of the page that takes the data wheel; **Clear** (in place of Open) leaves
   the current pad without sample. Cur Inst shows `-` when its pad has no sample. Page BROWSE 2 removed (its code stays).
 
+## 0.36.1
+- The MIDI port is named "MPCtakt Midi Out".
+
 ## 0.36
 - **Kits carry the shared effects**: DELAY, REVERB and CHORUS settings (with Dly>Rev, Cho>Rev, Dly Sync / Ms) are saved
   in each kit (`"effects"` in the JSON) and set when the kit loads, Program Change included. **Kit FX** (KITS) Off
   keeps the current effects. Running tails are not cut.
 - **LFO destinations Dly Time** (+-1 octave), **Dly Fdbk**, **Rev Size**, **Cho Depth**: the shared effects follow the
   LFOs of one pad, **FX LFO Pad** (SENDS, default pad 1); on other pads these destinations do nothing (the LFO page says so).
-- **MIDI Out** (page MIDI, experimental): the plugin opens its own ALSA sequencer port "MPCtakt CC Out" (libasound
+- **MIDI Out** (page MIDI, experimental): the plugin opens its own ALSA sequencer port "MPCtakt Midi Out" (libasound
   loaded at run time) and sends the settings of the CC table (CC Map) as Control Changes on the pad's channel when they
   change (no burst at start, at most 64 per 5 ms, CCs received are not echoed). The state of the port is shown on the
   page. Whether the MPC lists this port as a MIDI input is to be checked on the hardware.

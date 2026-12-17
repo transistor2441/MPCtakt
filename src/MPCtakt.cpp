@@ -1763,7 +1763,7 @@ private:
         {
             if (now < midiOutRetry_) return;
             midiOutRetry_ = now + std::chrono::seconds(5);
-            if (!midiOut_.open("MPCtakt", "MPCtakt CC Out")) { midiOutText(midiOut_.state()); return; }
+            if (!midiOut_.open("MPCtakt", "MPCtakt Midi Out")) { midiOutText(midiOut_.state()); return; }
             for (int k = 0; k < kInst; ++k) for (int c = 0; c < 128; ++c) ccOutLast_[k][c].store(-1, std::memory_order_relaxed);
             midiOutPrimed_ = false;
         }

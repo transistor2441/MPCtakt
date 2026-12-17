@@ -25,7 +25,7 @@ Efforts : **S** = 1 version, **M** = 2 à 3, **L** = 4 à 6, **XL** = plus de 6.
 - Craquements à l'ouverture de WAVE / VOL ENV en lecture (file de notifications ajoutée en 0.32).
 - Implémentation MIDI des réglages ajoutés en 0.30-0.33 (CC des envois, SRR / BR, time-stretch), une fois validés.
 
-- MIDI Out : la MPC voit-elle le port « MPCtakt CC Out » ?
+- MIDI Out : la MPC voit-elle le port « MPCtakt Midi Out » ?
 - Envois vers la MPC : garder Send 1..4 ou passer à un choix MPCtakt / MPC par effet (en réflexion).
 
 ## Reste à faire
