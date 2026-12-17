@@ -950,7 +950,7 @@ public:
             const int i = index - kPadName0;
             const int k = (int)std::lround(get(pidx(pSample, i)));
             char b[64];
-            if (k >= 1 && k <= (int)names_.size()) std::snprintf(b, sizeof b, "%02d %s", i + 1, names_[(size_t)k - 1].substr(0, 24).c_str());
+            if (k >= 1 && k <= (int)names_.size()) std::snprintf(b, sizeof b, "%02d %s", i + 1, stripNumber(names_[(size_t)k - 1]).substr(0, 24).c_str());   // 0.37: "01 01 Kick" -> "01 Kick"
             else std::snprintf(b, sizeof b, "%02d  -", i + 1);
             out = b; return true;
         }
@@ -959,8 +959,8 @@ public:
             const int ci = std::min(std::max(curInst_.load(), 0), kInst - 1);
             const int k = (int)std::lround(get(pidx(pSample, ci)));
             char b[96];
-            if (k >= 1 && k <= (int)names_.size()) std::snprintf(b, sizeof b, "%02d   %s", ci + 1, names_[(size_t)k - 1].substr(0, 40).c_str());
-            else std::snprintf(b, sizeof b, "%02d   empty", ci + 1);
+            if (k >= 1 && k <= (int)names_.size()) std::snprintf(b, sizeof b, "Pad %02d   %s", ci + 1, stripNumber(names_[(size_t)k - 1]).substr(0, 40).c_str());
+            else std::snprintf(b, sizeof b, "Pad %02d   empty", ci + 1);
             out = b; return true;
         }
         if (index == kCurInst)

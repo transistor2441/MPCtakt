@@ -83,6 +83,16 @@ file was loaded from) and the drives (`/media/*` on the MPC, `/Volumes/*` on a M
 - **BROWSE**: Browse is the only control of the page that takes the data wheel; **Clear** (in place of Open) leaves
   the current pad without sample. Cur Inst shows `-` when its pad has no sample. Page BROWSE 2 removed (its code stays).
 
+## 0.37 (SDK 1.2)
+- Built with the MPC Plugin SDK **1.2** (sub-tab grouping ported onto it); `plugin.json` records `"sdk-version": "1.2"`.
+- **Q-Links**: SubTab written from 1 again, as the SDK 1.2 writes it for its own sub-pages (fnKeySubIndex 1 = SubTab 2).
+  0.32 to 0.36 counted from 0, which put the knobs of each page on the wrong sub-tab.
+- **No empty picture names** in the skin (SDK 1.2: an Image with `""` can crash the MPC); colour-only areas use `"Invalid"`.
+- **Sounds mode tile** and **Track Edit icon** (`browser_images/`): MPCtakt shows up as a tile in Sounds > Plugins.
+- Readability / touch (SDK 1.2 checks): MIXER Mute / Solo 70 x 48, faders 48 wide, values 22 px; effect texts 22 px.
+- Pad names without the file's leading number ("01 Kick", not "01 01 Kick"); the header of the PAD / FX pages says
+  "Pad 01   Kick".
+
 ## 0.36.1
 - The MIDI port is named "MPCtakt Midi Out".
 

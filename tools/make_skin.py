@@ -134,7 +134,7 @@ def text_label(name, text, rect, height=24.0, colour="ffbdbdbd"):
                                 "type": "Text", "handleName": "Data", "text": text}, rect)
 
 
-def image(name, colour, rect, img=""):
+def image(name, colour, rect, img="Invalid"):   # 0.37: "" can crash the MPC (SDK 1.2); "Invalid" = no picture
     return entry(name, "Image", {"version": 2, "imageType": "Regular", "colour": colour, "image": img}, rect)
 
 
@@ -407,7 +407,7 @@ def x_row(prm, handles, pad):
 
 def page_common(prm, probe):
     return [label("inst", "Value", prm("Inst Name"), rect(GX, 2, 700, 38), 30.0, "ffffffff"),   # 0.23: number + sample name / empty
-            label("probe", "Value", prm(probe), rect(1180, 6, 90, 30), 14.0, "00000000")]   # the MPC asks its text when the page opens
+            label("probe", "Value", prm(probe), rect(1180, 6, 90, 30), 22.0, "00000000")]   # the MPC asks its text when the page opens
 
 
 # ---- page BROWSE (0.20) -----------------------------------------------------------------------------------------------
@@ -653,10 +653,10 @@ def make_fx_pngs(out):
     hc = Image.new("RGBA", (8, 22), (0, 0, 0, 0)); ImageDraw.Draw(hc).rounded_rectangle([0, 1, 7, 20], radius=2, fill=(0xff, 0xd3, 0x4a, 0xff)); hc.save(os.path.join(out, "tk_hcap.png"))
     for nm, txt, on_col in (("m", "MUTE", (0xff, 0xd3, 0x4a, 0xff)), ("s", "SOLO", (0x4c, 0xe0, 0x6a, 0xff))):
         for on in (False, True):
-            b = Image.new("RGBA", (70, 36), (0, 0, 0, 0)); db_ = ImageDraw.Draw(b)
-            db_.rounded_rectangle([0, 0, 69, 35], radius=6, fill=on_col if on else (0x3a, 0x3a, 0x40, 0xff), outline=(0x88, 0x88, 0x8c, 0xff), width=1)
-            tw = db_.textlength(txt, font=font(17))
-            db_.text(((70 - tw) / 2, 7), txt, fill=(0x10, 0x10, 0x10, 0xff) if on else (0xdd, 0xdd, 0xdd, 0xff), font=font(17))
+            b = Image.new("RGBA", (70, 48), (0, 0, 0, 0)); db_ = ImageDraw.Draw(b)   # 0.37: 48 px tall (SDK 1.2: touch size)
+            db_.rounded_rectangle([0, 0, 69, 47], radius=7, fill=on_col if on else (0x3a, 0x3a, 0x40, 0xff), outline=(0x88, 0x88, 0x8c, 0xff), width=1)
+            tw = db_.textlength(txt, font=font(20))
+            db_.text(((70 - tw) / 2, 11), txt, fill=(0x10, 0x10, 0x10, 0xff) if on else (0xee, 0xee, 0xee, 0xff), font=font(20))
             b.save(os.path.join(out, "tk_mx_%s%s.png" % (nm, "_on" if on else "")))
     for on in (False, True):   # LFO Sync: a button that says its state
         b = Image.new("RGBA", (190, 58), (0, 0, 0, 0)); dbb = ImageDraw.Draw(b)
@@ -702,19 +702,19 @@ def page_fx(prm, name):
     """additions to the FX pages (0.31, 0.32)"""
     c = [label("inst", "Value", prm("Inst Name"), rect(GX, 0, 700, 33), 26.0, "ffffffff")]
     if name == "FILTER":
-        c.append(label("probe", "Value", prm("Probe F"), rect(1180, 2, 90, 30), 14.0, "00000000"))
+        c.append(label("probe", "Value", prm("Probe F"), rect(1180, 2, 90, 30), 22.0, "00000000"))
         c += curve(prm, "FC%02d", FGY, FGH, "f")
         c += [image("ruler", "0", rect(GCX, FGY + FGH + 2, GCW, RULH), "tk_ruler.png"),
               xypad("cut mark", prm("H Cut"), FIXED_MID, "tk_cutm.png", rect(GCX - 1, FGY + FGH + 2, GCW + 3, RULH)),
               label("cut live", "Value", prm("Cut Live"), rect(790, 0, 380, 33), 24.0, "ff4ce06a"),
               image("audio path", "0", rect(23, 548, 1238, 56), "tk_path.png")]
     elif name == "EQ":
-        c.append(label("probe", "Value", prm("Probe Q"), rect(1180, 2, 90, 30), 14.0, "00000000"))
+        c.append(label("probe", "Value", prm("Probe Q"), rect(1180, 2, 90, 30), 22.0, "00000000"))
         c += curve(prm, "QC%02d", EGY, EGH, "e")
         c.append(image("ruler", "0", rect(GCX, EGY + EGH + 2, GCW, RULH), "tk_ruler.png"))
     else:
         l = int(name[-1])
-        c += [label("probe", "Value", prm("Probe L%d" % l), rect(1180, 2, 90, 30), 14.0, "00000000"),
+        c += [label("probe", "Value", prm("Probe L%d" % l), rect(1180, 2, 90, 30), 22.0, "00000000"),
               strip("scope", "tk_scope.png", len(WAVES), prm("Ic Wave%d" % l), rect(SCX, SCY, SCW, SCH)),
               xypad("dot", prm("H L%dX" % l), prm("H L%dY" % l), "tk_dot.png", rect(SCX, SCY, SCW, SCH)),
               label("lfo live", "Value", prm("L%d Live" % l), rect(23, 480, 630, 50), 32.0, "ff4ce06a")]
@@ -734,24 +734,24 @@ def tiny_knob(name, kind, handle, r):
 
 
 def page_mixer(prm):
-    c = [label("probe", "Value", prm("Probe M"), rect(1180, 2, 90, 30), 14.0, "00000000")]
+    c = [label("probe", "Value", prm("Probe M"), rect(1180, 2, 90, 30), 22.0, "00000000")]
     for k in range(16):
         x, n = k * MXW, "%02d" % (k + 1)
-        c += [image("strip bg %d" % k, "ff1a1a1c" if k % 2 == 0 else "ff202024", rect(x + 1, 36, MXW - 2, 520)),
-              label("name %d" % k, "Value", prm("Pad Name " + n), rect(x + 4, 38, MXW - 6, 28), 15.0, "ffffffff"),
+        c += [image("strip bg %d" % k, "ff1a1a1c" if k % 2 == 0 else "ff202024", rect(x + 1, 36, MXW - 2, 542)),
+              label("name %d" % k, "Value", prm("Pad Name " + n), rect(x + 2, 38, MXW - 4, 28), 18.0, "ffffffff"),
               strip("meter %d" % k, "tk_meter.png", METER_FRAMES, prm("Meter " + n), rect(x + 8, MX_METER_Y, 14, MX_METER_H)),
               image("fader track %d" % k, "0", rect(x + 44, MX_METER_Y, 8, MX_METER_H), "tk_ftrack.png"),
-              xypad("fader %d" % k, FIXED_MID, prm("Level " + n), "tk_fcap.png", rect(x + 26, MX_METER_Y - 9, 44, MX_METER_H + 18)),
-              label("level %d" % k, "Value", prm("Level " + n), rect(x + 4, 276, MXW - 6, 22), 15.0, "ffbdbdbd"),
-              tiny_knob("pan %d" % k, "knobTinyBi", prm("Pan " + n), rect(x + 2, 302, 76, 66)),
-              tiny_knob("gain %d" % k, "knobTinyBi", prm("Gain " + n), rect(x + 2, 372, 76, 66)),
+              xypad("fader %d" % k, FIXED_MID, prm("Level " + n), "tk_fcap.png", rect(x + 24, MX_METER_Y - 9, 48, MX_METER_H + 18)),
+              label("level %d" % k, "Value", prm("Level " + n), rect(x + 2, 272, MXW - 4, 26), 22.0, "ffbdbdbd"),
+              tiny_knob("pan %d" % k, "knobTinyBi", prm("Pan " + n), rect(x + 2, 300, 76, 66)),
+              tiny_knob("gain %d" % k, "knobTinyBi", prm("Gain " + n), rect(x + 2, 368, 76, 66)),
               entry("mute %d" % k, "Button", {"version": 2, "onImage": "tk_mx_m_on.png", "offImage": "tk_mx_m.png", "buttonId": 1,
                                              "numButtonsInGroup": 1, "handleName": prm("Mute " + n), "gestureBehaviour": "Instant"},
-                    rect(x + 5, 442, 70, 36)),
+                    rect(x + 5, 438, 70, 48)),
               entry("solo %d" % k, "Button", {"version": 2, "onImage": "tk_mx_s_on.png", "offImage": "tk_mx_s.png", "buttonId": 1,
                                              "numButtonsInGroup": 1, "handleName": prm("Solo " + n), "gestureBehaviour": "Instant"},
-                    rect(x + 5, 482, 70, 36)),
-              tiny_knob("out %d" % k, "textMenu", prm("Out " + n), rect(x + 2, 522, 76, 34))]
+                    rect(x + 5, 490, 70, 48)),
+              tiny_knob("out %d" % k, "textMenu", prm("Out " + n), rect(x + 2, 542, 76, 34))]
     return c
 
 
@@ -894,7 +894,7 @@ def post032(tui, tabs, prm, done):
         elif name == "MIXER":
             add = page_mixer(prm)
             comps.extend(P(add))
-            set_(t, "qlinkBoundsData", ["%d 34 320 524" % (320 * b) for b in range(4)])
+            set_(t, "qlinkBoundsData", ["%d 34 320 546" % (320 * b) for b in range(4)])
             done.append("MIXER +%d" % len(add))
         elif name in ("STRETCH", "SENDS"):
             comps.append(P(label("inst", "Value", prm("Inst Name"), rect(GX, 0, 700, 33), 26.0, "ffffffff")))
@@ -907,7 +907,7 @@ def post032(tui, tabs, prm, done):
                     set_(get(e, "bounds"), "bounds", "40 470 1200 56")
             comps.append(P(label("edit name", "Value", prm("Edit Name"), rect(40, 530, 1200, 50), 34.0, "ff4ce06a")))
         if name not in ("WAVE", "VOL ENV", "FILTER", "EQ", "LFO 1", "LFO 2", "LFO 3", "MIXER", "DELAY", "REVERB", "CHORUS"):
-            comps.append(P(label("probe o", "Value", prm("Probe O"), rect(1180, 2, 90, 30), 14.0, "00000000")))
+            comps.append(P(label("probe o", "Value", prm("Probe O"), rect(1180, 2, 90, 30), 22.0, "00000000")))
 
 
 TINY = {"Focus": "0 0 76 66", "Knob": "15 0 46 46", "Value": "0 46 76 20"}
@@ -1080,23 +1080,24 @@ def post034(tui, tabs, prm, done):
             set_(t, "qlinkBoundsData", ["%s %d %s %s" % (r[0], int(r[1]) + dy, r[2], r[3]) for r in qb])
         if name in ("DELAY", "REVERB", "CHORUS"):
             probe = {"DELAY": "Probe D", "REVERB": "Probe R", "CHORUS": "Probe C"}[name]
-            add = [label("probe", "Value", prm(probe), rect(1180, 2, 90, 30), 14.0, "00000000"),
+            add = [label("probe", "Value", prm(probe), rect(1180, 2, 90, 30), 22.0, "00000000"),
                    image("fx bg", "ff1a1a1c", rect(GCX, 38, GCW, XH))]
             for k in range(GCOLS):
                 add.append(strip("x%02d" % k, "tk_gcol_x.png", GFRAMES, prm("XC%02d" % k), rect(GCX + k * 10, 38, 10, XH)))
             add.append(strip("x ruler", "tk_xruler.png", 2 + len(RULER_SEC), prm("X Ruler"), rect(GCX, XRY, GCW, XRH)))
-            add.append(label("fx info", "Value", prm("FX Info"), rect(GCX, 160, GCW, 30), 20.0, "ffbdbdbd"))
+            add.append(label("fx info", "Value", prm("FX Info"), rect(GCX, 160, GCW, 30), 22.0, "ffbdbdbd"))
             comps.extend(P(add))
             done.append("%s picture" % name)
 
 
 def fix_qlinks(path, tabs, prm):
-    """0.32: SubTab counted from 0 (the MPC's fnKeySubIndex), and the MIXER's knobs on the 16 levels"""
+    """the MIXER's knobs on the 16 levels (0.32)"""
     q = load_pairs(path)
     m = get(get(q, "Screen Mode Q-Links"), "map")
     names = [get(t, "tabName") for t in tabs]
     for i, e in enumerate(m):
-        set_(e, "SubTab", get(e, "SubTab") - 1)
+        # 0.37 (SDK 1.2): SubTab stays 1-based, as the SDK writes it (its MPE sub-page is SubTab 2 for fnKeySubIndex 1);
+        # 0.32 to 0.36 wrote it from 0, which put each page's Q-Links on the wrong sub-tab.
         if i < len(names) and names[i] == "MIXER":
             ql = get(e, "Q-Links")
             order = [13, 14, 15, 16, 9, 10, 11, 12, 5, 6, 7, 8, 1, 2, 3, 4]   # RowTopDown: bank 1 = pads 1..4

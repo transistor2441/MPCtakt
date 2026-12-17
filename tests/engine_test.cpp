@@ -669,7 +669,7 @@ int main()
       tap("tlx", "tly", 6, 8);
       CHECK(std::fabs(G("brsel") - (1.0f - 6.0f / 7.0f)) < 1e-3f && txt("brinfo").find(" s ") != std::string::npos, "a tap on line 7 selects it and plays it (%.3f)", G("brsel"));
       { std::string nm; r.p.formatValue(r.idx("instname"), 0.0f, nm);
-        CHECK(nm == "02   04 HatC", "WAVE / VOL ENV name: instrument and its sample (%s)", nm.c_str()); }
+        CHECK(nm == "Pad 02   HatC", "WAVE / VOL ENV name: instrument and its sample (%s)", nm.c_str()); }
       // slide the finger: the list scrolls, nothing opens or plays (0.22)
       { const std::string before = txt("brow1");
         r.setP("tlx", 0.5f); r.setP("tly", 0.30f); w(); r.setP("tly", 0.30f + 4.0f / 8.0f); w(); w(); r.setP("tlx", 0.0f); r.setP("tly", 0.0f); w();
@@ -764,7 +764,7 @@ int main()
       r.setP("brload", 1.0f); w(); r.setP("brload", 0.0f); w(); w();
       std::string nm; r.p.formatValue(r.idx("instname"), 0.0f, nm);
       r.clear(); r.run(4410, { noteOn(3, 127) });
-      CHECK(nm == "04   x" && r.peak(0, 4410) > 0.01f, "a FLAC file plays on instrument 4 (%s, %.3f)", nm.c_str(), r.peak(0, 4410));
+      CHECK(nm == "Pad 04   x" && r.peak(0, 4410) > 0.01f, "a FLAC file plays on instrument 4 (%s, %.3f)", nm.c_str(), r.peak(0, 4410));
       // BROWSE 2: a tap on pad 6 of the grid (2nd column, 2nd row from the bottom) loads the selected file there
       r.setP("tgx", (1.5f) / 4.0f); r.setP("tgy", (1.5f) / 4.0f); w(); r.setP("tgx", 0.0f); r.setP("tgy", 0.0f); w(); w(); w();
       std::string p6; r.p.formatValue(r.idx("padname06"), 0.0f, p6);
