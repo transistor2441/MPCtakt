@@ -46,7 +46,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 2754, "2754 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 2758, "2758 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -917,6 +917,17 @@ int main()
         r.p.loadKit(9, 9);
         CHECK((int)r.p.get(r.idx("fty07")) == 7 && (int)r.p.get(r.idx("l2dst07")) == 4 && std::fabs(r.p.get(r.idx("eq3gn07")) + 6.0f) < 0.01f,
               "a kit saves and loads the effect settings (filter, LFO dest, EQ gain)");
+        // 0.36: kits keep the shared effects; Kit FX Off leaves them alone
+        r.setP("dlyfb", 77.0f); r.setP("revsize", 33.0f); r.setP("dlysync", 0.0f); r.setP("dlyms", 420.0f);
+        r.p.saveKit(9, 9);
+        r.setP("dlyfb", 10.0f); r.setP("revsize", 90.0f); r.setP("dlysync", 1.0f);
+        r.setP("kitfx", 0.0f); r.p.loadKit(9, 9);
+        const bool keptOff = std::fabs(r.p.get(r.idx("dlyfb")) - 10.0f) < 0.01f;
+        r.setP("kitfx", 1.0f); r.p.loadKit(9, 9);
+        CHECK(keptOff && std::fabs(r.p.get(r.idx("dlyfb")) - 77.0f) < 0.01f && std::fabs(r.p.get(r.idx("revsize")) - 33.0f) < 0.01f &&
+              r.p.get(r.idx("dlysync")) < 0.5f && std::fabs(r.p.get(r.idx("dlyms")) - 420.0f) < 0.5f,
+              "a kit keeps DELAY / REVERB settings (Fdbk %.0f, Size %.0f, Free %.0f ms); Kit FX Off leaves them alone", r.p.get(r.idx("dlyfb")), r.p.get(r.idx("revsize")), r.p.get(r.idx("dlyms")));
+        r.setP("dlyfb", 40.0f); r.setP("revsize", 50.0f); r.setP("dlysync", 1.0f);
         std::system("rm -rf '/home/claude/mpctakt/Content/Kits/Bank 009'");
         // 0.31: LFO 3, Sync, live display
         cc(4, 49, 127); cc(4, 118, 0);
@@ -934,6 +945,22 @@ int main()
         std::string ct; r.setP("fty01", 1.0f); r.setP("fcut01", 1000.0f); r.setP("l3dst01", 4.0f);
         r.clear(); r.run(4410 * 2, { noteOn(0, 120) }); std::this_thread::sleep_for(std::chrono::milliseconds(300));
         r.p.formatValue(r.idx("cutlive"), 0.0f, ct);
+        {   // 0.36: LFO -> Rev Size, only from the FX LFO Pad
+            std::string ft; r.setP("l3dst01", 25.0f); r.setP("fxpad", 1.0f);
+            r.clear(); r.run(4410, { noteOn(0, 120) }); std::this_thread::sleep_for(std::chrono::milliseconds(300));
+            r.p.formatValue(r.idx("lfolive3"), 0.0f, ft);
+            std::string ft2; r.setP("fxpad", 5.0f); std::this_thread::sleep_for(std::chrono::milliseconds(300));
+            r.p.formatValue(r.idx("lfolive3"), 0.0f, ft2);
+            CHECK(ft.find("-> Rev Size") == 0 && ft2.find("only the FX LFO Pad") != std::string::npos, "LFO 3 -> Rev Size: '%s'; from another pad: '%s'", ft.c_str(), ft2.c_str());
+            r.setP("fxpad", 1.0f); r.setP("l3dst01", 4.0f);
+            // 0.36: MIDI out: enabling it opens the port or says why not, and never stops the plugin
+            r.setP("midiout", 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(300));
+            std::string ms; r.p.formatValue(r.idx("midioutst"), 0.0f, ms);
+            r.setP("fcut01", 3000.0f); std::this_thread::sleep_for(std::chrono::milliseconds(100)); r.run(4410);
+            std::string ms2; r.p.formatValue(r.idx("midioutst"), 0.0f, ms2);
+            CHECK(ms != "off" && r.finite(), "MIDI Out On: '%s' then '%s'", ms.c_str(), ms2.c_str());
+            r.setP("midiout", 0.0f);
+        }
         CHECK(ct.find("Cutoff now") == 0 && r.p.get(r.idx("cutmark")) > 0.0f, "FILTER page live cutoff: '%s', marker %.2f", ct.c_str(), r.p.get(r.idx("cutmark")));
         CHECK((int)r.p.get(r.idx("icfty")) == 1 && (int)r.p.get(r.idx("icwav3")) == 2, "type pictures follow Cur Pad (filter %d, LFO 3 wave %d)", (int)r.p.get(r.idx("icfty")), (int)r.p.get(r.idx("icwav3")));
     }

@@ -387,7 +387,10 @@
           "param": "Bits",
           "widget": "knob"
         },
-        "empty",
+        {
+          "param": "FX LFO Pad",
+          "widget": "knob"
+        },
         "empty"
       ]
     },
@@ -629,9 +632,8 @@
           "overlay": "menu"
         },
         {
-          "param": "Bank CC",
-          "widget": "knob",
-          "overlay": "menu"
+          "param": "Kit FX",
+          "widget": "switch"
         },
         {
           "param": "Kit State",
@@ -1435,7 +1437,17 @@
         {
           "param": "CC Map",
           "widget": "switch"
-        }
+        },
+        {
+          "param": "Bank CC",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "MIDI Out",
+          "widget": "switch"
+        },
+        "empty"
       ]
     },
     {

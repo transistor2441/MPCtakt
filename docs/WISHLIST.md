@@ -1,6 +1,6 @@
 # MPCtakt : liste de souhaits
 
-Mise à jour le 17/12/2026, avec la version 0.35.
+Mise à jour le 17/12/2026, avec la version 0.36.
 
 Efforts : **S** = 1 version, **M** = 2 à 3, **L** = 4 à 6, **XL** = plus de 6.
 
@@ -16,6 +16,7 @@ Efforts : **S** = 1 version, **M** = 2 à 3, **L** = 4 à 6, **XL** = plus de 6.
 | 0.32 | MIXER ; Drive Pre / Post ; courbes réelles du filtre et de l'EQ ; kits dans le navigateur ; renommage des kits et des banques |
 | 0.33 | SRR / BR ; 5 caractères de drive ; delay, reverb et chorus en envoi ; time-stretch (onglet STRETCH) ; boutons avec texte ; MIXER revu |
 | 0.34 | Envois vers les returns de la MPC (par bus) ; sorties des effets sur bus ; delay / chorus vers la reverb ; pages DELAY, REVERB, CHORUS avec images ; durée en mesures sur STRETCH |
+| 0.36 | Effets communs dans les kits (Kit FX) ; LFO vers Dly Time / Dly Fdbk / Rev Size / Cho Depth (FX LFO Pad) ; MIDI Out expérimental (port ALSA) |
 | 0.35 | Send 1..4 par pad (sorties dédiées pour les submix / returns de la MPC) ; delay Sync / Free ; règles de temps sous les images ; Drive Pre vraiment différent ; EQ revu |
 
 ## En attente de validation sur la MPC
@@ -23,6 +24,9 @@ Efforts : **S** = 1 version, **M** = 2 à 3, **L** = 4 à 6, **XL** = plus de 6.
 - EQ + LFO : gain d'EQ sans effet après avoir mis un LFO sur EQ3 Freq (non reproduit hors MPC ; peut-être un Q-Link mal affecté).
 - Craquements à l'ouverture de WAVE / VOL ENV en lecture (file de notifications ajoutée en 0.32).
 - Implémentation MIDI des réglages ajoutés en 0.30-0.33 (CC des envois, SRR / BR, time-stretch), une fois validés.
+
+- MIDI Out : la MPC voit-elle le port « MPCtakt CC Out » ?
+- Envois vers la MPC : garder Send 1..4 ou passer à un choix MPCtakt / MPC par effet (en réflexion).
 
 ## Reste à faire
 1. **Recherche de samples similaires** (L) : voir docs/SIMILARITY.md pour l'étude des méthodes.

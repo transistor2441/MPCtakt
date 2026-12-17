@@ -3853,7 +3853,11 @@
           "Bits",
           "Dly Send",
           "Rev Send",
-          "Cho Send"
+          "Cho Send",
+          "Dly Time",
+          "Dly Fdbk",
+          "Rev Size",
+          "Cho Depth"
         ]
       },
       {
@@ -3927,7 +3931,11 @@
           "Bits",
           "Dly Send",
           "Rev Send",
-          "Cho Send"
+          "Cho Send",
+          "Dly Time",
+          "Dly Fdbk",
+          "Rev Size",
+          "Cho Depth"
         ]
       },
       {
@@ -4001,7 +4009,11 @@
           "Bits",
           "Dly Send",
           "Rev Send",
-          "Cho Send"
+          "Cho Send",
+          "Dly Time",
+          "Dly Fdbk",
+          "Rev Size",
+          "Cho Depth"
         ]
       },
       {
@@ -4176,6 +4188,20 @@
         "value": [
           "Free",
           "Sync"
+        ]
+      },
+      {
+        "key": "Parameter 2754",
+        "value": [
+          "Off",
+          "On"
+        ]
+      },
+      {
+        "key": "Parameter 2756",
+        "value": [
+          "Off",
+          "On"
         ]
       },
       {
@@ -36174,6 +36200,35 @@
               "version": 2,
               "componentData": {
                 "version": 1,
+                "name": "FX LFO Pad",
+                "type": "knobUni",
+                "data": {
+                  "version": 1,
+                  "handleName": "Data"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": [
+                  {
+                    "key": "Data",
+                    "value": "Parameter 2755"
+                  }
+                ]
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "Yes",
+                "showWhenDataModelInvalid": "Hide",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "663 346 278 107"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
                 "name": "inst",
                 "type": "Label",
                 "data": {
@@ -36249,7 +36304,7 @@
         "qlinkBoundsData": [
           "13 35 1258 127",
           "13 186 1258 127",
-          "13 336 618 127"
+          "13 336 938 127"
         ]
       },
       {
@@ -39089,11 +39144,16 @@
               "version": 2,
               "componentData": {
                 "version": 1,
-                "name": "Bank CC",
-                "type": "knobUniMenu",
+                "name": "Kit FX",
+                "type": "Button",
                 "data": {
-                  "version": 1,
-                  "handleName": "Data"
+                  "version": 2,
+                  "onImage": "tk_sw_kit_fx_on.png",
+                  "offImage": "tk_sw_kit_fx.png",
+                  "buttonId": 1,
+                  "numButtonsInGroup": 1,
+                  "handleName": "Data",
+                  "gestureBehaviour": "Instant"
                 }
               },
               "handle remapping": {
@@ -39101,7 +39161,7 @@
                 "map": [
                   {
                     "key": "Data",
-                    "value": "Parameter 1255"
+                    "value": "Parameter 2754"
                   }
                 ]
               },
@@ -57906,6 +57966,69 @@
               "version": 2,
               "componentData": {
                 "version": 1,
+                "name": "Bank CC",
+                "type": "knobUniMenu",
+                "data": {
+                  "version": 1,
+                  "handleName": "Data"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": [
+                  {
+                    "key": "Data",
+                    "value": "Parameter 1255"
+                  }
+                ]
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "Yes",
+                "showWhenDataModelInvalid": "Hide",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "343 196 278 107"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "MIDI Out",
+                "type": "Button",
+                "data": {
+                  "version": 2,
+                  "onImage": "tk_sw_midi_out_on.png",
+                  "offImage": "tk_sw_midi_out.png",
+                  "buttonId": 1,
+                  "numButtonsInGroup": 1,
+                  "handleName": "Data",
+                  "gestureBehaviour": "Instant"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": [
+                  {
+                    "key": "Data",
+                    "value": "Parameter 2756"
+                  }
+                ]
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "Yes",
+                "showWhenDataModelInvalid": "Hide",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "663 196 278 107"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
                 "name": "learn info",
                 "type": "Label",
                 "data": {
@@ -57916,7 +58039,7 @@
                       "version": 1,
                       "name": "Titillium Web",
                       "style": "Regular",
-                      "height": 32.0
+                      "height": 30.0
                     },
                     "colour": "ffffffff",
                     "justification": "left verticallyCentred",
@@ -57936,7 +58059,44 @@
                 "showWhenDataModelInvalid": "Show",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "40 318 1200 44"
+                "bounds": "40 318 600 44"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "midi out",
+                "type": "Label",
+                "data": {
+                  "version": 1,
+                  "textStyle": {
+                    "version": 1,
+                    "font": {
+                      "version": 1,
+                      "name": "Titillium Web",
+                      "style": "Regular",
+                      "height": 22.0
+                    },
+                    "colour": "ff4ce06a",
+                    "justification": "left verticallyCentred",
+                    "case": "Original"
+                  },
+                  "type": "Value",
+                  "handleName": "Parameter 2757"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "650 318 590 44"
               }
             },
             {
@@ -58006,7 +58166,7 @@
         },
         "qlinkBoundsData": [
           "13 35 1258 127",
-          "13 186 298 127"
+          "13 186 938 127"
         ]
       },
       {

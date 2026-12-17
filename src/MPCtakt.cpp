@@ -29,6 +29,7 @@
 #include "tk_fx.h"
 #include "tk_sendfx.h"
 #include "tk_stretch.h"
+#include "tk_midiout.h"
 #include "dsp/wav.h"
 #include "../common/mpctakt_bus.h"
 
@@ -211,7 +212,8 @@ enum LfoField { lfWave = 0, lfSpeed, lfMult, lfDepth, lfDest, lfMode, lfFade, lf
 constexpr int kNumLfo = 3;
 inline int lfoSet(int l, int f) { return fsLfo0 + kNumLfoFields * l + f; }
 enum LfoDest { ldOff = 0, ldPitch, ldLevel, ldPan, ldCut, ldRes, ldDrive, ldStart, ldEq1G, ldEq2G, ldEq3G, ldEq4G,
-               ldEq1F, ldEq2F, ldEq3F, ldEq4F, ldNxtSpeed, ldNxtDepth, ldSrr, ldBits, ldSndDly, ldSndRev, ldSndCho, kNumLfoDests };
+               ldEq1F, ldEq2F, ldEq3F, ldEq4F, ldNxtSpeed, ldNxtDepth, ldSrr, ldBits, ldSndDly, ldSndRev, ldSndCho,
+               ldDlyTime, ldDlyFb, ldRevSize, ldChoDepth, kNumLfoDests };   // 0.36: shared effects (FX LFO Pad only)
 constexpr int kFxBase    = kCcMap + 1;                       // 1331..: 47 settings x 16
 constexpr int kEFx       = kFxBase + kNumFx * kInst;         // their EDIT mirrors
 inline int fxIdx(int s, int inst) { return kFxBase + s * kInst + inst; }
@@ -265,7 +267,12 @@ constexpr int kXInfo = kTsRegion + 1;                        // text: what the e
 constexpr int kDlySync = kXInfo + 1;                         // Free / Sync
 constexpr int kDlyMs = kDlySync + 1;                         // delay time when Free (ms)
 constexpr int kXRuler = kDlyMs + 1;                          // frame of the ruler: 0 none, 1 = 2 bars, 2.. = kRulerSec
-constexpr int kNumParams = kXRuler + 1;
+// 0.36: kits carry the shared effects; LFOs of one pad modulate them; MIDI out through a virtual ALSA port
+constexpr int kKitFx = kXRuler + 1;                          // loading a kit sets DELAY / REVERB / CHORUS too (Off / On)
+constexpr int kFxPad = kKitFx + 1;                           // the pad (1..16) whose LFOs may modulate the shared effects
+constexpr int kMidiOut = kFxPad + 1;                         // Off / On: CCs of the table sent on a virtual MIDI port
+constexpr int kMidiOutState = kMidiOut + 1;                  // text: state of the port (diagnostic)
+constexpr int kNumParams = kMidiOutState + 1;
 const double kRulerSec[] = {0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0};   // spans of the time rulers (frames 2..9)
 constexpr int kNumRulers = 2 + (int)(sizeof(kRulerSec) / sizeof(kRulerSec[0]));
 const double kDlyBeats[] = {0.125, 1.0 / 6.0, 0.25, 1.0 / 3.0, 0.375, 0.5, 2.0 / 3.0, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0};
@@ -635,6 +642,10 @@ public:
             addParam(mpc::choiceParam("dlysync", "Dly Sync", {"Free", "Sync"}, 1));
             { mpc::Param q = mpc::floatParam("dlyms", "Dly Ms", 1.0f, 2000.0f, 250.0f, "ms", 0); q.logarithmic = true; addParam(q); }
             disp(mpc::intParam("xruler", "X Ruler", 0, kNumRulers - 1, 0));
+            addParam(mpc::choiceParam("kitfx", "Kit FX", {"Off", "On"}, 1));
+            addParam(mpc::intParam("fxpad", "FX LFO Pad", 1, 16, 1));
+            addParam(mpc::choiceParam("midiout", "MIDI Out", {"Off", "On"}, 0));
+            disp(mpc::intParam("midioutst", "MIDI Out St", 0, 100000, 0));
             for (bool& a : touchArmed_) a = true;
             for (auto& m : ccMap_) m.store(kNoParam);
         }
@@ -796,6 +807,7 @@ public:
         }
         if (index == kTsRegion) { out = tsRegionText(); return true; }
         if (index == kXInfo) { std::lock_guard<std::mutex> l(kitMx_); out = xInfo_; return true; }
+        if (index == kMidiOutState) { std::lock_guard<std::mutex> l(kitMx_); out = midiOutShown_.empty() ? std::string("off") : midiOutShown_; return true; }
         if (index == kProbeO || index == kProbeM)   // 0.32: which page is shown (the MPC asks these texts when a page opens)
         {
             page_.store(index == kProbeM ? pgMixer : pgOther, std::memory_order_release);
@@ -1189,7 +1201,7 @@ private:
             case lfDest:  return mpc::choiceParam(pid, pnm, {"Off", "Pitch", "Level", "Pan", "Cutoff", "Reso", "Drive", "Start",
                                                              "EQ1 Gain", "EQ2 Gain", "EQ3 Gain", "EQ4 Gain", "EQ1 Freq", "EQ2 Freq",
                                                              "EQ3 Freq", "EQ4 Freq", "Nxt Speed", "Nxt Depth", "SRR", "Bits",
-                                                             "Dly Send", "Rev Send", "Cho Send"}, 0);
+                                                             "Dly Send", "Rev Send", "Cho Send", "Dly Time", "Dly Fdbk", "Rev Size", "Cho Depth"}, 0);
             case lfMode:  return mpc::choiceParam(pid, pnm, {"Free", "Trig", "Hold", "One", "Half"}, 0);
             case lfFade:  return mpc::floatParam(pid, pnm, -64.0f, 63.0f, 0.0f, "", 1);
             case lfSync:  return mpc::choiceParam(pid, pnm, {"Free", "Sync"}, 1);   // 0.31: Sync = Speed on 1, 2, 4 .. 64 (in time)
@@ -1737,6 +1749,53 @@ private:
         const int j = get(kCcMap) >= 0.5f ? tableSyncDt(cc) : tableSync(cc);
         if (j < 0) return;
         setNormalised(get(kCcTarget) >= 0.5f ? proxyIdx(j) : realIdx(j, ch), v);
+        if (get(kCcTarget) < 0.5f) ccOutLast_[ch & 15][cc].store((int16_t)value, std::memory_order_relaxed);   // 0.36: no echo on MIDI out
+    }
+    // 0.36: MIDI out (worker thread). The settings of the CC table (MPCtakt or Digitakt, as CC Map) are sent as Control
+    // Changes on the pad's channel (pad n = channel n) whenever they change, on the virtual port "MPCtakt". Values that
+    // came in as CCs are not sent back.
+    void processMidiOut(std::chrono::steady_clock::time_point now)
+    {
+        const bool want = get(kMidiOut) >= 0.5f;
+        if (!want && midiOut_.isOpen()) { midiOut_.close(); midiOutText("off"); }
+        if (!want) { if (midiOutShown_.empty()) midiOutText("off"); return; }
+        if (!midiOut_.isOpen())
+        {
+            if (now < midiOutRetry_) return;
+            midiOutRetry_ = now + std::chrono::seconds(5);
+            if (!midiOut_.open("MPCtakt", "MPCtakt CC Out")) { midiOutText(midiOut_.state()); return; }
+            for (int k = 0; k < kInst; ++k) for (int c = 0; c < 128; ++c) ccOutLast_[k][c].store(-1, std::memory_order_relaxed);
+            midiOutPrimed_ = false;
+        }
+        const bool dt = get(kCcMap) >= 0.5f;
+        int sentNow = 0;
+        for (int c = 1; c < 120; ++c)
+        {
+            if (!ccUsable(c)) continue;
+            const int j = dt ? tableSyncDt(c) : tableSync(c);
+            if (j < 0) continue;
+            for (int k = 0; k < kInst; ++k)
+            {
+                const int v = (int)std::lround(getNormalised(realIdx(j, k)) * 127.0f);
+                const int last = ccOutLast_[k][c].load(std::memory_order_relaxed);
+                if (v == last) continue;
+                ccOutLast_[k][c].store((int16_t)v, std::memory_order_relaxed);
+                if (midiOutPrimed_ && sentNow < 64) { midiOut_.cc(k, c, v); ++sentNow; }   // at most 64 a pass (5 ms)
+                else if (midiOutPrimed_) ccOutLast_[k][c].store(-1, std::memory_order_relaxed);   // the next pass sends it
+            }
+        }
+        midiOutPrimed_ = true;   // the first pass only takes the current values (no burst of 1000 CCs when it opens)
+        if (now >= midiOutTextAt_)
+        {
+            midiOutTextAt_ = now + std::chrono::milliseconds(500);
+            midiOutText(midiOut_.state() + ", " + std::to_string(midiOut_.sent()) + " CC sent");
+        }
+    }
+    void midiOutText(const std::string& t)
+    {
+        if (t == midiOutShown_) return;
+        { std::lock_guard<std::mutex> l(kitMx_); midiOutShown_ = t; }
+        midiOutSeq_ = (midiOutSeq_ + 1) % 100000; set(kMidiOutState, (float)midiOutSeq_); notifyHostParameterChanged(kMidiOutState);
     }
     void setLearnText(const std::string& t)
     {
@@ -2029,7 +2088,30 @@ private:
         { mpc::log("MPCtakt: kit %s: not a kit file", file.c_str()); setKitState(ksBadFile, prog); return ksBadFile; }
         const tk::Json* ins = j.get("instruments");
         if (!ins || ins->t != tk::Json::T::Arr) { setKitState(ksBadFile, prog); return ksBadFile; }
+        applyKitFx(j);
         return applyKit(ins, file, prog);
+    }
+    // 0.36: the shared effects saved with a kit (by parameter id); with Kit FX Off they stay as they are. The running
+    // tails are not cleared: the delay glides to its new time, the reverb rings on with its new size.
+    static const std::vector<int>& kitFxParams()
+    {
+        static const std::vector<int> v = { kDlyTime, kDlyFb, kDlyPing, kDlyWidth, kDlyHp, kDlyLp, kDlyLevel, kRevSize, kRevPre, kRevDamp, kRevHp,
+                                            kRevLp, kRevLevel, kChoDepth, kChoSpeed, kChoWidth, kChoLevel, kDlyToRev, kChoToRev, kDlySync, kDlyMs };
+        return v;
+    }
+    void applyKitFx(const tk::Json& root)
+    {
+        if (get(kKitFx) < 0.5f) return;
+        const tk::Json* fx = root.get("effects");
+        if (!fx || fx->t != tk::Json::T::Obj) return;
+        const bool notify = notifying();
+        for (int idx : kitFxParams())
+        {
+            const tk::Json* v = fx->get(param(idx).id.c_str());
+            if (!v || v->t != tk::Json::T::Num) continue;
+            setPlain(idx, (float)v->n);
+            if (notify) notifyHostParameterChanged(idx);
+        }
     }
     // the 16 instruments of a kit (kit file or imported MPC program): samples read first, then all switched (0.27)
     KitState applyKit(const tk::Json* ins, const std::string& file, int prog)
@@ -2204,6 +2286,7 @@ private:
         if (!tk::readFile(path, text) || !tk::JsonReader(text).parse(j) || j.t != tk::Json::T::Obj) { setKitState(ksBadFile, 0); return ksBadFile; }
         const tk::Json* ins = j.get("instruments");
         if (!ins || ins->t != tk::Json::T::Arr) { setKitState(ksBadFile, 0); return ksBadFile; }
+        applyKitFx(j);
         // a kit of the kits folder ("<kits>/Bank 007 .../012 Name.json"): Kit Bank / Kit Prog point at it
         int bank = -1, prog = -1;
         if (path.compare(0, kitsDir_.size() + 1, kitsDir_ + "/") == 0)
@@ -2268,7 +2351,9 @@ private:
             }
             t += i + 1 < kInst ? " },\n" : " }\n";
         }
-        t += "  ]\n}\n";
+        t += "  ],\n  \"effects\": {";   // 0.36
+        { bool first = true; for (int idx : kitFxParams()) { t += (first ? " \"" : ", \"") + param(idx).id + "\": " + tk::jsonNum(get(idx)); first = false; } }
+        t += " }\n}\n";
         if (!tk::writeFile(dir + "/" + file, t)) { setKitState(ksWriteErr, prog); return ksWriteErr; }
         refreshKitNames(bank);
         if (notifying()) notifyHostParameterChanged(kKitProg);
@@ -2320,6 +2405,7 @@ private:
                 std::lock_guard<std::mutex> lock(stateMutex_);   // never during a state load (see lockForStateLoad)
                 processKits();
                 processLearn();
+                processMidiOut(now);
                 processBrowser(now);
                 {   // the instrument's name on WAVE / VOL ENV (0.23)
                     const int ci = std::min(std::max(curInst_.load(), 0), kInst - 1);
@@ -2708,6 +2794,16 @@ private:
             case ldNxtDepth: std::snprintf(b, sizeof b, "-> LFO %d Depth x%.2f", (l + 1) % kNumLfo + 1, 1.0 + v); break;
             case ldSrr:   std::snprintf(b, sizeof b, "-> SRR %.1f", std::min(64.0, std::max(1.0, (double)get(fxIdx(fsSrr, ci)) + 32.0 * v))); break;
             case ldBits:  std::snprintf(b, sizeof b, "-> Bits %.1f", std::min(16.0, std::max(1.0, (double)get(fxIdx(fsBits, ci)) + 8.0 * v))); break;
+            case ldDlyTime: case ldDlyFb: case ldRevSize: case ldChoDepth:
+            {
+                const int fp = std::min(std::max((int)std::lround(get(kFxPad)) - 1, 0), kInst - 1);
+                if (fp != ci) { std::snprintf(b, sizeof b, "-> only the FX LFO Pad (%d) moves the effects", fp + 1); break; }
+                if (d == ldDlyTime) std::snprintf(b, sizeof b, "-> Dly Time %.0f ms", dlySeconds() * 1000.0 * std::exp2((double)v));
+                else if (d == ldDlyFb) std::snprintf(b, sizeof b, "-> Dly Fdbk %.0f %%", std::min(95.0, std::max(0.0, (double)get(kDlyFb) + 100.0 * v)));
+                else if (d == ldRevSize) std::snprintf(b, sizeof b, "-> Rev Size %.0f %%", std::min(100.0, std::max(0.0, (double)get(kRevSize) + 100.0 * v)));
+                else std::snprintf(b, sizeof b, "-> Cho Depth %.0f %%", std::min(100.0, std::max(0.0, (double)get(kChoDepth) + 100.0 * v)));
+                break;
+            }
             case ldSndDly: case ldSndRev: case ldSndCho:
             {   static const char* sn[3] = {"Dly Send", "Rev Send", "Cho Send"};
                 const int e = d - ldSndDly;
@@ -3623,6 +3719,7 @@ private:
         static const int multOf[12] = {1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048};
         const int ci = std::min(std::max(curInst_.load(std::memory_order_relaxed), 0), kInst - 1);
         const float meterFall = (float)std::exp(-(double)n / (0.25 * sr));   // meters fall ~35 dB/s
+        const int fxPad = std::min(std::max((int)std::lround(get(kFxPad)) - 1, 0), kInst - 1);   // 0.36
         for (int k = 0; k < kInst; ++k)
         {
             // settings of this block
@@ -3677,6 +3774,7 @@ private:
                 if (tail_[k] == 0 && tailWas_[k]) { filt_[k].clear(); eq_[k].clear(); crush_[k].clear(); }
                 meterVal_[k].store(meterVal_[k].load(std::memory_order_relaxed) * meterFall, std::memory_order_relaxed);
                 tailWas_[k] = tail_[k] > 0;
+                if (k == fxPad) for (int q = 0; q < 4; ++q) fxMods_[q] = mods[ldDlyTime + q];
                 if (k == ci) publishLive(k, cut, mods);
                 continue;
             }
@@ -3753,6 +3851,7 @@ private:
             }
             meterVal_[k].store(std::max(blockPk, meterVal_[k].load(std::memory_order_relaxed) * meterFall), std::memory_order_relaxed);
             pitchMod_[k] = std::exp2(mods[ldPitch]);   // +-1 octave at full depth, for the next block's voices
+            if (k == fxPad) for (int q = 0; q < 4; ++q) fxMods_[q] = mods[ldDlyTime + q];
             if (k == ci) publishLive(k, cut, mods);
         }
         sendEffects(outL, outR, n);
@@ -3789,8 +3888,8 @@ private:
         if (tail(0))
         {
             std::memset(fxTmpL_, 0, sizeof(float) * (size_t)n); std::memset(fxTmpR_, 0, sizeof(float) * (size_t)n);
-            const float t = (float)(dlySeconds() * sr);
-            dly_.process(sendL_[0], sendR_[0], fxTmpL_, fxTmpR_, n, sr, t, get(kDlyFb) * 0.01f, get(kDlyPing) >= 0.5f, get(kDlyWidth) * 0.01f,
+            const float t = (float)(dlySeconds() * std::exp2((double)fxMods_[0]) * sr);   // 0.36: LFO -> Dly Time: +-1 octave
+            dly_.process(sendL_[0], sendR_[0], fxTmpL_, fxTmpR_, n, sr, t, std::min(0.95f, std::max(0.0f, get(kDlyFb) * 0.01f + fxMods_[1])), get(kDlyPing) >= 0.5f, get(kDlyWidth) * 0.01f,
                          get(kDlyHp), get(kDlyLp), get(kDlyLevel) * 0.01f);
             dest(kDlyOut, dl, dr);
             for (int i = 0; i < n; ++i) { dl[i] += fxTmpL_[i]; dr[i] += fxTmpR_[i]; sendL_[1][i] += toRev[0] * fxTmpL_[i]; sendR_[1][i] += toRev[0] * fxTmpR_[i]; }
@@ -3799,7 +3898,7 @@ private:
         if (tail(2))
         {
             std::memset(fxTmpL_, 0, sizeof(float) * (size_t)n); std::memset(fxTmpR_, 0, sizeof(float) * (size_t)n);
-            cho_.process(sendL_[2], sendR_[2], fxTmpL_, fxTmpR_, n, sr, get(kChoDepth) * 0.01f, get(kChoSpeed), get(kChoWidth) * 0.01f, get(kChoLevel) * 0.01f);
+            cho_.process(sendL_[2], sendR_[2], fxTmpL_, fxTmpR_, n, sr, std::min(1.0f, std::max(0.0f, get(kChoDepth) * 0.01f + fxMods_[3])), get(kChoSpeed), get(kChoWidth) * 0.01f, get(kChoLevel) * 0.01f);
             dest(kChoOut, dl, dr);
             for (int i = 0; i < n; ++i) { dl[i] += fxTmpL_[i]; dr[i] += fxTmpR_[i]; sendL_[1][i] += toRev[1] * fxTmpL_[i]; sendR_[1][i] += toRev[1] * fxTmpR_[i]; }
             if (toRev[1] > 0.0f) sendFed_ = true;
@@ -3807,7 +3906,7 @@ private:
         if (tail(1))
         {
             dest(kRevOut, dl, dr);
-            rev_.process(sendL_[1], sendR_[1], dl, dr, n, get(kRevSize) * 0.01f, get(kRevPre), get(kRevDamp), get(kRevHp), get(kRevLp), get(kRevLevel) * 0.01f);
+            rev_.process(sendL_[1], sendR_[1], dl, dr, n, std::min(1.0f, std::max(0.0f, get(kRevSize) * 0.01f + fxMods_[2])), get(kRevPre), get(kRevDamp), get(kRevHp), get(kRevLp), get(kRevLevel) * 0.01f);
         }
         if (sendFed_) { for (int e = 0; e < 3; ++e) { std::memset(sendL_[e], 0, sizeof(float) * (size_t)n); std::memset(sendR_[e], 0, sizeof(float) * (size_t)n); } sendFed_ = false; }
     }
@@ -3991,6 +4090,13 @@ private:
     tktbus::Segment* bus_ = nullptr;
     bool  busOk_ = false;
     float busL_[tktbus::kBuses][kMaxBlock] = {}, busR_[tktbus::kBuses][kMaxBlock] = {};
+    tk::AlsaMidiOut midiOut_;                                  // 0.36 (worker thread)
+    std::atomic<int16_t> ccOutLast_[kInst][128];               // last value sent / received per pad and CC
+    bool midiOutPrimed_ = false;
+    std::chrono::steady_clock::time_point midiOutRetry_{}, midiOutTextAt_{};
+    std::string midiOutShown_;
+    int midiOutSeq_ = 0;
+    float fxMods_[4] = {};   // 0.36: LFO values of the FX LFO Pad for Dly Time, Dly Fdbk, Rev Size, Cho Depth (audio thread)
     float rampL_[kInst][kMaxBlock] = {}, rampR_[kInst][kMaxBlock] = {};
     float instL_[kInst] = {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1}, instR_[kInst] = {1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1};
     bool  mono_[kInst] = {};

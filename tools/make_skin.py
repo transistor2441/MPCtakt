@@ -1175,7 +1175,8 @@ def main():
                 done.append("%s +%d" % (get(t, "tabName"), len(add)))
             if get(t, "tabName") == "MIDI":
                 comps = get(get(t, "componentDefinition"), "componentsData")
-                comps.append(P(label("learn info", "Value", prm("Learn Info"), rect(40, 318, 1200, 44), 32.0, "ffffffff")))
+                comps.append(P(label("learn info", "Value", prm("Learn Info"), rect(40, 318, 600, 44), 30.0, "ffffffff")))
+                comps.append(P(label("midi out", "Value", prm("MIDI Out St"), rect(650, 318, 590, 44), 22.0, "ff4ce06a")))   # 0.36
                 comps.append(P(image("cc table", "0", rect(40, 366, 1200, 250), "tk_cctable.png")))
                 done.append("MIDI +2")
         # 0.28: action buttons are plain push buttons: an image Button (no switch look) whose handle is wrapped in
