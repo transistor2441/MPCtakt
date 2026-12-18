@@ -83,6 +83,22 @@ file was loaded from) and the drives (`/media/*` on the MPC, `/Volumes/*` on a M
 - **BROWSE**: Browse is the only control of the page that takes the data wheel; **Clear** (in place of Open) leaves
   the current pad without sample. Cur Inst shows `-` when its pad has no sample. Page BROWSE 2 removed (its code stays).
 
+## 0.38
+- **Sidechain A / B** (FX > SC A, SC B; ROUTE > SIDECHAIN, DUCK), after transistor2441's MIDIsidechain: a pad starts a
+  curve (Linear, Exp, Log, S-Curve, Sine, Gate; Tension, Attack, Hold, Length in ms or Sync, Depth, Vel Sens, One Shot /
+  Held). Each sidechain can: send it as a **MIDI CC** (Min..Max, Out Ch, Out CC) on the port "MPCtakt Midi Out" (opened as
+  soon as a sidechain's CC Out is on), **duck pads** (Duck 01..16 = A, B or A+B: after the fader, sends included) and
+  **duck the effect returns** (Duck FX). The SC pages draw the CC curve over 2 bars (or a time ruler). Saved in kits.
+- **LFO rings**: a blue dot around each knob an LFO of Cur Pad moves (Pitch, Level, Pan, Start, filter, EQ, SRR, Bits,
+  sends, next LFO's Speed / Depth, Dly Fdbk / Rev Size / Cho Depth for the FX LFO Pad), at the modulated value.
+- **LFO Sync**: Free / Sync / **Trip** (triplets). Speed shows the cycle ("1 bar", "1/4", "1/8T"; Free: value and Hz)
+  and follows Sync, Mult and the tempo at once.
+- **STRETCH**: the waveform (same view as WAVE) with a ruler: time from Start, or bar.beat.tick at Orig BPM when
+  stretched. The settings move under it.
+- **WAVE**: Reverse is a button, as on EDIT. Page **SENDS** renamed **FX**, with a picture of the order of the effects.
+- **Q-Links**: SubTab from 0 again (0.37 at 1 gave EDIT the Q-Links of WAVE). Grain no longer shown as an LFO speed.
+- 2850 parameters.
+
 ## 0.37 (SDK 1.2)
 - Built with the MPC Plugin SDK **1.2** (sub-tab grouping ported onto it); `plugin.json` records `"sdk-version": "1.2"`.
 - **Q-Links**: SubTab written from 1 again, as the SDK 1.2 writes it for its own sub-pages (fnKeySubIndex 1 = SubTab 2).

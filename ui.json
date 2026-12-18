@@ -130,8 +130,7 @@
         },
         {
           "param": "Reverse",
-          "widget": "knob",
-          "overlay": "menu"
+          "widget": "switch"
         }
       ]
     },
@@ -202,6 +201,30 @@
       "key": "PAD",
       "controls": [
         {
+          "widget": "empty"
+        },
+        {
+          "widget": "empty"
+        },
+        {
+          "widget": "empty"
+        },
+        {
+          "widget": "empty"
+        },
+        {
+          "widget": "empty"
+        },
+        {
+          "widget": "empty"
+        },
+        {
+          "widget": "empty"
+        },
+        {
+          "widget": "empty"
+        },
+        {
           "param": "Stretch",
           "widget": "switch"
         },
@@ -229,7 +252,9 @@
           "param": "Cur Pad",
           "widget": "knob"
         },
-        "empty"
+        {
+          "widget": "empty"
+        }
       ]
     },
     {
@@ -344,7 +369,7 @@
       ]
     },
     {
-      "name": "SENDS",
+      "name": "FX",
       "key": "FX",
       "controls": [
         {
@@ -436,7 +461,7 @@
         },
         {
           "param": "L1 Sync",
-          "widget": "switch"
+          "widget": "knob"
         },
         {
           "param": "Cur Pad",
@@ -486,7 +511,7 @@
         },
         {
           "param": "L2 Sync",
-          "widget": "switch"
+          "widget": "knob"
         },
         {
           "param": "Cur Pad",
@@ -536,6 +561,118 @@
         },
         {
           "param": "L3 Sync",
+          "widget": "knob"
+        },
+        {
+          "param": "Cur Pad",
+          "widget": "knob"
+        }
+      ]
+    },
+    {
+      "name": "SC A",
+      "key": "FX",
+      "controls": [
+        {
+          "param": "SCA Pad",
+          "widget": "knob"
+        },
+        {
+          "param": "SCA Curve",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "SCA Tension",
+          "widget": "knob"
+        },
+        {
+          "param": "SCA Attack",
+          "widget": "knob"
+        },
+        {
+          "param": "SCA Hold",
+          "widget": "knob"
+        },
+        {
+          "param": "SCA Len Mode",
+          "widget": "switch"
+        },
+        {
+          "param": "SCA Length",
+          "widget": "knob"
+        },
+        {
+          "param": "SCA Len Sync",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "SCA Depth",
+          "widget": "knob"
+        },
+        {
+          "param": "SCA Vel Sens",
+          "widget": "knob"
+        },
+        {
+          "param": "SCA Trig Mode",
+          "widget": "switch"
+        },
+        {
+          "param": "Cur Pad",
+          "widget": "knob"
+        }
+      ]
+    },
+    {
+      "name": "SC B",
+      "key": "FX",
+      "controls": [
+        {
+          "param": "SCB Pad",
+          "widget": "knob"
+        },
+        {
+          "param": "SCB Curve",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "SCB Tension",
+          "widget": "knob"
+        },
+        {
+          "param": "SCB Attack",
+          "widget": "knob"
+        },
+        {
+          "param": "SCB Hold",
+          "widget": "knob"
+        },
+        {
+          "param": "SCB Len Mode",
+          "widget": "switch"
+        },
+        {
+          "param": "SCB Length",
+          "widget": "knob"
+        },
+        {
+          "param": "SCB Len Sync",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "SCB Depth",
+          "widget": "knob"
+        },
+        {
+          "param": "SCB Vel Sens",
+          "widget": "knob"
+        },
+        {
+          "param": "SCB Trig Mode",
           "widget": "switch"
         },
         {
@@ -1411,6 +1548,148 @@
         {
           "param": "Sample 04",
           "widget": "knob"
+        }
+      ]
+    },
+    {
+      "name": "SIDECHAIN",
+      "key": "ROUTE",
+      "controls": [
+        {
+          "param": "SCA CC Out",
+          "widget": "switch"
+        },
+        {
+          "param": "SCA Out Ch",
+          "widget": "knob"
+        },
+        {
+          "param": "SCA Out CC",
+          "widget": "knob"
+        },
+        {
+          "param": "SCA Duck FX",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "SCB CC Out",
+          "widget": "switch"
+        },
+        {
+          "param": "SCB Out Ch",
+          "widget": "knob"
+        },
+        {
+          "param": "SCB Out CC",
+          "widget": "knob"
+        },
+        {
+          "param": "SCB Duck FX",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "SCA Min",
+          "widget": "knob"
+        },
+        {
+          "param": "SCA Max",
+          "widget": "knob"
+        },
+        {
+          "param": "SCB Min",
+          "widget": "knob"
+        },
+        {
+          "param": "SCB Max",
+          "widget": "knob"
+        }
+      ]
+    },
+    {
+      "name": "DUCK",
+      "key": "ROUTE",
+      "controls": [
+        {
+          "param": "Duck 01",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Duck 02",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Duck 03",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Duck 04",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Duck 05",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Duck 06",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Duck 07",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Duck 08",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Duck 09",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Duck 10",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Duck 11",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Duck 12",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Duck 13",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Duck 14",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Duck 15",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Duck 16",
+          "widget": "knob",
+          "overlay": "menu"
         }
       ]
     },

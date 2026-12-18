@@ -46,7 +46,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 2758, "2758 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 2850, "2850 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -933,9 +933,12 @@ int main()
         cc(4, 49, 127); cc(4, 118, 0);
         CHECK(r.p.get(r.idx("l3spd05")) > 62.0f && r.p.get(r.idx("l1syn05")) < 0.5f, "CC 49 -> LFO 3 Speed, CC 118 -> LFO 1 Sync of pad 5");
         std::string sp; r.p.formatValue(r.idx("l2spd01"), 20.0f, sp);
-        CHECK(sp == "16 sync", "Sync on: Speed 20 plays as 16 (%s)", sp.c_str());
+        CHECK(sp == "1 bar", "Sync on: Speed 20 plays as 16 = 1 bar with Mult 8 (%s)", sp.c_str());
+        r.setP("l2syn01", 2.0f); r.p.formatValue(r.idx("l2spd01"), 32.0f, sp);
+        CHECK(sp == "1/2T", "Trip: Speed 32 x 8 = half-bar triplets (%s)", sp.c_str());
         r.setP("l2syn01", 0.0f); r.p.formatValue(r.idx("l2spd01"), 20.0f, sp);
-        CHECK(sp == "20.0", "Sync off: Speed 20 stays 20 (%s)", sp.c_str());
+        CHECK(sp.find("20.0") == 0 && sp.find("Hz") != std::string::npos, "Sync off: Speed 20 stays 20, with its rate (%s)", sp.c_str());
+        { std::string gr; r.p.formatValue(r.idx("tsgrain01"), 60.0f, gr); CHECK(gr.find("Hz") == std::string::npos, "Grain is not shown as an LFO speed (%s)", gr.c_str()); }
         r.setP("curInst", 1.0f); r.setP("l3dst01", 1.0f); r.setP("l3dep01", 63.0f); r.setP("l3wav01", 2.0f); r.setP("l3spd01", 8.0f);
         r.setP("smp01", 15.0f); std::this_thread::sleep_for(std::chrono::milliseconds(200));
         r.clear(); r.run(4410 * 3, { noteOn(0, 120) }); std::this_thread::sleep_for(std::chrono::milliseconds(300));
@@ -963,6 +966,28 @@ int main()
         }
         CHECK(ct.find("Cutoff now") == 0 && r.p.get(r.idx("cutmark")) > 0.0f, "FILTER page live cutoff: '%s', marker %.2f", ct.c_str(), r.p.get(r.idx("cutmark")));
         CHECK((int)r.p.get(r.idx("icfty")) == 1 && (int)r.p.get(r.idx("icwav3")) == 2, "type pictures follow Cur Pad (filter %d, LFO 3 wave %d)", (int)r.p.get(r.idx("icfty")), (int)r.p.get(r.idx("icwav3")));
+        {
+            // 0.38: LFO ring: an LFO on Cutoff of Cur Pad moves the ring of Cutoff; none on Reso
+            r.setP("curInst", 1.0f); r.setP("l1dst01", 4.0f); r.setP("l1dep01", 40.0f); r.setP("l1wav01", 1.0f);
+            r.clear(); r.run(4410, { noteOn(0, 120) }); std::this_thread::sleep_for(std::chrono::milliseconds(150)); r.run(4410); std::this_thread::sleep_for(std::chrono::milliseconds(150));
+            const int ringCut = (int)r.p.get(r.idx("ring05")), ringRes = (int)r.p.get(r.idx("ring06"));
+            CHECK(ringCut > 0 && ringRes == 0, "LFO ring: Cutoff ring at frame %d, Reso ring off (%d)", ringCut, ringRes);
+            r.setP("l1dst01", 0.0f); r.setP("l1dep01", 0.0f);
+        }
+        {   // 0.38: sidechain A, started by pad 1: ducks pad 3 (Duck 03 = A) and sends a CC curve (queued for the port)
+            r.setP("scapad", 1.0f); r.setP("scalmode", 0.0f); r.setP("scalen", 400.0f); r.setP("scaatt", 0.0f); r.setP("scacurve", 0.0f);
+            r.setP("duck03", 1.0f); r.setP("scaccon", 1.0f);
+            r.setP("mute01", 1.0f);   // pad 1 silent: it still starts the sidechain
+            r.setP("duck03", 0.0f); r.clear(); r.run(44100);
+            r.clear(); r.run(8820, { noteOn(0, 127), noteOn(2, 127) }); const double open = r.peak(2000, 4000);
+            r.setP("duck03", 1.0f); r.clear(); r.run(44100);
+            const unsigned q0 = r.p.scQueuedForTest();
+            r.clear(); r.run(8820, { noteOn(0, 127), noteOn(2, 127) }); const double ducked = r.peak(2000, 4000);
+            const unsigned q = r.p.scQueuedForTest() - q0;
+            CHECK(open > 0.01 && ducked < open * 0.6 && q > 10, "SC A: pad 3 ducked by pad 1 (%.3f vs %.3f), %u CC values queued", ducked, open, q);
+            r.setP("mute01", 0.0f);
+            r.setP("duck03", 0.0f); r.setP("scaccon", 0.0f);
+        }
     }
 
     {   // 0.32: FILTER / EQ curves, mixer meters, drive position

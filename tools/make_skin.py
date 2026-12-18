@@ -769,6 +769,123 @@ def page_wave(prm):
     return c
 
 
+def page_stretch(prm):
+    """0.38: STRETCH: the WAVE picture (same view, same touch surfaces) and 9 ruler texts under it"""
+    c = [label("inst", "Value", prm("Inst Name"), rect(GX, 2, 560, 38), 30.0, "ffffffff"),
+         label("probe", "Value", prm("Probe S"), rect(1180, 6, 90, 30), 22.0, "00000000")]
+    c += picture(prm, "WC%03d", "EC%03d", [("H WPlay", "tk_markp.png"), ("H Start", "tk_mark.png"), ("H End", "tk_mark.png")])
+    c.append(label("ts info", "Value", prm("TS Info"), rect(GX + 6, GY + 2, GW - 12, 28), 22.0, "ff4ce06a"))
+    c.append(label("ts region", "Value", prm("TS Region"), rect(GX + 6, GY + 30, GW - 12, 28), 22.0, "ffffffff"))
+    c.append(touch_pad(prm, 13, rect(GX, GY, GW, GH)))
+    c.append(touch_pad(prm, 0, rect(GX, ZY, GW, ZH)))
+    c.append(touch_pad(prm, 1, rect(YZX, GY, YZW, GH)))
+    c.append(image("ruler ticks", "0", rect(GX, ROW_Y, GW, 8), "tk_rticks.png"))
+    for i in range(9):
+        x = GX + GW * i // 8
+        w = 112
+        x0 = min(max(x - w // 2, 0), 1280 - w)
+        c.append(label("ruler %d" % i, "Value", prm("Ruler T%d" % i), rect(x0, ROW_Y + 6, w, 28), 22.0, "ffbdbdbd"))
+    return c
+
+
+def make_038_pngs(out):
+    """0.38: ruler ticks (STRETCH), LFO ring (a dot on the knob's arc, under the knob), order of the effects (FX page)"""
+    import math
+    im = Image.new("RGBA", (GW, 8), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    for i in range(9):
+        x = min(GW - 2, int(round(GW * i / 8)))
+        d.rectangle([x, 0, x + 1, 7], fill=(0x9a, 0x9a, 0xa0, 0xff))
+    im.save(os.path.join(out, "tk_rticks.png"))
+    # ring: 104 x 104 around a 90 px knob (7 px margin); frame 0 empty, 1..63 = value 0..1 over the 270 degree sweep
+    S, N = 104, 64
+    big = Image.new("RGBA", (S * 4, S * 4 * N), (0, 0, 0, 0)); d = ImageDraw.Draw(big)
+    for f in range(1, N):
+        t = (f - 1) / (N - 2)
+        a = math.radians(-135 + 270 * t)
+        cx = cy = S * 2
+        r = (45 + 3.5) * 4
+        x, y = cx + math.sin(a) * r, f * S * 4 + cy - math.cos(a) * r
+        d.ellipse([x - 4.5 * 4, y - 4.5 * 4, x + 4.5 * 4, y + 4.5 * 4], fill=(0x4c, 0xe0, 0xff, 0xff))
+    big.resize((S, S * N), Image.LANCZOS).save(os.path.join(out, "tk_ring.png"))
+    # chain: boxes and arrows
+    W, H = 1200, 150
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    ft = font(18); fs = font(15, bold=False)
+    def box(x, y, w, h, t, sub=None, hl=False):
+        d.rounded_rectangle([x, y, x + w, y + h], radius=8, fill=(0x3a, 0x12, 0x1c, 0xff) if hl else (0x2a, 0x2a, 0x2e, 0xff),
+                            outline=(0xd3, 0x11, 0x45, 0xff) if hl else (0x6a, 0x6a, 0x70, 0xff), width=2)
+        tw = d.textlength(t, font=ft); d.text((x + (w - tw) / 2, y + (6 if sub else (h - 22) / 2)), t, fill=(0xee, 0xee, 0xee, 0xff), font=ft)
+        if sub:
+            sw = d.textlength(sub, font=fs); d.text((x + (w - sw) / 2, y + 28), sub, fill=(0xbd, 0xbd, 0xbd, 0xff), font=fs)
+    def arrow(x0, y0, x1, y1):
+        d.line([(x0, y0), (x1, y1)], fill=(0x9a, 0x9a, 0xa0, 0xff), width=2)
+        import math as m
+        a = m.atan2(y1 - y0, x1 - x0)
+        p = [(x1, y1), (x1 - 9 * m.cos(a) + 5 * m.sin(a), y1 - 9 * m.sin(a) - 5 * m.cos(a)), (x1 - 9 * m.cos(a) - 5 * m.sin(a), y1 - 9 * m.sin(a) + 5 * m.cos(a))]
+        d.polygon(p, fill=(0x9a, 0x9a, 0xa0, 0xff))
+    y1, h1 = 8, 52
+    steps = [("Sample", "pitch, env"), ("SRR / Bits", None), ("Filter", "drive pre/post"), ("EQ", "4 bands"), ("LFO", "level, pan"),
+             ("Fader", "mute, solo, pan"), ("Duck", "sidechain"), ("Out", "Main / Bus")]
+    bw, gap = 128, 18
+    for i, (t, sub) in enumerate(steps):
+        x = 4 + i * (bw + gap)
+        box(x, y1, bw, h1, t, sub, hl=(t == "Out"))
+        if i: arrow(x - gap + 1, y1 + h1 / 2, x - 2, y1 + h1 / 2)
+    # sends, taken after the fader (and the duck)
+    xs = 4 + 6 * (bw + gap) + bw // 2
+    y2, h2 = 92, 50
+    arrow(xs, y1 + h1, xs, y2 - 2)
+    sends = [("Delay", "Dly Send"), ("Chorus", "Cho Send"), ("Reverb", "Rev Send + Dly>Rev, Cho>Rev"), ("Send 1-4", "MPCtakt Out")]
+    xw = [150, 150, 300, 170]
+    x = 300
+    d.line([(x + 40, y2 - 12), (xs, y2 - 12)], fill=(0x9a, 0x9a, 0xa0, 0xff), width=2)
+    for (t, sub), w in zip(sends, xw):
+        arrow(x + 40, y2 - 12, x + 40, y2 - 2)
+        box(x, y2, w, h2, t, sub)
+        x += w + 18
+    d.text((4, y2 + 14), "post-fader sends:", fill=(0xbd, 0xbd, 0xbd, 0xff), font=fs)
+    im.save(os.path.join(out, "tk_chain.png"))
+
+
+RING_NAMES = ["Pitch", "Level", "Pan", "Start", "Start Pos", "Cutoff", "Reso", "Drive", "EQ1 Gain", "EQ2 Gain", "EQ3 Gain",
+              "EQ4 Gain", "EQ1 Freq", "EQ2 Freq", "EQ3 Freq", "EQ4 Freq", "SRR", "Bits", "Dly Send", "Rev Send", "Cho Send",
+              "L1 Speed", "L2 Speed", "L3 Speed", "L1 Depth", "L2 Depth", "L3 Depth", "Dly Fdbk", "Rev Size", "Cho Depth"]   # = kRingNames
+
+
+def add_rings(tui, tabs, prm, done):
+    """0.38: under each knob whose value an LFO can move, a dot that shows the modulated value (Ring <name>)"""
+    defs = {get(d, "key"): get(d, "value") for d in get(get(get(tui, "pageData"), "componentDefinitions"), "localComponentDefinitions")}
+    ring_of = {}
+    for name in RING_NAMES:
+        try:
+            ring_of[prm(name)] = prm("Ring " + name)
+        except KeyError:
+            pass
+    n = 0
+    for t in tabs:
+        comps = get(get(t, "componentDefinition"), "componentsData")
+        out = []
+        for e in comps:
+            cd = get(e, "componentData"); typ = get(cd, "type")
+            try:
+                mp = get(get(e, "handle remapping"), "map")
+                vals = [get(m, "value") for m in mp]
+                handle = next((v for v in vals if v in ring_of), None)
+            except KeyError:
+                handle = None
+            if handle and typ in defs:
+                kb = next((get(get(x, "bounds"), "bounds") for x in get(defs[typ], "componentsData") if get(get(x, "componentData"), "type") == "Knob"), None)
+                if kb:
+                    bx, by, bw_, bh = map(int, get(get(e, "bounds"), "bounds").split())
+                    kx, ky, kw, kh = map(int, kb.split())
+                    m = max(4, round(kw * 7 / 90))
+                    out.append(P(strip("ring %d" % n, "tk_ring.png", 64, ring_of[handle], rect(bx + kx - m, by + ky - m, kw + 2 * m, kh + 2 * m))))
+                    n += 1
+            out.append(e)
+        comps[:] = out
+    done.append("%d LFO rings" % n)
+
+
 def page_env(prm):
     c = page_common(prm, "Probe E")
     c += db_labels(prm, ["dB E Top", "dB E Half", "dB E Qtr"])
@@ -896,17 +1013,19 @@ def post032(tui, tabs, prm, done):
             comps.extend(P(add))
             set_(t, "qlinkBoundsData", ["%d 34 320 546" % (320 * b) for b in range(4)])
             done.append("MIXER +%d" % len(add))
-        elif name in ("STRETCH", "SENDS"):
+        elif name == "STRETCH":   # 0.38: the waveform (as on WAVE) with a ruler: time from Start, or bar.beat.tick when stretched
+            add = page_stretch(prm)
+            comps.extend(P(add))
+            done.append("STRETCH +%d" % len(add))
+        elif name == "FX":
             comps.append(P(label("inst", "Value", prm("Inst Name"), rect(GX, 0, 700, 33), 26.0, "ffffffff")))
-            if name == "STRETCH":
-                comps.append(P(label("ts info", "Value", prm("TS Info"), rect(40, 350, 1200, 50), 32.0, "ff4ce06a")))
-                comps.append(P(label("ts region", "Value", prm("TS Region"), rect(40, 410, 1200, 50), 30.0, "ffffffff")))
+            comps.append(P(image("chain", "0", rect(40, 36, 1200, 150), "tk_chain.png")))   # 0.38: order of the effects
         elif name == "KITS":
             for e in comps:
                 if get(get(e, "componentData"), "name") == "kit name":
                     set_(get(e, "bounds"), "bounds", "40 470 1200 56")
             comps.append(P(label("edit name", "Value", prm("Edit Name"), rect(40, 530, 1200, 50), 34.0, "ff4ce06a")))
-        if name not in ("WAVE", "VOL ENV", "FILTER", "EQ", "LFO 1", "LFO 2", "LFO 3", "MIXER", "DELAY", "REVERB", "CHORUS"):
+        if name not in ("WAVE", "VOL ENV", "STRETCH", "FILTER", "EQ", "LFO 1", "LFO 2", "LFO 3", "MIXER", "DELAY", "REVERB", "CHORUS", "SC A", "SC B"):
             comps.append(P(label("probe o", "Value", prm("Probe O"), rect(1180, 2, 90, 30), 22.0, "00000000")))
 
 
@@ -1003,7 +1122,7 @@ def post033(tui, tabs, prm, pinfo, done):
     return images
 
 
-FX_PICTURE = {"FILTER": 195, "DELAY": 155, "REVERB": 155, "CHORUS": 155}   # 0.34: knobs moved down under the picture
+FX_PICTURE = {"FILTER": 195, "DELAY": 155, "REVERB": 155, "CHORUS": 155, "FX": 155, "SC A": 155, "SC B": 155}   # 0.34: knobs moved down under the picture
 XH, XRY, XRH = 96, 134, 24                     # 0.35: effect picture height, its time ruler (top, height)
 RULER_SEC = [0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0]   # = kRulerSec in MPCtakt.cpp (frames 2..9)
 
@@ -1078,8 +1197,8 @@ def post034(tui, tabs, prm, done):
                     set_(get(e, "bounds"), "bounds", "%s %d %s %s" % (b[0], int(b[1]) + dy, b[2], b[3]))
             qb = [r.split() for r in get(t, "qlinkBoundsData")]
             set_(t, "qlinkBoundsData", ["%s %d %s %s" % (r[0], int(r[1]) + dy, r[2], r[3]) for r in qb])
-        if name in ("DELAY", "REVERB", "CHORUS"):
-            probe = {"DELAY": "Probe D", "REVERB": "Probe R", "CHORUS": "Probe C"}[name]
+        if name in ("DELAY", "REVERB", "CHORUS", "SC A", "SC B"):
+            probe = {"DELAY": "Probe D", "REVERB": "Probe R", "CHORUS": "Probe C", "SC A": "Probe SA", "SC B": "Probe SB"}[name]
             add = [label("probe", "Value", prm(probe), rect(1180, 2, 90, 30), 22.0, "00000000"),
                    image("fx bg", "ff1a1a1c", rect(GCX, 38, GCW, XH))]
             for k in range(GCOLS):
@@ -1096,8 +1215,9 @@ def fix_qlinks(path, tabs, prm):
     m = get(get(q, "Screen Mode Q-Links"), "map")
     names = [get(t, "tabName") for t in tabs]
     for i, e in enumerate(m):
-        # 0.37 (SDK 1.2): SubTab stays 1-based, as the SDK writes it (its MPE sub-page is SubTab 2 for fnKeySubIndex 1);
-        # 0.32 to 0.36 wrote it from 0, which put each page's Q-Links on the wrong sub-tab.
+        # SubTab from 0 (0.32..0.36, again in 0.38): with SubTab from 1 (0.31, 0.37) the MPC gave each sub-tab the
+        # Q-Links of the next one (0.37: EDIT showed WAVE's), so the MPC counts sub-tabs from 0, whatever the SDK writes.
+        set_(e, "SubTab", get(e, "SubTab") - 1)
         if i < len(names) and names[i] == "MIXER":
             ql = get(e, "Q-Links")
             order = [13, 14, 15, 16, 9, 10, 11, 12, 5, 6, 7, 8, 1, 2, 3, 4]   # RowTopDown: bank 1 = pads 1..4
@@ -1234,6 +1354,7 @@ def main():
         post032(tui, tabs, prm, done)
         sw_images = post033(tui, tabs, prm, {pp["index"]: pp for pp in params}, done)
         post034(tui, tabs, prm, done)
+        add_rings(tui, tabs, prm, done)
         with open(tui_path, "w", encoding="utf-8") as f:
             f.write(dump(tui) + "\n")
         make_small_knobs(tmp)
@@ -1243,6 +1364,7 @@ def main():
         make_pngs(tmp)
         make_fx_pngs(tmp)
         make_xruler(tmp)
+        make_038_pngs(tmp)
         for img, (text, w, h, on) in buttons.items():
             button_png(tmp, img, text.upper(), w, h, on)
         fill_qlinks(os.path.join(tmp, "Q-Links.json"), tui, idx)
