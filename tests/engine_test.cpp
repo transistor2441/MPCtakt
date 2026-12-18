@@ -938,7 +938,9 @@ int main()
         CHECK(sp == "1/8D", "0.39: Sync: L2 Rate 1/8D, dotted (%s)", sp.c_str());
         r.setP("l2rate01", 3.0f);
         r.setP("l2syn01", 0.0f); r.p.formatValue(r.idx("l2spd01"), 20.0f, sp);
-        CHECK(sp.find("20.0") == 0 && sp.find("Hz") != std::string::npos, "Sync off: Speed 20 stays 20, with its rate (%s)", sp.c_str());
+        CHECK(sp.find("0.347 Hz") == 0, "0.40: Sync off: Speed shows Hz (20 -> 0.347 Hz) (%s)", sp.c_str());
+        { std::string s63; r.p.formatValue(r.idx("l2spd01"), 63.0f, s63); std::string sm; r.p.formatValue(r.idx("l2spd01"), -1.0f, sm);
+          CHECK(s63.find("27.8 Hz") == 0 && sm.find("0.050 Hz rev") == 0, "0.40: Free: 63 -> %s, -1 -> %s", s63.c_str(), sm.c_str()); }
         { std::string gr; r.p.formatValue(r.idx("tsgrain01"), 60.0f, gr); CHECK(gr.find("Hz") == std::string::npos, "Grain is not shown as an LFO speed (%s)", gr.c_str()); }
         r.setP("curInst", 1.0f); r.setP("l3dst01", 1.0f); r.setP("l3dep01", 63.0f); r.setP("l3wav01", 2.0f); r.setP("l3spd01", 8.0f);
         r.setP("smp01", 15.0f); std::this_thread::sleep_for(std::chrono::milliseconds(200));
@@ -1161,6 +1163,22 @@ int main()
               "Orig BPM from file names (138 BPM, loop_128_)");
         std::string rg; r.p.formatValue(r.idx("tsregion"), 0.0f, rg);
         CHECK(rg.find("Start-End:") == 0 && rg.find("at 60.0 BPM") != std::string::npos, "STRETCH shows the region in bars.beats.ticks (%s)", rg.c_str());
+        {   // 0.40: a stretched loop stops when TS Loop or Stretch is turned off, and when the pad is released (transport stopped)
+            r.ppqValid = false; r.setP("tsloop15", 1.0f); r.setP("mode15", 0.0f);
+            auto alive = [&](int frames) { r.clear(); r.run(frames); return r.peak(0, frames) > 0.001f; };
+            r.clear(); r.run(4410, { noteOn(14, 120) });
+            const bool loops = alive(44100 * 3);
+            r.setP("tsloop15", 0.0f);
+            r.clear(); r.run(44100 * 6); const bool endsLoop = !alive(4410);
+            r.setP("tsloop15", 1.0f); r.clear(); r.run(4410, { noteOn(14, 120) });
+            const bool loops2 = alive(44100);
+            r.setP("tsmode15", 0.0f); r.clear(); r.run(4410); const bool endsMode = !alive(4410);
+            r.setP("tsmode15", 1.0f); r.clear(); r.run(4410, { noteOn(14, 120) });
+            r.clear(); r.run(4410, { noteOff(14) }); const bool endsRelease = !alive(4410);
+            CHECK(loops && endsLoop && loops2 && endsMode && endsRelease, "0.40: stretched loop: loops %d, stops with TS Loop off %d, with Stretch off %d (%d), on release %d",
+                  loops, endsLoop, endsMode, loops2, endsRelease);
+            r.setP("tsloop15", 0.0f); r.setP("tsmode15", 0.0f);
+        }
         r.ppqValid = false;
     }
 

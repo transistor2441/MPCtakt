@@ -3795,8 +3795,14 @@ private:
             if (k >= 0 && k < kInst)
             {
                 if (scEvN_ < 64) scEv_[scEvN_++] = { evAt_, k, 0, false };   // 0.38: Held sidechains return
+                const bool stopped = !playing_.load(std::memory_order_relaxed);
                 for (int v = 0; v < kVoicesPerInst; ++v)
-                    if (voices_[k][v].active && voices_[k][v].gate) voices_[k][v].env.noteOff();
+                {
+                    Voice& vv = voices_[k][v];
+                    if (!vv.active) continue;
+                    if (vv.gate) vv.env.noteOff();
+                    else if (vv.ts && vv.tsLoop && stopped && vv.stealLeft == 0) vv.stealLeft = kStealFrames;   // 0.40: a stretched loop hit with the transport stopped plays while the pad is held
+                }
             }
         }
     }
@@ -3918,9 +3924,7 @@ private:
                 }
                 else
                 {
-                    const float spd = get(fxIdx(lfoSet(l, lfSpeed), k));
-                    const int mul = multOf[std::min(std::max((int)std::lround(get(fxIdx(lfoSet(l, lfMult), k))), 0), 11)];
-                    lhz[l] = (double)spd * mul / 128.0 / barSec;   // negative: backward
+                    lhz[l] = lfoFreeHz(get(fxIdx(lfoSet(l, lfSpeed), k)));   // 0.40: Free = Hz, continuous; negative: backward
                 }
                 ldep[l] = get(fxIdx(lfoSet(l, lfDepth), k)) / 64.0f; ld[l] = (int)std::lround(get(fxIdx(lfoSet(l, lfDest), k)));
                 lm[l] = (int)std::lround(get(fxIdx(lfoSet(l, lfMode), k))); lfad[l] = get(fxIdx(lfoSet(l, lfFade), k)) / 64.0f;
@@ -4185,7 +4189,7 @@ private:
         {
             const int type = (int)std::lround(get(kGen0 + k));
             if (type <= tk::syn::stKeep || type >= tk::syn::kNumTypes) continue;
-            const tk::syn::Sound snd = tk::syn::render(type, style, seed + (uint32_t)k * 7919u, 44100.0, root);
+            const tk::syn::Sound snd = tk::syn::render(type, style, seed + (uint32_t)k * 7919u, 44100.0, root, blockTempo_ > 20.0 ? blockTempo_ : 0.0);
             char fn[96]; std::snprintf(fn, sizeof fn, "%02d %s.wav", k + 1, snd.name.c_str());
             const std::string path = dir + "/" + fn;
             if (snd.l.empty() || !tk::syn::writeWav(path, snd, 44100)) { ++failed; continue; }
@@ -4374,12 +4378,19 @@ private:
             const int ri = std::min(std::max((int)std::lround(get(proxy ? kEFx + fsRate0 + l : fxIdx(fsRate0 + l, inst))), 0), kNumLfoRates - 1);
             std::snprintf(b, sizeof b, "%s%s", kLfoRateNames[ri], plain < 0 ? " rev" : ""); return b;
         }
-        static const int multOf[12] = {1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048};
-        const int mul = multOf[std::min(std::max((int)std::lround(at(lfMult)), 0), 11)];
+        (void)at;
         if (std::fabs(plain) < 0.01f) { std::snprintf(b, sizeof b, "0 (stopped)"); return b; }
-        const double hz = std::fabs((double)plain) * mul / 128.0 / (4.0 * 60.0 / std::max(20.0, blockTempo_));
-        std::snprintf(b, sizeof b, "%.1f  %.2f Hz", plain, hz);
+        const double hz = std::fabs(lfoFreeHz(plain));
+        std::snprintf(b, sizeof b, hz < 1.0 ? "%.3f Hz%s" : hz < 10.0 ? "%.2f Hz%s" : "%.1f Hz%s", hz, plain < 0 ? " rev" : "");
         return b;
+    }
+    // 0.40: Speed with Sync off: 0 stops, +-1..64 = 0.05 Hz .. about 30 Hz on an exponential scale (continuous)
+    static double lfoFreeHz(float spd)
+    {
+        const double a = std::fabs((double)spd);
+        if (a < 0.01) return 0.0;
+        const double hz = 0.05 * std::exp2((a - 1.0) / 6.8);
+        return spd < 0 ? -hz : hz;
     }
     // Speed with Sync on: the nearest of +-1, 2, 4, 8, 16, 32, 64 (0 stays 0), so Speed x Mult is always in time (0.31)
     static float lfoSpeed(float spd, bool sync)
@@ -4419,6 +4430,11 @@ private:
                 float* tr = scrR_[k];
                 const double inc = vo.inc * (double)pitchMod_[k];   // 0.30: LFO -> Pitch (updated once per block)
                 voiced_[k] = true;
+                if (vo.ts)
+                {   // 0.40: Stretch or TS Loop turned off while the loop plays: the loop ends (fade / runs to the region's end)
+                    if (vo.tsLoop && get(fxIdx(fsTsLoop, k)) < 0.5f) vo.tsLoop = false;
+                    if (get(fxIdx(fsTsMode, k)) < 0.5f && vo.stealLeft == 0) vo.stealLeft = kStealFrames;
+                }
                 if (vo.ts)
                 {   // 0.33: time-stretch: the content follows the host tempo, the grains the pitch
                     const double rate = blockTempo_ / std::max(20.0, (double)get(fxIdx(fsTsBpm, k)));

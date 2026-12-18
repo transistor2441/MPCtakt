@@ -3,7 +3,7 @@
 16-pad drum sampler for the Akai MPC standalone (made on an MPC Live III), by transistor2441. VST2 built with the
 MPC Plugin Builder SDK 1.2.
 
-**Status: prototype 0.39** (December 2026). It plays and is tested on the MPC every version; see the history below
+**Status: prototype 0.40** (December 2026). It plays and is tested on the MPC every version; see the history below
 and `docs/WISHLIST.md` for what is waiting for a test on the machine.
 
 ## What it does
@@ -16,8 +16,9 @@ and `docs/WISHLIST.md` for what is waiting for a test on the machine.
   Dly>Rev / Cho>Rev, and Send 1..4 to the MPC's own returns through **MPCtakt Out**.
 - **Sidechain A / B** started by a pad: duck pads and effect returns, and send the curve as MIDI CC on the port
   "MPCtakt Midi Out".
-- **GEN**: sounds made by synthesis in 10 styles (New Kit, or Generate pad by pad), and **35 ready kits** made the
-  same way (banks 100-106).
+- **GEN**: sounds made by layered synthesis in 10 styles (New Kit, or Generate pad by pad), from 18 types with several
+  models each (e.g. kicks: 909, 808, gabber, deep, punch, soft, dusty, tight, distorted, electro), a **rumble**
+  generator, and **35 ready kits** made the same way (banks 100-106).
 - **Browser and kits**: sample browser with preview, favourites and recent files; WAV, AIFF, FLAC, MP3, OGG; MPC
   program (.xpm) import; kits in 128 banks with Program Change / Bank Select; effects saved in kits.
 - **MIDI**: CC table after the Digitakt II (one channel per pad), MIDI Learn, experimental MIDI Out.
@@ -59,11 +60,30 @@ g++ -std=c++17 -O2 -Isrc tools/genkits.cpp -o genkits && ./genkits <Content fold
 ## Known limits
 - 4 voices per pad (a 5th hit fades the oldest out in 2 ms); files longer than 60 s are truncated; samples are kept
   in RAM as 32-bit float.
-- The MPC's own list overlay stays empty for plugins: lists open the knob overlay instead.
+- The MPC's own list overlay stays empty for plugins: lists of up to 40 choices open our own list (knob overlay +
+  the list + a marker); longer lists open the knob overlay alone.
 - SHIFT is not passed to plugins on the Live III.
 - A soft clipper keeps the output below 0 dBFS; it is a safety net, not a limiter.
 
 # History
+
+## 0.40
+- **Generator rebuilt** (`src/tk_synth*.h`): every type has several models picked with weights that depend on the
+  style (10 kick models, 9 snares, 6 claps, 6 hats, 10 basses, 10 chord / stab / pad models, 9 percussions, 5 risers,
+  8 effects ...), each made of layers (kick: click, body with a shaped pitch sweep, sub, tok, noise; snare: body,
+  noise, snap, wires, ring ...) and a processing chain drawn from the style's character (grit, lo-fi, space,
+  brightness, length, tightness): 6 kinds of drive that keep the envelope, EQ, filters, bit crush, compression,
+  room / plate / spring / hall reverb, tempo echo. Styles are much further apart, and sounds of one type vary far more.
+- **Rumble** (new type, GEN PADS): kicks on every beat into a long reverb, a dark delay, a tuned resonator or a
+  synthetic sub, low-passed, distorted and ducked by the kick; a seamless loop of 1, 2 or 4 beats at the host tempo
+  (optionally with the kick). In the new kits of Techno, Hardtek, Dub and Industrial.
+- Long basses and pads are set to Gate. Lengths are capped per type.
+- **Lists** (double tap / wheel click on a list): our own list overlay, the choices with a marker on the current one.
+- **LFO**: Free = Speed in Hz (0.05 to 28 Hz, continuous, exponential); Speed and L Rate in their own slots (Mult
+  left out: it no longer changes anything). Twins no longer share a slot (Dly Ms in its own slot, SC Length as a
+  small knob beside the curve).
+- **STRETCH**: a looping stretched pad stops when TS Loop or Stretch is turned off, and on release when the transport
+  is stopped.
 
 ## 0.39
 - **GEN** (BROWSE > GEN, GEN PADS): sounds made by synthesis (kick, snare, clap, hats, rim, tom, perc, short / long bass,

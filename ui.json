@@ -432,9 +432,13 @@
           }
         },
         {
-          "param": "L1 Mult",
+          "param": "L1 Rate",
           "widget": "knob",
-          "overlay": "menu"
+          "overlay": "menu",
+          "visibleWhen": {
+            "param": "L1 Sync",
+            "choice": "Sync"
+          }
         },
         {
           "param": "L1 Fade",
@@ -470,15 +474,6 @@
         {
           "param": "Cur Pad",
           "widget": "knob"
-        },
-        {
-          "param": "L1 Rate",
-          "widget": "knob",
-          "overlay": "menu",
-          "visibleWhen": {
-            "param": "L1 Sync",
-            "choice": "Sync"
-          }
         }
       ]
     },
@@ -495,9 +490,13 @@
           }
         },
         {
-          "param": "L2 Mult",
+          "param": "L2 Rate",
           "widget": "knob",
-          "overlay": "menu"
+          "overlay": "menu",
+          "visibleWhen": {
+            "param": "L2 Sync",
+            "choice": "Sync"
+          }
         },
         {
           "param": "L2 Fade",
@@ -533,15 +532,6 @@
         {
           "param": "Cur Pad",
           "widget": "knob"
-        },
-        {
-          "param": "L2 Rate",
-          "widget": "knob",
-          "overlay": "menu",
-          "visibleWhen": {
-            "param": "L2 Sync",
-            "choice": "Sync"
-          }
         }
       ]
     },
@@ -558,9 +548,13 @@
           }
         },
         {
-          "param": "L3 Mult",
+          "param": "L3 Rate",
           "widget": "knob",
-          "overlay": "menu"
+          "overlay": "menu",
+          "visibleWhen": {
+            "param": "L3 Sync",
+            "choice": "Sync"
+          }
         },
         {
           "param": "L3 Fade",
@@ -596,15 +590,6 @@
         {
           "param": "Cur Pad",
           "widget": "knob"
-        },
-        {
-          "param": "L3 Rate",
-          "widget": "knob",
-          "overlay": "menu",
-          "visibleWhen": {
-            "param": "L3 Sync",
-            "choice": "Sync"
-          }
         }
       ]
     },

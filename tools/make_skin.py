@@ -1242,6 +1242,37 @@ def post034(tui, tabs, prm, done):
             done.append("%s picture" % name)
 
 
+LIST_MAX = 40
+LIST_MW = 22
+LIST_IMAGES = []   # (index, choices) of the list overlays, drawn by list_pngs
+
+
+def list_geometry(n):
+    """n choices -> (n, rect of the list picture in the 1280 x 800 overlay, row height)"""
+    rowh = max(17, min(44, 680 // n))
+    w, h = 380, rowh * n
+    return n, (880, 110 + max(0, (680 - h) // 2), w, h), rowh
+
+
+def list_pngs(out):
+    for li, vals in LIST_IMAGES:
+        n, (lx, ly, w, h), rowh = list_geometry(len(vals))
+        fs = max(15, min(26, rowh - 6))
+        ft = font(fs, bold=False)
+        im = Image.new("RGBA", (w, h), (0x24, 0x24, 0x27, 0xff)); d = ImageDraw.Draw(im)
+        for k, v in enumerate(vals):
+            y = k * rowh
+            if k % 2:
+                d.rectangle([0, y, w - 1, y + rowh - 1], fill=(0x2c, 0x2c, 0x30, 0xff))
+            d.text((10, y + (rowh - fs) / 2 - 2), str(v), fill=(0xee, 0xee, 0xee, 0xff), font=ft)
+        im.save(os.path.join(out, "tk_list_%d.png" % li))
+        mk = Image.new("RGBA", (LIST_MW, h * n), (0, 0, 0, 0)); dm = ImageDraw.Draw(mk)
+        for k in range(n):
+            y0 = k * h + k * rowh
+            dm.polygon([(2, y0 + 3), (LIST_MW - 3, y0 + rowh / 2), (2, y0 + rowh - 3)], fill=(0xd3, 0x11, 0x45, 0xff))
+        mk.save(os.path.join(out, "tk_listm_%d.png" % li))
+
+
 def post039(tui, tabs, prm, done):
     """0.39: twins in one slot, the sidechain pages' extras, meters, GEN info, lists"""
     def comps_of(t):
@@ -1253,8 +1284,9 @@ def post039(tui, tabs, prm, done):
         return None
     def bounds(e):
         return get(get(e, "bounds"), "bounds")
-    twins = {"DELAY": [("Dly Ms", "Dly Time")], "LFO 1": [("L1 Rate", "L1 Speed")], "LFO 2": [("L2 Rate", "L2 Speed")],
-             "LFO 3": [("L3 Rate", "L3 Speed")]}
+    # 0.40: twins no longer share a slot (on the MPC the hidden one on top seemed to take the touches: Speed "did not
+    # work" in Free); each has its own slot and only one of the two shows
+    twins = {}
     for t in tabs:
         name = get(t, "tabName")
         comps = comps_of(t)
@@ -1264,16 +1296,13 @@ def post039(tui, tabs, prm, done):
                 sys.exit("post039: %s / %s not on %s" % (a, b, name))
             set_(get(eb, "bounds"), "bounds", bounds(ea))
             done.append("%s twin" % b)
-        if name in twins:   # the twin's slot (row 3, column 3) is empty on screen: the row's rectangle spans 2 columns
-            qb = [r.split() for r in get(t, "qlinkBoundsData")]
-            qb[2][2] = "618"
-            set_(t, "qlinkBoundsData", [" ".join(r) for r in qb])
         if name in ("SC A", "SC B"):
             g = name[-1]
             ls = find(t, "SC%s Len Sync" % g)
-            ln = copy.deepcopy(ls)   # Length (ms) in Len Sync's slot, shown when Len Mode = ms
+            ln = copy.deepcopy(ls)   # Length (ms): a small knob at the right of the curve, shown when Len Mode = ms
             set_(get(ln, "componentData"), "name", "SC%s Length" % g)
-            set_(get(ln, "componentData"), "type", "knobUni")
+            set_(get(ln, "componentData"), "type", "knobUniS")
+            set_(get(ln, "bounds"), "bounds", "1096 122 172 66")
             if find(t, "SC%s Length" % g) is not None:
                 sys.exit("post039: SC%s Length already on the page" % g)
             m = get(get(ln, "handle remapping"), "map")
@@ -1292,8 +1321,71 @@ def post039(tui, tabs, prm, done):
         if name == "GEN":
             comps.extend(P([label("gen info", "Value", prm("Gen Info"), rect(23, 360, 1238, 44), 26.0, "ff4ce06a")]))
             done.append("GEN info")
-    # lists: the MPC's MenuOverlay comes up empty and cannot be left (0.38); the knob overlay works, and shows the
-    # choice's name as its value, so every list opens the knob overlay instead
+    # 0.40: lists. The MPC's own MenuOverlay comes up empty and cannot be left (0.38). A list of 2..40 choices opens a
+    # list overlay of ours: the knob overlay (it works and closes) + a picture of every choice + a marker that follows
+    # the value (a film strip on the handle). Longer lists open the knob overlay alone.
+    defs = get(get(get(tui, "pageData"), "componentDefinitions"), "localComponentDefinitions")
+    dmap = {get(d, "key"): d for d in defs}
+    reps = {get(e, "key"): get(e, "value") for e in get(get(tui, "pageData"), "replacementStrings")}
+    def opens_menu(d):
+        try:
+            acts = get(get(d, "value"), "actions")
+        except KeyError:
+            return False
+        for a in acts:
+            if get(a, "handler") == "Show Overlay" and get(a, "additionalData") == "menu overlay":
+                return True
+        return False
+    menu_types = {k for k, d in dmap.items() if opens_menu(d)}
+    lists = {}
+    nlist = 0
+    for t in tabs:
+        for e in comps_of(t):
+            cd = get(e, "componentData")
+            ty = get(cd, "type")
+            if ty not in menu_types:
+                continue
+            try:
+                m = get(get(e, "handle remapping"), "map")
+            except KeyError:
+                continue
+            h = next((get(x, "value") for x in m if get(x, "key") == "Data"), None)
+            vals = reps.get(h)
+            if not vals or not (2 <= len(vals) <= LIST_MAX):
+                continue
+            key = tuple(vals)
+            if key not in lists:
+                li = len(lists)
+                lists[key] = li
+                ov = copy.deepcopy(dmap["knob overlay"])
+                set_(ov, "key", "list ov %d" % li)
+                n_, (lx, ly, lw, lh), _rowh = list_geometry(len(vals))
+                kids = get(get(ov, "value"), "componentsData")
+                kids.append(P({"version": 2, "componentData": {"version": 1, "name": "list", "type": "Image",
+                               "data": {"version": 2, "imageType": "Regular", "colour": "0", "image": "tk_list_%d.png" % li}},
+                               "handle remapping": {"version": 1, "map": []},
+                               "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always",
+                                          "boundsType": "Absolute", "bounds": "%d %d %d %d" % (lx, ly, lw, lh)}}))
+                kids.append(P({"version": 2, "componentData": {"version": 1, "name": "marker", "type": "Image",
+                               "data": {"version": 2, "imageType": "FilmStrip", "colour": "0", "image": "tk_listm_%d.png" % li,
+                                        "numFrames": len(vals), "handleName": "Data"}},
+                               "handle remapping": {"version": 1, "map": []},
+                               "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Show", "whenVisible": "Always",
+                                          "boundsType": "Absolute", "bounds": "%d %d %d %d" % (lx - LIST_MW - 4, ly, LIST_MW, lh)}}))
+                defs.append(ov); dmap["list ov %d" % li] = ov
+                LIST_IMAGES.append((li, list(vals)))
+            li = lists[key]
+            nt = "%s L%d" % (ty, li)
+            if nt not in dmap:
+                d = copy.deepcopy(dmap[ty])
+                set_(d, "key", nt)
+                for a in get(get(d, "value"), "actions"):
+                    if get(a, "handler") == "Show Overlay" and get(a, "additionalData") == "menu overlay":
+                        set_(a, "additionalData", "list ov %d" % li)
+                defs.append(d); dmap[nt] = d
+            set_(cd, "type", nt)
+            nlist += 1
+    done.append("lists: %d controls, %d list overlays" % (nlist, len(lists)))
     n = [0]
     def walk(o):
         if isinstance(o, Pairs):
@@ -1466,6 +1558,7 @@ def main():
         make_fx_pngs(tmp)
         make_xruler(tmp)
         make_038_pngs(tmp)
+        list_pngs(tmp)
         for img, (text, w, h, on) in buttons.items():
             button_png(tmp, img, text.upper(), w, h, on)
         fill_qlinks(os.path.join(tmp, "Q-Links.json"), tui, idx)

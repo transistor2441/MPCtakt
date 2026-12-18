@@ -55,10 +55,10 @@ int main(int argc, char** argv)
                 char ins[1024];
                 std::snprintf(ins, sizeof ins,
                     "    { \"sample\": \"%s/%s\", \"level\": %.2f, \"pitch\": 0, \"start\": 0, \"end\": 1, \"attack\": 0, \"decay\": 300, "
-                    "\"sus_level\": 1, \"sus_time\": \"inf\", \"release\": 30, \"reverse\": false, \"mode\": \"One Shot\", "
+                    "\"sus_level\": 1, \"sus_time\": \"inf\", \"release\": 30, \"reverse\": false, \"mode\": \"%s\", "
                     "\"a_curve\": 0, \"d_curve\": 0.5, \"r_curve\": 0.5, \"gain\": 0, \"pan\": 0, \"choke\": %d, \"mono\": false, "
                     "\"sdly\": %.0f, \"srev\": %.0f }%s\n",
-                    rel.c_str(), fn, s.level, choke, sdly, srev, p < 15 ? "," : "");
+                    rel.c_str(), fn, s.level, s.gate ? "Gate" : "One Shot", choke, sdly, srev, p < 15 ? "," : "");
                 js += ins;
             }
             // shared effects for the style (Kit FX): delay in time, reverb size

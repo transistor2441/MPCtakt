@@ -1,28 +1,35 @@
-// MPCtakt sound generator (0.39): drum, bass and tonal sounds made by synthesis, with settings drawn at random within
-// ranges that depend on a style. Used on the MPC (page GEN: worker thread) and by tools/genkits (the demo kits).
-// No allocation in the inner loops beyond the output buffers; no system calls.
+// MPCtakt sound generator. 0.39: first version. 0.40: rebuilt for much wider variation and real style identity:
+//  * every type has several archetypes (a kick can be a 909, an 808 boom, a gabber, a dusty boom-bap ...), picked with
+//    weights that depend on the style, each with wide ranges of its own;
+//  * sounds are built from layers (click / body / sub / tok for a kick; body / noise / wires / snap for a snare ...)
+//    then go through a processing chain (drive of 6 kinds, EQ, filters, bit crush, compression, room / plate / spring
+//    reverb, echo) whose amounts come from the style's character (grit, lo-fi, space, brightness, length);
+//  * a rumble generator (after Forge-like tools): kicks on every beat into a long reverb or a delay, low-passed,
+//    distorted and ducked by the kick, rendered as a seamless loop of 1, 2 or 4 beats at the tempo.
+// Used on the MPC (page GEN, worker thread) and by tools/genkits (the kits). No system calls except writeWav.
 #pragma once
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <string>
 #include <vector>
 
 namespace tk { namespace syn {
 
 enum Type { stKeep = 0, stKick, stSnare, stClap, stHatC, stHatO, stRim, stTom, stPerc, stBassShort, stBassLong, stChord,
-            stStab, stPad, stRiser, stFx, stCrash, stRide, kNumTypes };
+            stStab, stPad, stRiser, stFx, stCrash, stRide, stRumble, kNumTypes };
 inline const char* typeName(int t)
 {
     static const char* n[kNumTypes] = {"Keep", "Kick", "Snare", "Clap", "HatC", "HatO", "Rim", "Tom", "Perc", "Bass Short",
-                                       "Bass Long", "Chord", "Stab", "Pad", "Riser", "FX", "Crash", "Ride"};
+                                       "Bass Long", "Chord", "Stab", "Pad", "Riser", "FX", "Crash", "Ride", "Rumble"};
     return t >= 0 && t < kNumTypes ? n[t] : "?";
 }
 inline const char* typeShort(int t)   // for file names
 {
     static const char* n[kNumTypes] = {"Keep", "Kick", "Snare", "Clap", "HatC", "HatO", "Rim", "Tom", "Perc", "BassS",
-                                       "BassL", "Chord", "Stab", "Pad", "Riser", "FX", "Crash", "Ride"};
+                                       "BassL", "Chord", "Stab", "Pad", "Riser", "FX", "Crash", "Ride", "Rumble"};
     return t >= 0 && t < kNumTypes ? n[t] : "x";
 }
 
@@ -33,26 +40,34 @@ inline const char* styleName(int s)
                                         "Electro", "Industrial"};
     return s >= 0 && s < kNumStyles ? n[s] : "?";
 }
-// pads 1..16 for a new kit: 1-2 kick, 3-4 snare, 5-6 bass, 7 open hat, 8 closed hat, 9..16 a mix for the style
+inline int clampStyle(int s) { return std::min(std::max(s, 0), kNumStyles - 1); }
+// the usual tempo of a style (rumble loops, echoes) when the host gives none
+inline double styleBpm(int s)
+{
+    static const double b[kNumStyles] = {130, 175, 138, 174, 120, 90, 90, 124, 128, 135};
+    return b[clampStyle(s)];
+}
+// pads 1..16 for a new kit: 1-2 kick, 3-4 snare, 5 short bass, 6 long bass, 7 open hat, 8 closed hat, 9..16 a mix for the style
 inline int defaultType(int style, int pad)
 {
     static const int head[8] = {stKick, stKick, stSnare, stSnare, stBassShort, stBassLong, stHatO, stHatC};
     if (pad < 8) return head[pad];
     static const int mix[kNumStyles][8] = {
-        {stClap, stRim, stPerc, stPerc, stStab, stRide, stFx, stRiser},          // techno
-        {stClap, stPerc, stPerc, stStab, stFx, stFx, stRiser, stCrash},          // hardtek
-        {stClap, stRide, stCrash, stChord, stPad, stRiser, stFx, stPerc},        // trance
-        {stRim, stPerc, stRide, stCrash, stStab, stPad, stFx, stRiser},          // drum and bass
-        {stRim, stPerc, stChord, stStab, stFx, stFx, stPad, stCrash},            // dub
-        {stPerc, stPerc, stChord, stPad, stPad, stRiser, stFx, stRide},          // ambient
-        {stClap, stRim, stPerc, stChord, stStab, stFx, stCrash, stPerc},         // hip hop
-        {stClap, stRim, stPerc, stChord, stStab, stRide, stCrash, stFx},         // house
-        {stClap, stRim, stPerc, stTom, stStab, stFx, stFx, stCrash},             // electro
-        {stClap, stPerc, stPerc, stFx, stFx, stStab, stRiser, stCrash},          // industrial
+        {stClap, stRumble, stPerc, stHatC, stStab, stRide, stFx, stRiser},     // techno
+        {stRumble, stClap, stPerc, stStab, stFx, stFx, stRiser, stCrash},      // hardtek
+        {stClap, stRide, stCrash, stChord, stPad, stRiser, stFx, stStab},      // trance
+        {stRim, stPerc, stRide, stCrash, stStab, stPad, stFx, stRiser},        // drum and bass
+        {stRim, stPerc, stChord, stStab, stFx, stFx, stPad, stRumble},         // dub
+        {stPerc, stPerc, stChord, stPad, stPad, stRiser, stFx, stRide},        // ambient
+        {stClap, stRim, stPerc, stChord, stStab, stFx, stCrash, stPerc},       // hip hop
+        {stClap, stRim, stPerc, stChord, stStab, stRide, stCrash, stFx},       // house
+        {stClap, stRim, stPerc, stTom, stStab, stFx, stFx, stCrash},           // electro
+        {stRumble, stClap, stPerc, stPerc, stFx, stFx, stStab, stRiser},       // industrial
     };
-    return mix[std::min(std::max(style, 0), kNumStyles - 1)][pad - 8];
+    return mix[clampStyle(style)][pad - 8];
 }
 
+// ---------------------------------------------------------------- tools
 struct Rng
 {
     uint32_t s;
@@ -60,21 +75,34 @@ struct Rng
     uint32_t next() { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return s; }
     float uni() { return (float)(next() >> 8) * (1.0f / 16777216.0f); }   // 0..1
     float range(float a, float b) { return a + (b - a) * uni(); }
+    float logr(float a, float b) { return a * std::pow(b / a, uni()); }   // log-uniform (frequencies, times)
     int pick(int n) { return (int)(next() % (uint32_t)std::max(n, 1)); }
     bool chance(float p) { return uni() < p; }
     float noise() { return uni() * 2.0f - 1.0f; }
+    // index drawn with the given weights (need not sum to 1)
+    int weighted(const float* w, int n)
+    {
+        float sum = 0; for (int i = 0; i < n; ++i) sum += std::max(0.0f, w[i]);
+        float x = uni() * sum;
+        for (int i = 0; i < n; ++i) { x -= std::max(0.0f, w[i]); if (x <= 0) return i; }
+        return n - 1;
+    }
 };
 
+constexpr double kPi = 3.141592653589793;
 constexpr double kTwoPi = 6.283185307179586;
+inline double noteHz(double midi) { return 440.0 * std::pow(2.0, (midi - 69.0) / 12.0); }
+inline float lerp(float a, float b, float t) { return a + (b - a) * t; }
+inline float clamp01(float x) { return std::min(1.0f, std::max(0.0f, x)); }
 
-// state-variable filter (TPT), coefficients set per sample when they move
+// state-variable filter (TPT)
 struct Svf
 {
     float ic1 = 0, ic2 = 0, g = 0, k = 1, a1 = 0, a2 = 0, a3 = 0;
     void set(double fc, double q, double sr)
     {
         fc = std::min(std::max(fc, 10.0), sr * 0.45);
-        g = (float)std::tan(3.141592653589793 * fc / sr); k = (float)(1.0 / std::max(q, 0.3));
+        g = (float)std::tan(kPi * fc / sr); k = (float)(1.0 / std::max(q, 0.3));
         a1 = 1.0f / (1.0f + g * (g + k)); a2 = g * a1; a3 = g * a2;
     }
     void tick(float x, float& lo, float& bd, float& hi)
@@ -87,449 +115,404 @@ struct Svf
     float hp(float x) { float l, b, h; tick(x, l, b, h); return h; }
 };
 
-inline float sat(float x, float drive) { return drive <= 1.0f ? x : std::tanh(x * drive) / std::tanh(drive); }
-inline double noteHz(double midi) { return 440.0 * std::pow(2.0, (midi - 69.0) / 12.0); }
+// RBJ biquad (EQ bands)
+struct Biquad
+{
+    double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0;
+    void norm(double c0, double c1, double c2, double d0, double d1, double d2) { b0 = c0 / d0; b1 = c1 / d0; b2 = c2 / d0; a1 = d1 / d0; a2 = d2 / d0; }
+    void peak(double f, double q, double db, double sr)
+    {
+        const double A = std::pow(10.0, db / 40.0), w = kTwoPi * std::min(f, sr * 0.45) / sr, al = std::sin(w) / (2 * q), c = std::cos(w);
+        norm(1 + al * A, -2 * c, 1 - al * A, 1 + al / A, -2 * c, 1 - al / A);
+    }
+    void shelf(double f, double db, double sr, bool high)
+    {
+        const double A = std::pow(10.0, db / 40.0), w = kTwoPi * std::min(f, sr * 0.45) / sr, c = std::cos(w), s = std::sin(w);
+        const double al = s / 2 * std::sqrt(2.0), sq = 2 * std::sqrt(A) * al;
+        if (high) norm(A * ((A + 1) + (A - 1) * c + sq), -2 * A * ((A - 1) + (A + 1) * c), A * ((A + 1) + (A - 1) * c - sq),
+                       (A + 1) - (A - 1) * c + sq, 2 * ((A - 1) - (A + 1) * c), (A + 1) - (A - 1) * c - sq);
+        else norm(A * ((A + 1) - (A - 1) * c + sq), 2 * A * ((A - 1) - (A + 1) * c), A * ((A + 1) - (A - 1) * c - sq),
+                  (A + 1) + (A - 1) * c + sq, -2 * ((A - 1) + (A + 1) * c), (A + 1) + (A - 1) * c - sq);
+    }
+    float tick(float x)
+    {
+        const double y = b0 * x + z1;
+        z1 = b1 * x - a1 * y + z2; z2 = b2 * x - a2 * y;
+        return (float)y;
+    }
+};
+
+// oscillators: 0 sine, 1 triangle, 2 saw (PolyBLEP), 3 square / pulse (PolyBLEP)
+inline double blep(double t, double dt)
+{
+    if (t < dt) { t /= dt; return t + t - t * t - 1.0; }
+    if (t > 1.0 - dt) { t = (t - 1.0) / dt; return t * t + t + t + 1.0; }
+    return 0.0;
+}
+struct Osc
+{
+    double ph = 0;
+    float tick(int wave, double hz, double sr, float pw = 0.5f)
+    {
+        const double dt = std::min(0.45, std::fabs(hz) / sr);
+        const double t = ph;
+        ph += dt; if (ph >= 1.0) ph -= 1.0;
+        switch (wave)
+        {
+            case 0: return (float)std::sin(kTwoPi * t);
+            case 1: return (float)(t < 0.5 ? 4 * t - 1 : 3 - 4 * t);
+            case 2: return (float)(2 * t - 1 - blep(t, dt));
+            default:
+            {
+                double v = t < pw ? 1.0 : -1.0;
+                v += blep(t, dt);
+                double t2 = t - pw; if (t2 < 0) t2 += 1.0;
+                v -= blep(t2, dt);
+                return (float)v;
+            }
+        }
+    }
+};
+
+// waveshapers: 0 tanh, 1 hard clip, 2 foldback, 3 tube (asymmetric), 4 fuzz (x/(1+|x|) after gain), 5 sine fold
+inline float shape(float x, int type, float drive)
+{
+    if (drive <= 1.0f && type != 2 && type != 5) return x;
+    const float g = std::max(1.0f, drive);
+    float y = x * g;
+    switch (type)
+    {
+        case 0: return std::tanh(y) / std::tanh(std::min(g, 3.0f));
+        case 1: return std::min(1.0f, std::max(-1.0f, y));
+        case 2: { for (int i = 0; i < 6 && std::fabs(y) > 1.0f; ++i) y = y > 1.0f ? 2.0f - y : -2.0f - y; return y; }
+        case 3: return y >= 0 ? (float)std::tanh(y) : (float)(std::tanh(0.6f * y) / 0.6f) * 0.7f;
+        case 4: return y / (1.0f + std::fabs(y)) * 1.6f;
+        default: return (float)std::sin(std::min(std::max(y * 0.5 * kPi, -8.0 * kPi), 8.0 * kPi));
+    }
+}
+
+// metallic source: six square waves at inharmonic ratios
+struct Metal
+{
+    double ph[6] = {0, 0, 0, 0, 0, 0}, ratio[6] = {1.0, 1.4823, 1.8005, 2.5455, 2.6276, 3.8968};
+    void randomise(Rng& r, int set)
+    {
+        static const double r909[6] = {1.0, 1.342, 1.2312, 1.6532, 1.9523, 2.1523};
+        for (int k = 0; k < 6; ++k)
+        {
+            ph[k] = r.uni();
+            if (set == 1) ratio[k] = r909[k];
+            else if (set == 2) ratio[k] = 1.0 + k * r.range(0.27f, 0.6f) + r.range(-0.05f, 0.05f);
+        }
+    }
+    float tick(double base, double sr)
+    {
+        float v = 0;
+        for (int k = 0; k < 6; ++k) { ph[k] += base * ratio[k] / sr; ph[k] -= std::floor(ph[k]); v += ph[k] < 0.5 ? 1.0f : -1.0f; }
+        return v / 6.0f;
+    }
+};
+
+// Freeverb-like stereo reverb (8 damped combs + 4 all-passes per side); size 0.4..1.6, decay = comb feedback
+struct Verb
+{
+    std::vector<float> cb[2][8], ap[2][4];
+    int ci[2][8] = {}, ai[2][4] = {};
+    float cf[2][8] = {};
+    float fb = 0.84f, damp = 0.3f;
+    void init(double sr, float size, float feedback, float dampening)
+    {
+        static const int cl[8] = {1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617}, al[4] = {556, 441, 341, 225};
+        const double k = sr / 44100.0 * size;
+        for (int c = 0; c < 2; ++c)
+        {
+            for (int i = 0; i < 8; ++i) { cb[c][i].assign((size_t)std::max(8.0, (cl[i] + c * 23) * k), 0.0f); ci[c][i] = 0; cf[c][i] = 0; }
+            for (int i = 0; i < 4; ++i) { ap[c][i].assign((size_t)std::max(8.0, (al[i] + c * 23) * k), 0.0f); ai[c][i] = 0; }
+        }
+        fb = std::min(0.985f, feedback); damp = dampening;
+    }
+    void tick(float in, float& outL, float& outR)
+    {
+        float o[2];
+        for (int c = 0; c < 2; ++c)
+        {
+            float acc = 0;
+            for (int i = 0; i < 8; ++i)
+            {
+                std::vector<float>& b = cb[c][i]; int& p = ci[c][i];
+                const float y = b[(size_t)p];
+                cf[c][i] = y * (1 - damp) + cf[c][i] * damp;
+                b[(size_t)p] = in + cf[c][i] * fb;
+                if (++p >= (int)b.size()) p = 0;
+                acc += y;
+            }
+            for (int i = 0; i < 4; ++i)
+            {
+                std::vector<float>& b = ap[c][i]; int& p = ai[c][i];
+                const float bo = b[(size_t)p];
+                b[(size_t)p] = acc + bo * 0.5f;
+                acc = bo - acc;
+                if (++p >= (int)b.size()) p = 0;
+            }
+            o[c] = acc * 0.12f;
+        }
+        outL = o[0]; outR = o[1];
+    }
+};
 
 struct Sound
 {
     std::vector<float> l, r;   // r empty = mono
-    std::string name;          // e.g. "Kick deep", for the file name
+    std::string name;          // e.g. "Kick 909", for the file name
     float level = 0.8f;        // suggested pad level
     bool gate = false;         // suggested mode (true = Gate)
 };
 
-// band-limited-ish saw (PolyBLEP)
-struct Saw
-{
-    double ph = 0, inc = 0;
-    void setHz(double hz, double sr) { inc = hz / sr; }
-    float tick()
-    {
-        double t = ph; ph += inc; if (ph >= 1.0) ph -= 1.0;
-        float v = (float)(2.0 * t - 1.0);
-        if (t < inc) { const double x = t / inc; v -= (float)(x + x - x * x - 1.0); }
-        else if (t > 1.0 - inc) { const double x = (t - 1.0) / inc; v -= (float)(x * x + x + x + 1.0); }
-        return v;
-    }
-};
+inline void ensureStereo(Sound& s) { if (s.r.empty()) s.r = s.l; }
 
 inline void finish(Sound& s, float peakDb = -1.0f)
 {
+    for (float& v : s.l) if (!std::isfinite(v)) v = 0;
+    for (float& v : s.r) if (!std::isfinite(v)) v = 0;
+    // remove DC (a 10 Hz high-pass), then normalise
+    auto dc = [](std::vector<float>& b) { float x1 = 0, y1 = 0; for (float& v : b) { const float y = v - x1 + 0.9986f * y1; x1 = v; y1 = y; v = y; } };
+    dc(s.l); if (!s.r.empty()) dc(s.r);
     float pk = 1e-9f;
     for (float v : s.l) pk = std::max(pk, std::fabs(v));
     for (float v : s.r) pk = std::max(pk, std::fabs(v));
     const float g = std::pow(10.0f, peakDb / 20.0f) / pk;
     for (float& v : s.l) v *= g;
     for (float& v : s.r) v *= g;
-    // 2 ms fade-out at the end (no click), trim trailing silence (below -70 dB)
-    auto trim = [&](std::vector<float>& b, size_t keep) { b.resize(keep); };
+    // trim trailing silence (below -66 dB) and fade the last 2 ms
     size_t last = 0;
-    const float th = 0.0003f;
+    const float th = 0.0005f;
     for (size_t i = 0; i < s.l.size(); ++i) if (std::fabs(s.l[i]) > th || (!s.r.empty() && std::fabs(s.r[i]) > th)) last = i;
-    const size_t keep = std::min(s.l.size(), last + 64);
-    trim(s.l, keep); if (!s.r.empty()) trim(s.r, keep);
+    const size_t keep = std::max<size_t>(64, std::min(s.l.size(), last + 64));
+    s.l.resize(keep); if (!s.r.empty()) s.r.resize(keep);
     const size_t f = std::min<size_t>(88, keep);
     for (size_t i = 0; i < f; ++i) { const float a = (float)i / (float)f; s.l[keep - 1 - i] *= a; if (!s.r.empty()) s.r[keep - 1 - i] *= a; }
 }
 
-// ---------------------------------------------------------------- the instruments
-// root: MIDI note of the kit's key (basses and chords use it)
-
-inline Sound kick(int st, Rng& r, double sr)
+// ---------------------------------------------------------------- style character and the processing chain
+struct Character
 {
-    Sound s;
-    float fEnd = 50, fStart = 260, tauP = 0.04f, dec = 0.5f, drive = 2, click = 0.4f, tail = 0;
-    switch (st)
-    {
-        case syTechno:     fEnd = r.range(44, 54); fStart = r.range(180, 320); tauP = r.range(0.025f, 0.055f); dec = r.range(0.35f, 0.7f); drive = r.range(1.5f, 3.5f); click = r.range(0.2f, 0.5f); tail = r.range(0, 0.3f); break;
-        case syHardtek:    fEnd = r.range(48, 60); fStart = r.range(280, 520); tauP = r.range(0.02f, 0.045f); dec = r.range(0.4f, 0.8f); drive = r.range(5, 12); click = r.range(0.3f, 0.7f); tail = r.range(0.2f, 0.5f); break;
-        case syTrance:     fEnd = r.range(48, 58); fStart = r.range(200, 340); tauP = r.range(0.02f, 0.04f); dec = r.range(0.3f, 0.5f); drive = r.range(1.5f, 2.8f); click = r.range(0.3f, 0.6f); break;
-        case syDnb:        fEnd = r.range(50, 62); fStart = r.range(220, 400); tauP = r.range(0.015f, 0.03f); dec = r.range(0.18f, 0.35f); drive = r.range(1.5f, 3); click = r.range(0.5f, 0.9f); break;
-        case syDub:        fEnd = r.range(40, 50); fStart = r.range(120, 200); tauP = r.range(0.04f, 0.08f); dec = r.range(0.5f, 0.9f); drive = r.range(1, 1.6f); click = r.range(0, 0.15f); break;
-        case syAmbient:    fEnd = r.range(42, 55); fStart = r.range(110, 220); tauP = r.range(0.04f, 0.09f); dec = r.range(0.4f, 0.9f); drive = 1; click = r.range(0, 0.1f); break;
-        case syHipHop:     fEnd = r.range(48, 62); fStart = r.range(150, 280); tauP = r.range(0.02f, 0.05f); dec = r.range(0.25f, 0.55f); drive = r.range(1.5f, 4); click = r.range(0.3f, 0.7f); break;
-        case syHouse:      fEnd = r.range(46, 56); fStart = r.range(180, 300); tauP = r.range(0.025f, 0.045f); dec = r.range(0.3f, 0.55f); drive = r.range(1.3f, 2.5f); click = r.range(0.25f, 0.5f); break;
-        case syElectro:    fEnd = r.range(42, 52); fStart = r.range(140, 260); tauP = r.range(0.03f, 0.07f); dec = r.range(0.45f, 1.0f); drive = r.range(1.2f, 2.5f); click = r.range(0.1f, 0.3f); break;
-        default:           fEnd = r.range(44, 58); fStart = r.range(250, 500); tauP = r.range(0.02f, 0.05f); dec = r.range(0.3f, 0.7f); drive = r.range(6, 14); click = r.range(0.4f, 0.8f); tail = r.range(0.2f, 0.5f); break;
-    }
-    const int n = (int)(sr * (dec * 2.2f + 0.05f));
-    s.l.resize((size_t)n);
-    double ph = 0; Svf ck; ck.set(r.range(2500, 5000), 0.9, sr);
-    for (int i = 0; i < n; ++i)
-    {
-        const double t = i / sr;
-        const double f = fEnd + (fStart - fEnd) * std::exp(-t / tauP);
-        ph += f / sr;
-        const float body = (float)std::sin(kTwoPi * ph) * (float)std::exp(-t / dec) * (float)(t < 0.002 ? t / 0.002 : 1.0);
-        const float c = click * ck.bp(r.noise()) * (float)std::exp(-t / 0.004);
-        float v = body + c;
-        if (tail > 0) v += tail * (float)std::sin(kTwoPi * ph * 2.0) * (float)std::exp(-t / (dec * 0.4));
-        s.l[(size_t)i] = sat(v, drive);
-    }
-    s.name = drive > 5 ? "Kick hard" : dec > 0.6f ? "Kick long" : dec < 0.3f ? "Kick tight" : "Kick";
-    finish(s); s.level = 0.85f; return s;
+    float grit;     // drive
+    float lofi;     // bit crush, sample rate reduction, dull top
+    float space;    // reverb, echo
+    float bright;   // top end
+    float len;      // lengths
+    float tight;    // short, compressed transients
+};
+inline Character character(int st)
+{
+    static const Character c[kNumStyles] = {
+        {0.40f, 0.05f, 0.30f, 0.50f, 1.00f, 0.55f},   // techno: dark, driven, roomy
+        {0.90f, 0.15f, 0.25f, 0.60f, 1.00f, 0.50f},   // hardtek: very distorted, raw
+        {0.20f, 0.00f, 0.55f, 0.85f, 0.90f, 0.65f},   // trance: clean, bright, big plates
+        {0.35f, 0.05f, 0.25f, 0.75f, 0.70f, 0.90f},   // drum and bass: tight, snappy, bright
+        {0.15f, 0.30f, 0.85f, 0.30f, 1.30f, 0.30f},   // dub: soft, dark, springs and echoes
+        {0.03f, 0.15f, 0.95f, 0.40f, 1.70f, 0.10f},   // ambient: clean, long, huge spaces
+        {0.30f, 0.75f, 0.30f, 0.35f, 1.00f, 0.45f},   // hip hop: dusty, crushed, warm
+        {0.20f, 0.15f, 0.35f, 0.60f, 1.00f, 0.55f},   // house: round, classic
+        {0.30f, 0.20f, 0.25f, 0.55f, 0.95f, 0.60f},   // electro: 808, robotic
+        {0.95f, 0.55f, 0.55f, 0.45f, 1.10f, 0.50f},   // industrial: harsh, crushed, metallic
+    };
+    return c[clampStyle(st)];
 }
 
-inline Sound tom(int st, Rng& r, double sr)
+struct Post
 {
-    Sound s; (void)st;
-    const float f0 = r.range(90, 220), dec = r.range(0.2f, 0.45f);
-    const int n = (int)(sr * dec * 3);
-    s.l.resize((size_t)n); double ph = 0;
-    for (int i = 0; i < n; ++i)
+    int driveType = 0; float drive = 1.0f;
+    float keepDyn = 0.85f;                        // 0..1: how much of the dynamics the drive keeps (1 = tail decays as before)
+    float hp = 0, lp = 0;                         // 0 = off
+    float lowDb = 0, lowHz = 80, midDb = 0, midHz = 400, midQ = 1.0f, highDb = 0, highHz = 6000;
+    int bits = 0; int down = 1;                   // bit crush, sample-and-hold factor
+    float comp = 0;                               // 0..1
+    float verb = 0, verbSize = 1.0f, verbDecay = 0.84f, verbDamp = 0.3f; int verbKind = 0;   // 0 room, 1 plate, 2 spring, 3 hall
+    float echo = 0, echoSec = 0.3f, echoFb = 0.4f;
+    float width = 0;                              // stereo spread of the dry signal (0..1, Haas)
+};
+
+// draws the generic part of the chain from the style (drive, lo-fi, space), scaled by how much this type takes them
+inline Post stylePost(int st, Rng& r, float driveAmt, float lofiAmt, float spaceAmt)
+{
+    const Character c = character(st);
+    Post p;
+    const float g = c.grit * driveAmt;
+    if (r.chance(0.25f + g)) { p.drive = 1.0f + g * r.range(1.0f, 14.0f); static const float w[6] = {4, 2, 1, 2, 2, 0.6f}; p.driveType = r.weighted(w, 6); }
+    if (c.lofi * lofiAmt > 0.05f && r.chance(c.lofi * lofiAmt * 1.2f))
     {
-        const double t = i / sr, f = f0 * (1.0 + 0.6 * std::exp(-t / 0.03));
-        ph += f / sr;
-        s.l[(size_t)i] = sat((float)(std::sin(kTwoPi * ph) * std::exp(-t / dec)) + 0.15f * r.noise() * (float)std::exp(-t / 0.01), 1.5f);
+        p.bits = (int)r.range(6, 13); p.down = r.chance(0.5f) ? 1 + r.pick(4) : 1;
+        p.lp = r.logr(3000, 9000);
     }
-    s.name = f0 > 160 ? "Tom hi" : f0 > 120 ? "Tom mid" : "Tom lo";
-    finish(s); s.level = 0.75f; return s;
+    if (r.chance(0.15f + c.space * spaceAmt))
+    {
+        p.verb = c.space * spaceAmt * r.range(0.15f, 0.6f);
+        p.verbKind = st == syDub ? (r.chance(0.6f) ? 2 : 0) : st == syTrance ? (r.chance(0.6f) ? 1 : 3) : st == syAmbient ? 3 : r.pick(3);
+        p.verbSize = p.verbKind == 0 ? r.range(0.4f, 0.8f) : r.range(0.8f, 1.5f);
+        p.verbDecay = p.verbKind == 3 ? r.range(0.88f, 0.96f) : r.range(0.72f, 0.9f);
+        p.verbDamp = r.range(0.15f, 0.6f) * (1.2f - c.bright);
+    }
+    if (st == syDub && spaceAmt > 0.3f && r.chance(0.55f))
+    {   // dub: a tempo echo (dotted eighth, eighth or quarter at the style tempo)
+        static const double beats[3] = {0.75, 0.5, 1.0};
+        p.echo = r.range(0.25f, 0.5f); p.echoSec = (float)(beats[r.pick(3)] * 60.0 / styleBpm(st)); p.echoFb = r.range(0.35f, 0.65f);
+    }
+    p.highDb = (c.bright - 0.5f) * r.range(4.0f, 10.0f);
+    p.comp = c.tight * r.range(0.2f, 0.8f);
+    return p;
 }
 
-inline Sound snare(int st, Rng& r, double sr)
+inline void applyPost(Sound& s, const Post& p, double sr, Rng& r)
 {
-    Sound s;
-    float f1 = r.range(170, 240), tone = 0.5f, decT = 0.08f, decN = 0.18f, bpLo = 1500, bpHi = 7000, drive = 1.5f, ring = 0;
-    switch (st)
+    const bool st = !s.r.empty();
+    std::vector<float>* ch[2] = {&s.l, st ? &s.r : nullptr};
+    for (int c = 0; c < (st ? 2 : 1); ++c)
     {
-        case syDnb:     f1 = r.range(220, 300); tone = r.range(0.4f, 0.7f); decT = r.range(0.04f, 0.08f); decN = r.range(0.1f, 0.18f); bpLo = 2500; drive = r.range(2, 4); break;
-        case syHipHop:  tone = r.range(0.3f, 0.6f); decT = r.range(0.06f, 0.12f); decN = r.range(0.18f, 0.32f); bpLo = 1200; bpHi = 6000; drive = r.range(1.5f, 3); break;
-        case syDub:     tone = r.range(0.4f, 0.7f); decN = r.range(0.25f, 0.45f); ring = r.range(0.3f, 0.6f); break;
-        case syAmbient: tone = r.range(0.2f, 0.4f); decN = r.range(0.25f, 0.5f); bpLo = 3000; bpHi = 9000; drive = 1; break;
-        case syHardtek: case syIndustrial: tone = r.range(0.4f, 0.7f); decN = r.range(0.12f, 0.25f); drive = r.range(4, 9); break;
-        case syTrance:  tone = r.range(0.3f, 0.5f); decN = r.range(0.15f, 0.3f); bpLo = 2500; bpHi = 9000; break;
-        default:        tone = r.range(0.3f, 0.6f); decT = r.range(0.05f, 0.1f); decN = r.range(0.12f, 0.25f); drive = r.range(1.2f, 2.5f); break;
-    }
-    const int n = (int)(sr * (decN * 3.5f + 0.05f));
-    s.l.resize((size_t)n);
-    Svf hp, lp; hp.set(bpLo, 0.7, sr); lp.set(bpHi, 0.7, sr);
-    double p1 = 0, p2 = 0; const float f2 = f1 * r.range(1.45f, 1.8f);
-    std::vector<float> comb(ring > 0 ? (size_t)(sr * 0.011) : 1, 0.0f); size_t ci = 0;
-    for (int i = 0; i < n; ++i)
-    {
-        const double t = i / sr;
-        p1 += f1 * (1 + 0.3 * std::exp(-t / 0.01)) / sr; p2 += f2 / sr;
-        const float tn = tone * (float)((std::sin(kTwoPi * p1) + 0.5 * std::sin(kTwoPi * p2)) * std::exp(-t / decT));
-        float nz = lp.lp(hp.hp(r.noise())) * (float)std::exp(-t / decN) * (float)(t < 0.001 ? t / 0.001 : 1.0);
-        if (ring > 0) { const float y = nz + ring * comb[ci]; comb[ci] = y * 0.7f; ci = (ci + 1) % comb.size(); nz = y; }
-        s.l[(size_t)i] = sat(tn + nz * 1.3f, drive);
-    }
-    s.name = ring > 0 ? "Snare ring" : drive > 4 ? "Snare dirty" : decN > 0.3f ? "Snare long" : "Snare";
-    finish(s); s.level = 0.8f; return s;
-}
-
-inline Sound clap(int st, Rng& r, double sr)
-{
-    Sound s;
-    const float dec = st == syAmbient || st == syDub ? r.range(0.3f, 0.6f) : r.range(0.15f, 0.35f);
-    const int n = (int)(sr * (dec * 3.5f + 0.06f));
-    s.l.resize((size_t)n);
-    Svf bp; bp.set(r.range(900, 1600), r.range(1.0, 2.0), sr);
-    const int bursts = 3 + r.pick(2); const float gap = r.range(0.008f, 0.014f);
-    for (int i = 0; i < n; ++i)
-    {
-        const double t = i / sr;
-        float env = 0;
-        for (int b = 0; b < bursts; ++b) { const double tb = t - b * gap; if (tb >= 0) env = std::max(env, (float)std::exp(-tb / 0.006)); }
-        const double tl = t - bursts * gap;
-        if (tl >= 0) env = std::max(env, 0.7f * (float)std::exp(-tl / dec));
-        s.l[(size_t)i] = bp.bp(r.noise()) * env * 2.0f;
-    }
-    s.name = dec > 0.3f ? "Clap room" : "Clap";
-    finish(s); s.level = 0.75f; return s;
-}
-
-// metallic noise: six square waves (808-like ratios) through band-pass + high-pass
-inline float metal(double t, double base, const double* ph)
-{
-    static const double ratio[6] = {1.0, 1.4823, 1.8005, 2.5455, 2.6276, 3.8968};
-    float v = 0;
-    for (int k = 0; k < 6; ++k) v += std::fmod(base * ratio[k] * t + ph[k], 1.0) < 0.5 ? 1.0f : -1.0f;
-    return v / 6.0f;
-}
-
-inline Sound hat(int st, Rng& r, double sr, bool open)
-{
-    Sound s;
-    const float dec = open ? (st == syAmbient ? r.range(0.5f, 1.0f) : r.range(0.22f, 0.55f)) : r.range(0.025f, 0.075f);
-    const double base = r.range(260, 420);
-    const float noiseMix = st == syHipHop || st == syAmbient ? r.range(0.5f, 0.9f) : r.range(0.2f, 0.6f);
-    double ph[6]; for (double& p : ph) p = r.uni();
-    const int n = (int)(sr * (dec * 4 + 0.02f));
-    s.l.resize((size_t)n);
-    Svf bp, hp; bp.set(r.range(8000, 11000), 1.2, sr); hp.set(r.range(6000, 8000), 0.7, sr);
-    for (int i = 0; i < n; ++i)
-    {
-        const double t = i / sr;
-        const float m = metal(t, base, ph) * (1 - noiseMix) + r.noise() * noiseMix;
-        s.l[(size_t)i] = hp.hp(bp.bp(m) * 2.0f + m * 0.3f) * (float)std::exp(-t / dec) * (float)(t < 0.0005 ? t / 0.0005 : 1.0);
-    }
-    s.name = open ? "Hat open" : "Hat closed";
-    finish(s); s.level = open ? 0.6f : 0.65f; return s;
-}
-
-inline Sound cymbal(int st, Rng& r, double sr, bool ride)
-{
-    Sound s; (void)st;
-    const float dec = ride ? r.range(0.7f, 1.4f) : r.range(1.4f, 2.8f);
-    const double base = ride ? r.range(300, 450) : r.range(350, 520);
-    double ph[6]; for (double& p : ph) p = r.uni();
-    const int n = (int)(sr * dec * 3);
-    s.l.resize((size_t)n); s.r.resize((size_t)n);
-    Svf hpL, hpR; hpL.set(ride ? 4000 : 3000, 0.7, sr); hpR.set(ride ? 4300 : 3300, 0.7, sr);
-    double bell = 0; const double bellHz = r.range(600, 900);
-    for (int i = 0; i < n; ++i)
-    {
-        const double t = i / sr;
-        const float env = (float)std::exp(-t / dec) * (float)(t < 0.001 ? t / 0.001 : 1.0);
-        const float m = metal(t, base, ph) * 0.5f;
-        bell += bellHz / sr;
-        const float b = ride ? 0.25f * (float)std::sin(kTwoPi * bell) * (float)std::exp(-t / 0.5) : 0.0f;
-        s.l[(size_t)i] = hpL.hp(m + r.noise() * 0.6f) * env + b;
-        s.r[(size_t)i] = hpR.hp(m + r.noise() * 0.6f) * env + b;
-    }
-    s.name = ride ? "Ride" : "Crash";
-    finish(s); s.level = 0.55f; return s;
-}
-
-inline Sound rim(int st, Rng& r, double sr)
-{
-    Sound s; (void)st;
-    const int n = (int)(sr * 0.12);
-    s.l.resize((size_t)n);
-    const double f = r.range(380, 560); double ph = 0;
-    Svf bp; bp.set(r.range(1800, 3200), 2.5, sr);
-    for (int i = 0; i < n; ++i)
-    {
-        const double t = i / sr; ph += f / sr;
-        s.l[(size_t)i] = (float)(std::sin(kTwoPi * ph) * std::exp(-t / 0.012)) + bp.bp(r.noise()) * 2.5f * (float)std::exp(-t / 0.008);
-    }
-    s.name = "Rim";
-    finish(s); s.level = 0.7f; return s;
-}
-
-inline Sound perc(int st, Rng& r, double sr)
-{
-    Sound s;
-    const int kind = r.pick(4);   // 0 FM blip, 1 cowbell, 2 wood / conga, 3 shaker
-    const float dec = kind == 3 ? r.range(0.06f, 0.15f) : r.range(0.06f, st == syAmbient || st == syDub ? 0.5f : 0.28f);
-    const int n = (int)(sr * (dec * 4 + 0.03f));
-    s.l.resize((size_t)n);
-    double pc = 0, pm = 0, p2 = 0;
-    const double fc = kind == 2 ? r.range(180, 420) : r.range(300, 1400);
-    const double ratio = std::vector<double>{1.0, 1.414, 2.0, 2.5, 3.5}[(size_t)r.pick(5)];
-    const float index = r.range(1.0f, 6.0f);
-    Svf bp; bp.set(kind == 3 ? r.range(5000, 9000) : r.range(700, 1100), kind == 3 ? 1.0 : 3.0, sr);
-    for (int i = 0; i < n; ++i)
-    {
-        const double t = i / sr;
-        const float env = (float)std::exp(-t / dec);
-        float v;
-        if (kind == 0) { pm += fc * ratio / sr; pc += fc / sr; v = (float)std::sin(kTwoPi * pc + index * std::exp(-t / (dec * 0.5)) * std::sin(kTwoPi * pm)); }
-        else if (kind == 1) { pc += 540.0 / sr; p2 += 800.0 / sr; v = bp.bp((std::fmod(pc, 1.0) < 0.5 ? 1.0f : -1.0f) + (std::fmod(p2, 1.0) < 0.5 ? 1.0f : -1.0f)) * 1.5f; }
-        else if (kind == 2) { pc += fc * (1 + 0.4 * std::exp(-t / 0.008)) / sr; v = (float)std::sin(kTwoPi * pc) + 0.2f * r.noise() * (float)std::exp(-t / 0.004); }
-        else { v = bp.bp(r.noise()) * 2.0f * (float)(t < 0.01 ? t / 0.01 : 1.0); }
-        s.l[(size_t)i] = v * env;
-    }
-    static const char* nm[4] = {"Perc FM", "Cowbell", "Conga", "Shaker"};
-    s.name = nm[kind];
-    finish(s); s.level = 0.65f; return s;
-}
-
-inline Sound bass(int st, Rng& r, double sr, int root, bool longOne)
-{
-    Sound s;
-    const double hz = noteHz(root - (root >= 40 ? 12 : 0));
-    float dur = longOne ? r.range(1.6f, 3.2f) : r.range(0.22f, 0.45f);
-    int wave = 0;   // 0 saw, 1 square, 2 sine sub, 3 reese (2 detuned saws), 4 808 (sine with glide + drive)
-    float cut0 = 300, cutEnv = 2500, res = 1.2f, drive = 1.5f, glide = 0;
-    switch (st)
-    {
-        case syDub:        wave = 2; cut0 = 400; cutEnv = 300; drive = 1.2f; if (longOne) dur = r.range(1.5f, 2.5f); break;
-        case syHipHop:     wave = longOne ? 4 : r.pick(2) ? 4 : 1; drive = r.range(1.5f, 3.5f); glide = longOne ? r.range(-5, 0) : 0; cut0 = 600; cutEnv = 900; break;
-        case syDnb:        wave = longOne ? 3 : r.pick(2) ? 0 : 3; cut0 = 250; cutEnv = longOne ? 1200 : 3000; res = 1.6f; drive = r.range(1.5f, 3.5f); break;
-        case syHardtek: case syIndustrial: wave = r.pick(2); drive = r.range(4, 9); cut0 = 300; cutEnv = 3500; res = 2.0f; break;
-        case syTrance:     wave = 0; cut0 = 250; cutEnv = 3000; res = 2.5f; break;
-        case syAmbient:    wave = 2; drive = 1; cut0 = 500; cutEnv = 200; if (longOne) dur = r.range(2.5f, 4.0f); break;
-        default:           wave = r.pick(2); cut0 = r.range(180, 400); cutEnv = r.range(1500, 4000); res = r.range(1.2f, 3.0f); drive = r.range(1.3f, 2.5f); break;
-    }
-    const int n = (int)(sr * (dur + 0.1f));
-    s.l.resize((size_t)n);
-    Saw a, b; Svf f; double ph = 0;
-    const float decF = longOne ? r.range(0.3f, 1.2f) : r.range(0.06f, 0.2f);
-    for (int i = 0; i < n; ++i)
-    {
-        const double t = i / sr;
-        const double fr = hz * std::pow(2.0, glide * std::min(1.0, t / 0.25) / 12.0);
-        a.setHz(fr, sr); b.setHz(fr * 1.007, sr);
-        float o;
-        switch (wave)
+        std::vector<float>& b = *ch[c];
+        Biquad lo, mid, hi; Svf hp, lp;
+        lo.shelf(p.lowHz, p.lowDb, sr, false); mid.peak(p.midHz, p.midQ, p.midDb, sr); hi.shelf(p.highHz, p.highDb, sr, true);
+        if (p.hp > 0) hp.set(p.hp, 0.7, sr);
+        if (p.lp > 0) lp.set(p.lp, 0.7, sr);
+        float hold = 0; int cnt = 0;
+        const float q = p.bits > 0 ? std::pow(2.0f, (float)p.bits - 1.0f) : 0.0f;
+        // drive keeps the sound's envelope: the shaped signal is rescaled by (envelope in / envelope out)^keepDyn, so a
+        // driven kick or hat still decays (with keepDyn < 1 the tail is lifted, as hard styles want)
+        float eIn = 0, eOut = 0;
+        const float ea = (float)std::exp(-1.0 / (0.001 * sr)), er = (float)std::exp(-1.0 / (0.03 * sr));
+        const bool driven = p.drive > 1.0f || p.driveType == 2 || p.driveType == 5;
+        for (float& v : b)
         {
-            case 0: o = a.tick(); break;
-            case 1: { const float x = a.tick(); o = x > 0 ? 0.8f : -0.8f; break; }
-            case 3: o = 0.6f * (a.tick() + b.tick()); break;
-            default: ph += fr / sr; o = (float)std::sin(kTwoPi * ph) + (wave == 2 ? 0.08f * (float)std::sin(2 * kTwoPi * ph) : 0.0f); break;
+            float x = v;
+            if (driven)
+            {
+                const float y = shape(x, p.driveType, p.drive);
+                const float ax = std::fabs(x), ay = std::fabs(y);
+                eIn = ax > eIn ? ea * eIn + (1 - ea) * ax : er * eIn + (1 - er) * ax;
+                eOut = ay > eOut ? ea * eOut + (1 - ea) * ay : er * eOut + (1 - er) * ay;
+                x = y * std::pow((eIn + 1e-5f) / (eOut + 1e-5f), p.keepDyn);
+            }
+            if (p.lowDb != 0) x = lo.tick(x);
+            if (p.midDb != 0) x = mid.tick(x);
+            if (p.highDb != 0) x = hi.tick(x);
+            if (p.hp > 0) x = hp.hp(x);
+            if (p.down > 1) { if (cnt++ % p.down == 0) hold = x; x = hold; }
+            if (q > 0) x = std::round(x * q) / q;
+            if (p.lp > 0) x = lp.lp(x);
+            v = x;
         }
-        float v = o;
-        if (wave != 2 && wave != 4)
+    }
+    if (p.comp > 0.01f)
+    {   // a fast peak compressor (glue, punch): ratio up to 6:1 above -18 dB, with make-up
+        float env = 0, pk = 1e-6f;
+        for (float v : s.l) pk = std::max(pk, std::fabs(v));
+        const float th = pk * 0.25f, ratio = 1.0f + p.comp * 5.0f;
+        const float att = (float)std::exp(-1.0 / (0.002 * sr)), rel = (float)std::exp(-1.0 / (0.08 * sr));
+        for (size_t i = 0; i < s.l.size(); ++i)
         {
-            if ((i & 15) == 0) f.set(cut0 + cutEnv * std::exp(-t / decF) + (wave == 3 ? 150 * std::sin(kTwoPi * 0.4 * t) : 0), res, sr);
-            v = f.lp(o);
+            const float a = std::max(std::fabs(s.l[i]), st ? std::fabs(s.r[i]) : 0.0f);
+            env = a > env ? att * env + (1 - att) * a : rel * env + (1 - rel) * a;
+            const float gr = env > th ? std::pow(th / env, 1.0f - 1.0f / ratio) : 1.0f;
+            s.l[i] *= gr; if (st) s.r[i] *= gr;
         }
-        const float att = (float)std::min(1.0, t / (st == syAmbient ? 0.05 : 0.003));
-        const float rel = (float)std::min(1.0, std::max(0.0, (dur - t) / 0.05));
-        const float body = longOne ? 1.0f : (float)std::exp(-t / (dur * 0.6));
-        s.l[(size_t)i] = sat(v * att * rel * body, drive);
     }
-    static const char* nm[5] = {"Bass saw", "Bass square", "Bass sub", "Bass reese", "Bass 808"};
-    s.name = std::string(nm[wave]) + (longOne ? " long" : "");
-    finish(s); s.level = 0.8f; return s;
-}
-
-// chord tones above root for a style
-inline std::vector<int> chordOf(int st, Rng& r)
-{
-    static const std::vector<std::vector<int>> minor = {{0, 3, 7, 10}, {0, 3, 7, 14}, {0, 7, 10, 15}, {0, 3, 10, 14}};
-    static const std::vector<std::vector<int>> open = {{0, 7, 12, 17}, {0, 5, 7, 12}, {0, 7, 14, 19}};
-    static const std::vector<std::vector<int>> jazz = {{0, 3, 7, 10, 14}, {0, 4, 7, 11, 14}, {0, 3, 10, 14, 17}};
-    if (st == syAmbient || st == syTrance) return open[(size_t)r.pick((int)open.size())];
-    if (st == syHipHop || st == syHouse) return jazz[(size_t)r.pick((int)jazz.size())];
-    return minor[(size_t)r.pick((int)minor.size())];
-}
-
-// chord (keys / pluck), stab (short, filter snap) or pad (slow, long): detuned saws, stereo
-inline Sound tonal(int st, Rng& r, double sr, int root, int kind)   // kind 0 chord, 1 stab, 2 pad
-{
-    Sound s;
-    const std::vector<int> ch = chordOf(st, r);
-    const double base = noteHz(root + 12 + (kind == 2 ? 0 : r.pick(2) * 12));
-    const float dur = kind == 1 ? r.range(0.18f, 0.4f) : kind == 2 ? r.range(2.5f, 4.0f) : r.range(0.6f, 1.4f);
-    const float att = kind == 2 ? r.range(0.3f, 0.9f) : 0.003f;
-    const int voices = kind == 2 ? 3 : 2;
-    const float det = kind == 2 ? 0.012f : r.range(0.003f, 0.009f);
-    const int n = (int)(sr * (dur + (kind == 2 ? 0.8f : 0.15f)));
-    s.l.resize((size_t)n); s.r.resize((size_t)n);
-    std::vector<Saw> oscL, oscR;
-    for (size_t k = 0; k < ch.size(); ++k)
-        for (int v = 0; v < voices; ++v)
+    if (p.width > 0.01f)
+    {   // Haas: the right side a few ms late
+        ensureStereo(s);
+        const size_t d = (size_t)(sr * 0.012 * p.width);
+        for (size_t i = s.r.size(); i-- > d;) s.r[i] = s.r[i - d];
+        for (size_t i = 0; i < d && i < s.r.size(); ++i) s.r[i] = 0;
+    }
+    if (p.echo > 0.01f)
+    {
+        ensureStereo(s);
+        const size_t d = (size_t)(sr * p.echoSec);
+        const size_t extra = (size_t)(d * 6);
+        s.l.resize(s.l.size() + extra, 0.0f); s.r.resize(s.r.size() + extra, 0.0f);
+        Svf fl, fr; fl.set(2200, 0.7, sr); fr.set(2200, 0.7, sr);
+        std::vector<float> bl(d, 0.0f), br(d, 0.0f); size_t k = 0;
+        for (size_t i = 0; i < s.l.size(); ++i)
+        {   // ping-pong, darker at each repeat
+            const float el = bl[k], er = br[k];
+            bl[k] = fl.lp(s.l[i] + er * p.echoFb); br[k] = fr.lp(el * p.echoFb);
+            k = (k + 1) % d;
+            s.l[i] += p.echo * el; s.r[i] += p.echo * er;
+        }
+    }
+    if (p.verb > 0.01f)
+    {
+        ensureStereo(s);
+        const size_t extra = (size_t)(sr * (p.verbKind == 3 ? 3.0 : p.verbKind == 1 ? 2.0 : 1.2) * p.verbSize);
+        s.l.resize(s.l.size() + extra, 0.0f); s.r.resize(s.r.size() + extra, 0.0f);
+        Verb v; v.init(sr, p.verbSize, p.verbDecay, p.verbDamp);
+        Svf pre; pre.set(p.verbKind == 2 ? 600 : 150, 0.7, sr);
+        Svf sp1, sp2; sp1.set(r.range(1800, 2600), 4.0, sr); sp2.set(r.range(3000, 4000), 3.0, sr);
+        for (size_t i = 0; i < s.l.size(); ++i)
         {
-            Saw a; a.ph = r.uni(); a.setHz(base * std::pow(2.0, ch[k] / 12.0) * (1.0 + det * (v - (voices - 1) * 0.5)), sr); oscL.push_back(a);
-            Saw b; b.ph = r.uni(); b.setHz(base * std::pow(2.0, ch[k] / 12.0) * (1.0 - det * (v - (voices - 1) * 0.5)), sr); oscR.push_back(b);
+            float in = pre.hp(0.5f * (s.l[i] + s.r[i]));
+            if (p.verbKind == 2) in = sp1.bp(in) * 1.5f + sp2.bp(in) + in * 0.3f;   // spring: boingy band-passed input
+            float wl, wr; v.tick(in, wl, wr);
+            s.l[i] += p.verb * wl * 3.0f; s.r[i] += p.verb * wr * 3.0f;
         }
-    Svf fl, fr;
-    const float cut0 = kind == 1 ? r.range(300, 700) : kind == 2 ? r.range(900, 2500) : r.range(700, 1800);
-    const float cutEnv = kind == 1 ? r.range(3000, 7000) : kind == 2 ? 0 : r.range(800, 2500);
-    const float decF = kind == 1 ? r.range(0.05f, 0.15f) : 0.3f;
-    const float res = kind == 1 ? r.range(1.5f, 3.5f) : 0.9f;
-    const float drive = st == syHardtek || st == syIndustrial ? r.range(2, 5) : 1.2f;
-    const bool echo = st == syDub && kind != 2;
-    std::vector<float> dl(echo ? (size_t)(sr * 0.375) : 1, 0.0f), dr(dl.size(), 0.0f); size_t di = 0;
-    for (int i = 0; i < n; ++i)
-    {
-        const double t = i / sr;
-        float a = 0, b = 0;
-        for (auto& o : oscL) a += o.tick();
-        for (auto& o : oscR) b += o.tick();
-        a /= (float)oscL.size(); b /= (float)oscR.size();
-        if ((i & 15) == 0)
-        {
-            const double c = cut0 + cutEnv * std::exp(-t / decF) + (kind == 2 ? 400 * std::sin(kTwoPi * 0.15 * t) : 0);
-            fl.set(c, res, sr); fr.set(c * 1.02, res, sr);
-        }
-        const float env = (float)std::min(1.0, t / att) * (float)std::min(1.0, std::max(0.0, (dur - t) / (kind == 2 ? 0.8 : 0.08))) *
-                          (kind == 0 ? (float)std::exp(-t / (dur * 0.7)) : 1.0f);
-        float l = sat(fl.lp(a) * env * 2.0f, drive), rr = sat(fr.lp(b) * env * 2.0f, drive);
-        if (echo) { const float el = dl[di], er = dr[di]; dl[di] = l + er * 0.45f; dr[di] = rr + el * 0.45f; di = (di + 1) % dl.size(); l += 0.5f * el; rr += 0.5f * er; }
-        s.l[(size_t)i] = l; s.r[(size_t)i] = rr;
     }
-    static const char* nm[3] = {"Chord", "Stab", "Pad"};
-    s.name = std::string(nm[kind]) + (echo ? " dub" : "");
-    finish(s, kind == 2 ? -3.0f : -1.0f); s.level = kind == 2 ? 0.6f : 0.7f; s.gate = false; return s;
 }
 
-inline Sound riser(int st, Rng& r, double sr)
-{
-    Sound s; (void)st;
-    const float dur = r.range(1.5f, 4.0f);
-    const int n = (int)(sr * (dur + 0.05f));
-    s.l.resize((size_t)n); s.r.resize((size_t)n);
-    Svf fl, fr; Saw a; const bool tone = r.chance(0.5f); const double f0 = r.range(80, 200), f1 = f0 * r.range(4, 16);
-    for (int i = 0; i < n; ++i)
-    {
-        const double t = i / sr, u = std::min(1.0, t / dur);
-        if ((i & 15) == 0) { const double c = 200 * std::pow(60.0, u); fl.set(c, 2.5, sr); fr.set(c * 1.05, 2.5, sr); }
-        float src = r.noise();
-        if (tone) { a.setHz(f0 * std::pow(f1 / f0, u), sr); src = 0.5f * src + 0.7f * a.tick(); }
-        const float env = (float)(u * u) * (float)std::min(1.0, std::max(0.0, (dur + 0.05 - t) / 0.05));
-        s.l[(size_t)i] = fl.bp(src) * env * 2.0f; s.r[(size_t)i] = fr.bp(r.noise() * (tone ? 0.5f : 1.0f) + (tone ? 0.7f * a.tick() : 0.0f)) * env * 2.0f;
-    }
-    s.name = tone ? "Riser tone" : "Riser noise";
-    finish(s, -2.0f); s.level = 0.6f; return s;
-}
+inline Sound mono(int n) { Sound s; s.l.assign((size_t)std::max(n, 1), 0.0f); return s; }
+inline float att(double t, double a) { return a <= 0 ? 1.0f : (float)std::min(1.0, t / a); }
+// decay envelope with a shape: c < 1 = long tail, c > 1 = punchy, truncated end
+inline float dec(double t, double tau, double c = 1.0) { return (float)std::exp(-std::pow(std::max(0.0, t) / std::max(1e-4, tau), c)); }
 
-inline Sound fx(int st, Rng& r, double sr)
-{
-    Sound s;
-    int kind = r.pick(5);   // 0 zap, 1 downlifter, 2 impact, 3 siren (dub), 4 laser
-    if (st == syDub && r.chance(0.6f)) kind = 3;
-    const float dur = kind == 0 ? r.range(0.12f, 0.35f) : kind == 4 ? r.range(0.25f, 0.6f) : kind == 3 ? r.range(1.5f, 3.0f) : r.range(1.0f, 2.5f);
-    const int n = (int)(sr * (dur + 0.05f));
-    s.l.resize((size_t)n); s.r.resize((size_t)n);
-    double ph = 0; Svf f; Saw a;
-    const double fa = r.range(800, 3000), fb = r.range(40, 120), lfo = r.range(2, 6);
-    for (int i = 0; i < n; ++i)
-    {
-        const double t = i / sr, u = std::min(1.0, t / dur);
-        float v;
-        switch (kind)
-        {
-            case 0: ph += (fb + (fa - fb) * std::exp(-t / 0.03)) / sr; v = (float)std::sin(kTwoPi * ph) * (float)(1 - u); break;
-            case 1: if ((i & 15) == 0) f.set(8000 * std::pow(0.02, u), 1.5, sr); v = f.bp(r.noise()) * 2.0f * (float)(1 - u); break;
-            case 2: ph += (fb * 0.6 + 120 * std::exp(-t / 0.08)) / sr; v = (float)std::sin(kTwoPi * ph) * (float)std::exp(-t / 0.6) + r.noise() * 0.6f * (float)std::exp(-t / 0.15); break;
-            case 3: a.setHz(fa * 0.4 * std::pow(2.0, 0.5 * std::sin(kTwoPi * lfo * t)), sr); v = a.tick() * 0.6f * (float)std::min(1.0, (dur - t) / 0.3); break;
-            default: ph += (fa * std::pow(0.05, u)) / sr; v = (std::fmod(ph, 1.0) < 0.5 ? 0.6f : -0.6f) * (float)(1 - u); break;
-        }
-        s.l[(size_t)i] = v; s.r[(size_t)i] = v;
-    }
-    if (kind == 3 || st == syDub)   // a little echo (stereo ping-pong)
-    {
-        const size_t d = (size_t)(sr * r.range(0.25f, 0.45f));
-        for (size_t i = d; i < s.l.size(); ++i) { s.l[i] += 0.45f * s.r[i - d]; s.r[i] += 0.45f * s.l[i - d]; }
-    }
-    static const char* nm[5] = {"FX zap", "FX down", "FX impact", "FX siren", "FX laser"};
-    s.name = nm[kind];
-    finish(s, -2.0f); s.level = 0.6f; return s;
-}
+#include "tk_synth_drums.h"
+#include "tk_synth_tonal.h"
 
-// one sound of type t for a style; root = MIDI note of the kit's key
-inline Sound render(int t, int style, uint32_t seed, double sr, int root)
+inline Sound renderRaw(int t, int style, Rng& r, double sr, int root, double bpm);
+// one sound of type t for a style; root = MIDI note of the kit's key (E1..D#2), bpm = tempo (0: the style's)
+inline Sound render(int t, int style, uint32_t seed, double sr, int root, double bpm = 0.0)
 {
     Rng r(seed * 2654435761u + (uint32_t)t * 40503u + (uint32_t)style * 97u + 1u);
     for (int i = 0; i < 4; ++i) r.next();
+    style = clampStyle(style);
+    if (bpm < 40.0 || bpm > 300.0) bpm = styleBpm(style);
+    Sound s = renderRaw(t, style, r, sr, root, bpm);
+    // longest sample per type (reverb and echo tails cut with a fade): pads stay playable and light
+    static const float cap[kNumTypes] = {0, 2.0f, 1.8f, 1.8f, 0.6f, 1.8f, 1.5f, 2.0f, 2.5f, 1.5f, 8.0f, 6.0f, 3.0f, 10.0f, 10.0f, 5.0f, 5.0f, 4.0f, 10.0f};
+    const float mx = t > 0 && t < kNumTypes ? cap[t] * (t == stKick && s.name == "Kick 808" ? 1.5f : 1.0f) : 10.0f;
+    const size_t m = (size_t)(mx * sr);
+    if (t != stRumble && s.l.size() > m)
+    {
+        s.l.resize(m); if (!s.r.empty()) s.r.resize(m);
+        const size_t f = std::min<size_t>(m, (size_t)(0.08 * sr));
+        for (size_t i = 0; i < f; ++i) { const float g = (float)i / (float)f; s.l[m - 1 - i] *= g; if (!s.r.empty()) s.r[m - 1 - i] *= g; }
+    }
+    return s;
+}
+inline Sound renderRaw(int t, int style, Rng& r, double sr, int root, double bpm)
+{
     switch (t)
     {
-        case stKick: return kick(style, r, sr);
+        case stKick: return kick(style, r, sr, root);
         case stSnare: return snare(style, r, sr);
         case stClap: return clap(style, r, sr);
         case stHatC: return hat(style, r, sr, false);
         case stHatO: return hat(style, r, sr, true);
         case stRim: return rim(style, r, sr);
-        case stTom: return tom(style, r, sr);
-        case stPerc: return perc(style, r, sr);
-        case stBassShort: return bass(style, r, sr, root, false);
-        case stBassLong: return bass(style, r, sr, root, true);
-        case stChord: return tonal(style, r, sr, root, 0);
-        case stStab: return tonal(style, r, sr, root, 1);
-        case stPad: return tonal(style, r, sr, root, 2);
-        case stRiser: return riser(style, r, sr);
-        case stFx: return fx(style, r, sr);
+        case stTom: return tom(style, r, sr, root);
+        case stPerc: return perc(style, r, sr, root);
+        case stBassShort: return bass(style, r, sr, root, false, bpm);
+        case stBassLong: return bass(style, r, sr, root, true, bpm);
+        case stChord: return tonal(style, r, sr, root, 0, bpm);
+        case stStab: return tonal(style, r, sr, root, 1, bpm);
+        case stPad: return tonal(style, r, sr, root, 2, bpm);
+        case stRiser: return riser(style, r, sr, root, bpm);
+        case stFx: return fx(style, r, sr, root, bpm);
         case stCrash: return cymbal(style, r, sr, false);
         case stRide: return cymbal(style, r, sr, true);
+        case stRumble: return rumble(style, r, sr, root, bpm);
         default: return Sound();
     }
 }
 
-// a key for a kit (MIDI note of the bass root, E1..D#2 range) and a usual tempo for the style
+// a key for a kit (MIDI note of the bass root, E1..D#2)
 inline int rootFor(uint32_t seed) { Rng r(seed ^ 0x51ed27u); r.next(); return 28 + r.pick(12); }
 inline const char* keyName(int root)
 {
@@ -537,7 +520,7 @@ inline const char* keyName(int root)
     return n[((root % 12) + 12) % 12];
 }
 
-// 16-bit PCM WAV (mono or stereo)
+// 16-bit PCM WAV (mono or stereo), TPDF dither
 inline bool writeWav(const std::string& path, const Sound& s, int sr)
 {
     FILE* f = std::fopen(path.c_str(), "wb");
