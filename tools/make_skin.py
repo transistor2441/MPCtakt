@@ -2,11 +2,11 @@
 """make_skin.py - builds MPCtakt's "skins/" folder: the SDK's generated UI (from ui.json) plus the WAVE and ENV pictures.
 
 Why: the SDK's gen_ui.py makes the knob pages, but it cannot draw a waveform. This script runs gen_ui.py, then adds to
-the tabs WAVE and VOL ENV (their two top knob rows are left empty in ui.json):
+the tabs WAVE and AMP ENV (their two top knob rows are left empty in ui.json):
   * WAVE: the current instrument's file on a time axis (Pitch stretches / squeezes it; red = played region, grey =
     outside), its volume envelope (amber), the Start / End lines, the end of the sustain (amber line), handles S and E
     on one row below the picture;
-  * VOL ENV: the sound as it is played (time axis, backwards with Reverse) and the whole envelope with its release,
+  * AMP ENV: the sound as it is played (time axis, backwards with Reverse) and the whole envelope with its release,
     handles A / D / S (end of the sustain) / R on one row below, and on the right the strips S (sustain level) and
     A / D / R curve;
   * on both: a zoom strip above the picture (finger down on the point to keep, slide right to zoom in, left to zoom
@@ -43,7 +43,7 @@ GY, GH = 70, 228                     # picture: y 70..298
 RH = 34                              # the handle row below the picture (0.17: one row per page)
 ROW_Y = GY + GH + 2                  # 300..334
 YZX, YZW = GX + GW + 8, 34           # waveform-height strip right of the picture
-VX = [1076, 1127, 1178, 1229]        # VOL ENV: y strips Sustain, A curve, D curve, R curve
+VX = [1076, 1127, 1178, 1229]        # AMP ENV: y strips Sustain, A curve, D curve, R curve
 VW = 46
 HW = 34                              # x handle width (and height)
 VH = 20                              # y handle height
@@ -823,7 +823,9 @@ def make_038_pngs(out):
         a = m.atan2(y1 - y0, x1 - x0)
         p = [(x1, y1), (x1 - 9 * m.cos(a) + 5 * m.sin(a), y1 - 9 * m.sin(a) - 5 * m.cos(a)), (x1 - 9 * m.cos(a) - 5 * m.sin(a), y1 - 9 * m.sin(a) + 5 * m.cos(a))]
         d.polygon(p, fill=(0x9a, 0x9a, 0xa0, 0xff))
-    y1, h1 = 8, 52
+    # 0.39: clearer: the pad chain on top, one send bus under it, the effects, one return bus to Out
+    G = (0x9a, 0x9a, 0xa0, 0xff)
+    y1, h1 = 8, 48
     steps = [("Sample", "pitch, env"), ("SRR / Bits", None), ("Filter", "drive pre/post"), ("EQ", "4 bands"), ("LFO", "level, pan"),
              ("Fader", "mute, solo, pan"), ("Duck", "sidechain"), ("Out", "Main / Bus")]
     bw, gap = 128, 18
@@ -831,20 +833,33 @@ def make_038_pngs(out):
         x = 4 + i * (bw + gap)
         box(x, y1, bw, h1, t, sub, hl=(t == "Out"))
         if i: arrow(x - gap + 1, y1 + h1 / 2, x - 2, y1 + h1 / 2)
-    # sends, taken after the fader (and the duck)
-    xs = 4 + 6 * (bw + gap) + bw // 2
-    y2, h2 = 92, 50
-    arrow(xs, y1 + h1, xs, y2 - 2)
-    sends = [("Delay", "Dly Send"), ("Chorus", "Cho Send"), ("Reverb", "Rev Send + Dly>Rev, Cho>Rev"), ("Send 1-4", "MPCtakt Out")]
-    xw = [150, 150, 300, 170]
-    x = 300
-    d.line([(x + 40, y2 - 12), (xs, y2 - 12)], fill=(0x9a, 0x9a, 0xa0, 0xff), width=2)
-    for (t, sub), w in zip(sends, xw):
-        arrow(x + 40, y2 - 12, x + 40, y2 - 2)
+    xd = 4 + 6 * (bw + gap) + bw // 2          # under Duck: the send bus
+    xo = 4 + 7 * (bw + gap) + bw // 2          # under Out: the return bus
+    yb, y2, h2, yr = 70, 86, 44, 142
+    fx = [("Send 1-4", "to MPCtakt Out", 40, 180), ("Delay", "Dly Out", 300, 130), ("Reverb", "Rev Out", 520, 180), ("Chorus", "Cho Out", 790, 130)]
+    d.line([(xd, y1 + h1), (xd, yb)], fill=G, width=2)
+    d.line([(fx[0][2] + fx[0][3] // 2, yb), (xd, yb)], fill=G, width=2)
+    d.text((xd + 8, yb + 2), "sends (post-fader)", fill=(0xbd, 0xbd, 0xbd, 0xff), font=fs)
+    for t, sub, x, w in fx:
+        cx = x + w // 2
+        arrow(cx, yb, cx, y2 - 2)
         box(x, y2, w, h2, t, sub)
-        x += w + 18
-    d.text((4, y2 + 14), "post-fader sends:", fill=(0xbd, 0xbd, 0xbd, 0xff), font=fs)
+        if t != "Send 1-4":
+            d.line([(cx, y2 + h2), (cx, yr)], fill=G, width=2)
+    d.line([(fx[1][2] + fx[1][3] // 2, yr), (xo, yr)], fill=G, width=2)
+    arrow(xo, yr, xo, y1 + h1 + 2)
+    d.text((xo - 118, yr - 20), "returns", fill=(0xbd, 0xbd, 0xbd, 0xff), font=fs)
+    ym = y2 + h2 // 2 + 4
+    arrow(430 + 2, ym, 520 - 2, ym); d.text((440, ym - 20), "Dly>Rev", fill=(0xbd, 0xbd, 0xbd, 0xff), font=fs)
+    arrow(790 - 2, ym, 700 + 2, ym); d.text((712, ym - 20), "Cho>Rev", fill=(0xbd, 0xbd, 0xbd, 0xff), font=fs)
     im.save(os.path.join(out, "tk_chain.png"))
+    # 0.39: sidechain play head (a thin line, centred in an xypad as wide as the picture) and trigger lamp (off, on)
+    hd = Image.new("RGBA", (3, XH), (0, 0, 0, 0)); ImageDraw.Draw(hd).rectangle([1, 0, 1, XH - 1], fill=(0xff, 0xff, 0xff, 0xe0))
+    hd.save(os.path.join(out, "tk_schead.png"))
+    lp = Image.new("RGBA", (60, 120), (0, 0, 0, 0)); dl = ImageDraw.Draw(lp)
+    dl.ellipse([8, 8, 51, 51], fill=(0x2a, 0x2a, 0x2e, 0xff), outline=(0x6a, 0x6a, 0x70, 0xff), width=2)
+    dl.ellipse([2, 62, 57, 117], fill=(0x5a, 0x10, 0x20, 0xff)); dl.ellipse([8, 68, 51, 111], fill=(0xff, 0x3a, 0x5a, 0xff), outline=(0xff, 0xc0, 0xc8, 0xff), width=2)
+    lp.save(os.path.join(out, "tk_lamp.png"))
 
 
 RING_NAMES = ["Pitch", "Level", "Pan", "Start", "Start Pos", "Cutoff", "Reso", "Drive", "EQ1 Gain", "EQ2 Gain", "EQ3 Gain",
@@ -1025,7 +1040,7 @@ def post032(tui, tabs, prm, done):
                 if get(get(e, "componentData"), "name") == "kit name":
                     set_(get(e, "bounds"), "bounds", "40 470 1200 56")
             comps.append(P(label("edit name", "Value", prm("Edit Name"), rect(40, 530, 1200, 50), 34.0, "ff4ce06a")))
-        if name not in ("WAVE", "VOL ENV", "STRETCH", "FILTER", "EQ", "LFO 1", "LFO 2", "LFO 3", "MIXER", "DELAY", "REVERB", "CHORUS", "SC A", "SC B"):
+        if name not in ("WAVE", "AMP ENV", "STRETCH", "FILTER", "EQ", "LFO 1", "LFO 2", "LFO 3", "MIXER", "DELAY", "REVERB", "CHORUS", "SC A", "SC B"):
             comps.append(P(label("probe o", "Value", prm("Probe O"), rect(1180, 2, 90, 30), 22.0, "00000000")))
 
 
@@ -1124,6 +1139,8 @@ def post033(tui, tabs, prm, pinfo, done):
 
 FX_PICTURE = {"FILTER": 195, "DELAY": 155, "REVERB": 155, "CHORUS": 155, "FX": 155, "SC A": 155, "SC B": 155}   # 0.34: knobs moved down under the picture
 XH, XRY, XRH = 96, 134, 24                     # 0.35: effect picture height, its time ruler (top, height)
+XCOLS, XCW = 96, 9                              # 0.39: effect picture columns (12 per beat), width
+XW = XCOLS * XCW                                # 864
 RULER_SEC = [0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0]   # = kRulerSec in MPCtakt.cpp (frames 2..9)
 
 
@@ -1131,7 +1148,7 @@ def make_xruler(out):
     """0.35: rulers under the DELAY / REVERB pictures: frame 0 empty, 1 = two bars (bar.beat), 2.. = time spans"""
     import math
     n = 2 + len(RULER_SEC)
-    im = Image.new("RGBA", (GCW, XRH * n), (0, 0, 0, 0))
+    im = Image.new("RGBA", (XW, XRH * n), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     ft = font(14, bold=False)
     def tick(y0, x, major, text):
@@ -1139,13 +1156,13 @@ def make_xruler(out):
         d.line([(x, y0), (x, y0 + (7 if major else 3))], fill=(0x9a, 0x9a, 0xa0, 0xff) if major else (0x5a, 0x5a, 0x60, 0xff), width=1)
         if text:
             tw = d.textlength(text, font=ft)
-            d.text((min(GCW - tw - 1, max(1, x - tw / 2)), y0 + 7), text, fill=TXT, font=ft)
+            d.text((min(XW - tw - 1, max(1, x - tw / 2)), y0 + 7), text, fill=TXT, font=ft)
     for f in range(1, n):
         y0 = f * XRH
-        d.rectangle([0, y0, GCW - 1, y0 + XRH - 1], fill=(0x14, 0x14, 0x16, 0xff))
+        d.rectangle([0, y0, XW - 1, y0 + XRH - 1], fill=(0x14, 0x14, 0x16, 0xff))
         if f == 1:   # 2 bars of 4 beats, sixteenths in between
             for q in range(0, 33):
-                x = q / 32.0 * (GCW - 1)
+                x = q / 32.0 * (XW - 1)
                 if q % 4 == 0:
                     b = q // 4
                     tick(y0, x, True, ("%d" % (b // 4 + 1)) if b % 4 == 0 else ("%d.%d" % (b // 4 + 1, b % 4 + 1)))
@@ -1158,9 +1175,9 @@ def make_xruler(out):
             while k * step <= span + 1e-9:
                 t = k * step
                 lab = ("%d ms" % round(t * 1000)) if span <= 1.0 else (("%g s" % t) if t else "0")
-                tick(y0, t / span * (GCW - 1), True, lab if (k % (2 if span in (2.0, 4.0) else 1) == 0) else "")
+                tick(y0, t / span * (XW - 1), True, lab if (k % (2 if span in (2.0, 4.0) else 1) == 0) else "")
                 if k * step + step / 2 <= span:
-                    tick(y0, (t + step / 2) / span * (GCW - 1), False, "")
+                    tick(y0, (t + step / 2) / span * (XW - 1), False, "")
                 k += 1
     im.save(os.path.join(out, "tk_xruler.png"))
 
@@ -1185,7 +1202,19 @@ def post034(tui, tabs, prm, done):
     for t in tabs:
         name = get(t, "tabName")
         comps = get(get(t, "componentDefinition"), "componentsData")
-        if name in FX_PICTURE:
+        if name in ("SC A", "SC B"):   # 0.39: 16 controls in 4 tight rows under the picture
+            rows = {45: 192, 196: 301, 346: 410, 497: 519}
+            for e in comps:
+                try:
+                    m = get(get(e, "handle remapping"), "map")
+                except KeyError:
+                    continue
+                b = get(get(e, "bounds"), "bounds").split()
+                if m and int(b[1]) in rows:
+                    set_(get(e, "bounds"), "bounds", "%s %d %s %s" % (b[0], rows[int(b[1])], b[2], b[3]))
+            qb = [r.split() for r in get(t, "qlinkBoundsData")]
+            set_(t, "qlinkBoundsData", ["%s %d %s %d" % (r[0], 190 + i * 109, r[2], 109) for i, r in enumerate(qb)])
+        elif name in FX_PICTURE:
             dy = FX_PICTURE[name]
             for e in comps:
                 try:
@@ -1200,13 +1229,84 @@ def post034(tui, tabs, prm, done):
         if name in ("DELAY", "REVERB", "CHORUS", "SC A", "SC B"):
             probe = {"DELAY": "Probe D", "REVERB": "Probe R", "CHORUS": "Probe C", "SC A": "Probe SA", "SC B": "Probe SB"}[name]
             add = [label("probe", "Value", prm(probe), rect(1180, 2, 90, 30), 22.0, "00000000"),
-                   image("fx bg", "ff1a1a1c", rect(GCX, 38, GCW, XH))]
-            for k in range(GCOLS):
-                add.append(strip("x%02d" % k, "tk_gcol_x.png", GFRAMES, prm("XC%02d" % k), rect(GCX + k * 10, 38, 10, XH)))
-            add.append(strip("x ruler", "tk_xruler.png", 2 + len(RULER_SEC), prm("X Ruler"), rect(GCX, XRY, GCW, XRH)))
-            add.append(label("fx info", "Value", prm("FX Info"), rect(GCX, 160, GCW, 30), 22.0, "ffbdbdbd"))
+                   image("fx bg", "ff1a1a1c", rect(GCX, 38, XW, XH))]
+            for k in range(XCOLS):   # 0.39: 96 columns of 9 px (12 per beat over 2 bars)
+                add.append(strip("x%02d" % k, "tk_gcol_x.png", GFRAMES, prm("XC%02d" % k), rect(GCX + k * XCW, 38, XCW, XH)))
+            add.append(strip("x ruler", "tk_xruler.png", 2 + len(RULER_SEC), prm("X Ruler"), rect(GCX, XRY, XW, XRH)))
+            add.append(label("fx info", "Value", prm("FX Info"), rect(GCX, 160, 1080 - GCX, 30), 22.0, "ffbdbdbd"))
+            if name in ("SC A", "SC B"):   # 0.39: play head over the curve, trigger lamp at the right
+                g = name[-1]
+                add.append(xypad("sc head", prm("H SC " + g), FIXED_MID, "tk_schead.png", rect(GCX - 1, 38, XW + 3, XH)))
+                add.append(strip("sc lamp", "tk_lamp.png", 2, prm("SC Lamp " + g), rect(GCX + XW + 30, 56, 60, 60)))
             comps.extend(P(add))
             done.append("%s picture" % name)
+
+
+def post039(tui, tabs, prm, done):
+    """0.39: twins in one slot, the sidechain pages' extras, meters, GEN info, lists"""
+    def comps_of(t):
+        return get(get(t, "componentDefinition"), "componentsData")
+    def find(t, name):
+        for e in comps_of(t):
+            if get(get(e, "componentData"), "name") == name:
+                return e
+        return None
+    def bounds(e):
+        return get(get(e, "bounds"), "bounds")
+    twins = {"DELAY": [("Dly Ms", "Dly Time")], "LFO 1": [("L1 Rate", "L1 Speed")], "LFO 2": [("L2 Rate", "L2 Speed")],
+             "LFO 3": [("L3 Rate", "L3 Speed")]}
+    for t in tabs:
+        name = get(t, "tabName")
+        comps = comps_of(t)
+        for b, a in twins.get(name, []):   # b drawn where a is (each shown for one value of its switch)
+            eb, ea = find(t, b), find(t, a)
+            if eb is None or ea is None:
+                sys.exit("post039: %s / %s not on %s" % (a, b, name))
+            set_(get(eb, "bounds"), "bounds", bounds(ea))
+            done.append("%s twin" % b)
+        if name in twins:   # the twin's slot (row 3, column 3) is empty on screen: the row's rectangle spans 2 columns
+            qb = [r.split() for r in get(t, "qlinkBoundsData")]
+            qb[2][2] = "618"
+            set_(t, "qlinkBoundsData", [" ".join(r) for r in qb])
+        if name in ("SC A", "SC B"):
+            g = name[-1]
+            ls = find(t, "SC%s Len Sync" % g)
+            ln = copy.deepcopy(ls)   # Length (ms) in Len Sync's slot, shown when Len Mode = ms
+            set_(get(ln, "componentData"), "name", "SC%s Length" % g)
+            set_(get(ln, "componentData"), "type", "knobUni")
+            if find(t, "SC%s Length" % g) is not None:
+                sys.exit("post039: SC%s Length already on the page" % g)
+            m = get(get(ln, "handle remapping"), "map")
+            set_(m[0], "value", prm("SC%s Length" % g))
+            inv = get(get(ln, "bounds"), "additionalInvalidatingHandles")
+            inv[0] = inv[0].replace("IndexedEnabling/1/", "IndexedEnabling/0/")
+            comps.append(ln)
+            add = [label("sc max", "Value", prm("SC%s Max" % g), rect(23, 38, 160, 30), 22.0, "ffbdbdbd"),
+                   label("sc min", "Value", prm("SC%s Min" % g), rect(23, 104, 160, 30), 22.0, "ffbdbdbd")]
+            comps.extend(P(add))
+            done.append("%s +Length +Min/Max" % name)
+        if name in ("WAVE", "FILTER", "EQ"):   # level of Cur Pad
+            r = {"WAVE": rect(1100, 84, 14, MX_METER_H), "FILTER": rect(1130, 26, 14, MX_METER_H), "EQ": rect(1130, 38, 14, MX_METER_H)}[name]
+            comps.extend(P([strip("cur meter", "tk_meter.png", METER_FRAMES, prm("Meter Cur"), r)]))
+            done.append("%s meter" % name)
+        if name == "GEN":
+            comps.extend(P([label("gen info", "Value", prm("Gen Info"), rect(23, 360, 1238, 44), 26.0, "ff4ce06a")]))
+            done.append("GEN info")
+    # lists: the MPC's MenuOverlay comes up empty and cannot be left (0.38); the knob overlay works, and shows the
+    # choice's name as its value, so every list opens the knob overlay instead
+    n = [0]
+    def walk(o):
+        if isinstance(o, Pairs):
+            for i, (k, v) in enumerate(o):
+                if k == "additionalData" and v == "menu overlay":
+                    o[i] = (k, "knob overlay"); n[0] += 1
+                else:
+                    walk(v)
+        elif isinstance(o, list):
+            for x in o:
+                walk(x)
+    walk(tui)
+    done.append("lists -> knob overlay x%d" % n[0])
 
 
 def fix_qlinks(path, tabs, prm):
@@ -1215,9 +1315,8 @@ def fix_qlinks(path, tabs, prm):
     m = get(get(q, "Screen Mode Q-Links"), "map")
     names = [get(t, "tabName") for t in tabs]
     for i, e in enumerate(m):
-        # SubTab from 0 (0.32..0.36, again in 0.38): with SubTab from 1 (0.31, 0.37) the MPC gave each sub-tab the
-        # Q-Links of the next one (0.37: EDIT showed WAVE's), so the MPC counts sub-tabs from 0, whatever the SDK writes.
-        set_(e, "SubTab", get(e, "SubTab") - 1)
+        # SubTab stays as the SDK writes it (from 1). 0.38 (from 0) gave each sub-tab the Q-Links of the next one, and
+        # STRETCH none: the MPC counts from 1. 0.37's failure came from a project that kept older assignments.
         if i < len(names) and names[i] == "MIXER":
             ql = get(e, "Q-Links")
             order = [13, 14, 15, 16, 9, 10, 11, 12, 5, 6, 7, 8, 1, 2, 3, 4]   # RowTopDown: bank 1 = pads 1..4
@@ -1251,13 +1350,13 @@ def main():
         done = []
         for t in tabs:
             name = get(t, "tabName")
-            if name in ("WAVE", "VOL ENV"):
+            if name in ("WAVE", "AMP ENV"):
                 comps = get(get(t, "componentDefinition"), "componentsData")
                 add = page_wave(prm) if name == "WAVE" else page_env(prm)
                 comps.extend(P(add))
                 done.append("%s +%d" % (name, len(add)))
         if len(done) != 2:
-            sys.exit("ui.json needs pages named WAVE and VOL ENV")
+            sys.exit("ui.json needs pages named WAVE and AMP ENV")
         # KITS: the name of the selected kit, big, under the knobs (a Value label: its text comes from the plugin)
         for t in tabs:
             if get(t, "tabName") == "KITS":
@@ -1303,7 +1402,8 @@ def main():
         # 0.28: action buttons are plain push buttons: an image Button (no switch look) whose handle is wrapped in
         # ResetOnGestureEnd (back to off when the finger lifts); the plugin acts on the press (see PushBtn in
         # MPCtakt.cpp). 0.29: red while the finger is down (gestureBehaviour Hold), grey again when it lifts.
-        push_names = ("Load Kit", "Save Kit", "MIDI Learn", "Clear Learn", "Up", "Open", "Load", "Fav", "Clear", "Rename Kit", "Rename Bank", "Guess BPM")
+        push_names = ("Load Kit", "Save Kit", "MIDI Learn", "Clear Learn", "Up", "Open", "Load", "Fav", "Clear", "Rename Kit", "Rename Bank", "Guess BPM",
+                      "New Kit", "Generate")
         push = {prm(n): n for n in push_names}
         buttons = {}
         npush = 0
@@ -1354,6 +1454,7 @@ def main():
         post032(tui, tabs, prm, done)
         sw_images = post033(tui, tabs, prm, {pp["index"]: pp for pp in params}, done)
         post034(tui, tabs, prm, done)
+        post039(tui, tabs, prm, done)
         add_rings(tui, tabs, prm, done)
         with open(tui_path, "w", encoding="utf-8") as f:
             f.write(dump(tui) + "\n")

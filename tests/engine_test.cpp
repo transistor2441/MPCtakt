@@ -46,7 +46,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 2850, "2850 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 2934, "2934 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -872,7 +872,7 @@ int main()
         for (int b = 1; b <= 4; ++b) { char id[16]; std::snprintf(id, sizeof id, "eq%dty16", b); r.setP(id, 0.0f); }
         // LFO 1 -> Level, square, Trig: the level alternates between full and (1 - depth)
         r.setP("lvl15", 1.0f); r.setP("l1wav15", 2.0f); r.setP("l1dst15", 2.0f); r.setP("l1dep15", 63.0f); r.setP("l1mod15", 1.0f);
-        r.setP("l1spd15", 32.0f); r.setP("l1mul15", 3.0f);   // 32 x 8 / 128 = 2 cycles per bar = 1 Hz at 120 BPM
+        r.setP("l1spd15", 32.0f); r.setP("l1mul15", 3.0f); r.setP("l1rate15", 5.0f);   // 0.39: in Sync, L1 Rate 1/2   // 32 x 8 / 128 = 2 cycles per bar = 1 Hz at 120 BPM
         r.clear(); r.run(44100, { noteOn(14, 120) });
         const double a1 = rms(r, 4410, 17640), a2 = rms(r, 26460, 39690);
         CHECK(r.finite() && a1 > a2 * 3.0, "LFO square -> Level at 1 Hz: first half-cycle %.4f, second %.4f", a1, a2);
@@ -933,9 +933,10 @@ int main()
         cc(4, 49, 127); cc(4, 118, 0);
         CHECK(r.p.get(r.idx("l3spd05")) > 62.0f && r.p.get(r.idx("l1syn05")) < 0.5f, "CC 49 -> LFO 3 Speed, CC 118 -> LFO 1 Sync of pad 5");
         std::string sp; r.p.formatValue(r.idx("l2spd01"), 20.0f, sp);
-        CHECK(sp == "1 bar", "Sync on: Speed 20 plays as 16 = 1 bar with Mult 8 (%s)", sp.c_str());
-        r.setP("l2syn01", 2.0f); r.p.formatValue(r.idx("l2spd01"), 32.0f, sp);
-        CHECK(sp == "1/2T", "Trip: Speed 32 x 8 = half-bar triplets (%s)", sp.c_str());
+        CHECK(sp == "1 bar", "Sync on: Speed shows L2 Rate (default 1 bar) (%s)", sp.c_str());
+        r.setP("l2rate01", 10.0f); r.p.formatValue(r.idx("l2spd01"), 32.0f, sp);
+        CHECK(sp == "1/8D", "0.39: Sync: L2 Rate 1/8D, dotted (%s)", sp.c_str());
+        r.setP("l2rate01", 3.0f);
         r.setP("l2syn01", 0.0f); r.p.formatValue(r.idx("l2spd01"), 20.0f, sp);
         CHECK(sp.find("20.0") == 0 && sp.find("Hz") != std::string::npos, "Sync off: Speed 20 stays 20, with its rate (%s)", sp.c_str());
         { std::string gr; r.p.formatValue(r.idx("tsgrain01"), 60.0f, gr); CHECK(gr.find("Hz") == std::string::npos, "Grain is not shown as an LFO speed (%s)", gr.c_str()); }
@@ -985,8 +986,60 @@ int main()
             r.clear(); r.run(8820, { noteOn(0, 127), noteOn(2, 127) }); const double ducked = r.peak(2000, 4000);
             const unsigned q = r.p.scQueuedForTest() - q0;
             CHECK(open > 0.01 && ducked < open * 0.6 && q > 10, "SC A: pad 3 ducked by pad 1 (%.3f vs %.3f), %u CC values queued", ducked, open, q);
+            std::this_thread::sleep_for(std::chrono::milliseconds(150));
+            const float head = r.p.get(r.idx("scheada"));
+            CHECK(head > 0.0f && head <= 1.0f, "0.39: SC A play head moves after a trigger (%.3f)", head);
+            r.setP("scbccon", 1.0f); r.setP("scbcc", r.p.get(r.idx("scacc"))); r.setP("scbch", r.p.get(r.idx("scach")));
+            const std::string use = r.p.scCcUseForTest(0, (int)std::lround(r.p.get(r.idx("scach"))), (int)std::lround(r.p.get(r.idx("scacc"))));
+            CHECK(use == "sidechain B", "0.39: SC A's CC also used by sidechain B is flagged ('%s')", use.c_str());
+            r.setP("scbccon", 0.0f);
             r.setP("mute01", 0.0f);
             r.setP("duck03", 0.0f); r.setP("scaccon", 0.0f);
+        }
+        {   // 0.39: reverb types all ring out, finite
+            r.setP("curInst", 1.0f); r.setP("srev01", 100.0f); r.setP("revlevel", 100.0f);
+            bool ok = true; char msg[160] = ""; int at = 0;
+            for (int ty = 0; ty < 5; ++ty)
+            {
+                r.setP("revtype", (float)ty); r.clear(); r.run(44100);
+                r.clear(); r.run(44100, { noteOn(0, 120) });
+                const double tail = r.peak(30000, 44100);
+                at += std::snprintf(msg + at, sizeof msg - at, " %.3f", tail);
+                ok = ok && r.finite() && tail > 1e-4;
+            }
+            CHECK(ok, "0.39: Room, Hall, Plate, Spring, Shimmer ring out (tails%s)", msg);
+            r.setP("revtype", 1.0f); r.setP("srev01", 0.0f);
+        }
+        {   // 0.39: GEN: New Kit makes 16 sounds in the style, loads them on the pads
+            auto press = [&](const char* id) { r.setP(id, 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(120)); r.setP(id, 0.0f); std::this_thread::sleep_for(std::chrono::milliseconds(60)); };
+            const float s1 = r.p.get(r.idx("smp01")), s16 = r.p.get(r.idx("smp16"));
+            r.setP("genstyle", 3.0f);   // Drum and Bass
+            press("gennew");
+            std::string gi; for (int w = 0; w < 60 && gi.find("16 new") == std::string::npos; ++w) { std::this_thread::sleep_for(std::chrono::milliseconds(100)); r.p.formatValue(r.idx("geninfo"), 0.0f, gi); }
+            const float n1 = r.p.get(r.idx("smp01")), n16 = r.p.get(r.idx("smp16"));
+            std::string nm1; r.p.formatValue(r.idx("smp01"), n1, nm1);
+            CHECK(gi.find("16 new") != std::string::npos && n1 != s1 && n16 != s16 && nm1.find("Kick") != std::string::npos && (int)r.p.get(r.idx("gen05")) == 9,
+                  "0.39: New Kit (Drum and Bass): '%s', pad 1 = %s, pad 5 type %d", gi.c_str(), nm1.c_str(), (int)r.p.get(r.idx("gen05")));
+            r.clear(); r.run(22050, { noteOn(0, 120), noteOn(4, 120) });
+            CHECK(r.finite() && r.peak(0, 22050) > 0.05, "0.39: the generated kick and bass play (peak %.3f)", r.peak(0, 22050));
+            // Generate: only the pads not on Keep change
+            for (int k = 1; k <= 16; ++k) { char id[16]; std::snprintf(id, sizeof id, "gen%02d", k); r.setP(id, k == 3 ? 3.0f : 0.0f); }
+            const float a3 = r.p.get(r.idx("smp03")), a4 = r.p.get(r.idx("smp04"));
+            gi.clear(); press("gengo");
+            for (int w = 0; w < 40 && gi.find("1 new") == std::string::npos; ++w) { std::this_thread::sleep_for(std::chrono::milliseconds(100)); r.p.formatValue(r.idx("geninfo"), 0.0f, gi); }
+            CHECK(gi.find(": 1 new") != std::string::npos && r.p.get(r.idx("smp03")) != a3 && r.p.get(r.idx("smp04")) == a4, "0.39: Generate renews pad 3 only ('%s')", gi.c_str());
+            {   // kits keep generated samples as paths relative to the samples folder, and load them back
+                const float g1 = r.p.get(r.idx("smp01"));
+                std::string n1; r.p.formatValue(r.idx("smp01"), g1, n1);
+                r.p.saveKit(9, 8);
+                std::string js; mpc::readTextFile("/home/claude/mpctakt/Content/Kits/Bank 009/008 Kit.json", js);
+                if (js.empty()) { FILE* pp = popen("cat '/home/claude/mpctakt/Content/Kits/Bank 009/'008*.json", "r"); char buf[4096]; size_t k; while (pp && (k = fread(buf, 1, sizeof buf, pp)) > 0) js.append(buf, k); if (pp) pclose(pp); }
+                r.setP("smp01", 1.0f); r.p.loadKit(9, 8); std::this_thread::sleep_for(std::chrono::milliseconds(300));
+                std::string n2; r.p.formatValue(r.idx("smp01"), r.p.get(r.idx("smp01")), n2);
+                CHECK(js.find("\"Gen/") != std::string::npos && n2 == n1, "0.39: a kit saves generated samples as Gen/... and loads them back (%s -> %s)", n1.c_str(), n2.c_str());
+                std::system("rm -rf '/home/claude/mpctakt/Content/Kits/Bank 009'");
+            }
+            std::system("rm -rf '/home/claude/mpctakt/Content/Samples/Gen'");
         }
     }
 

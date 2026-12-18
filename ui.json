@@ -135,7 +135,7 @@
       ]
     },
     {
-      "name": "VOL ENV",
+      "name": "AMP ENV",
       "key": "PAD",
       "controls": [
         {
@@ -425,7 +425,11 @@
       "controls": [
         {
           "param": "L1 Speed",
-          "widget": "knob"
+          "widget": "knob",
+          "visibleWhen": {
+            "param": "L1 Sync",
+            "choice": "Free"
+          }
         },
         {
           "param": "L1 Mult",
@@ -461,11 +465,20 @@
         },
         {
           "param": "L1 Sync",
-          "widget": "knob"
+          "widget": "switch"
         },
         {
           "param": "Cur Pad",
           "widget": "knob"
+        },
+        {
+          "param": "L1 Rate",
+          "widget": "knob",
+          "overlay": "menu",
+          "visibleWhen": {
+            "param": "L1 Sync",
+            "choice": "Sync"
+          }
         }
       ]
     },
@@ -475,7 +488,11 @@
       "controls": [
         {
           "param": "L2 Speed",
-          "widget": "knob"
+          "widget": "knob",
+          "visibleWhen": {
+            "param": "L2 Sync",
+            "choice": "Free"
+          }
         },
         {
           "param": "L2 Mult",
@@ -511,11 +528,20 @@
         },
         {
           "param": "L2 Sync",
-          "widget": "knob"
+          "widget": "switch"
         },
         {
           "param": "Cur Pad",
           "widget": "knob"
+        },
+        {
+          "param": "L2 Rate",
+          "widget": "knob",
+          "overlay": "menu",
+          "visibleWhen": {
+            "param": "L2 Sync",
+            "choice": "Sync"
+          }
         }
       ]
     },
@@ -525,7 +551,11 @@
       "controls": [
         {
           "param": "L3 Speed",
-          "widget": "knob"
+          "widget": "knob",
+          "visibleWhen": {
+            "param": "L3 Sync",
+            "choice": "Free"
+          }
         },
         {
           "param": "L3 Mult",
@@ -561,11 +591,20 @@
         },
         {
           "param": "L3 Sync",
-          "widget": "knob"
+          "widget": "switch"
         },
         {
           "param": "Cur Pad",
           "widget": "knob"
+        },
+        {
+          "param": "L3 Rate",
+          "widget": "knob",
+          "overlay": "menu",
+          "visibleWhen": {
+            "param": "L3 Sync",
+            "choice": "Sync"
+          }
         }
       ]
     },
@@ -599,13 +638,13 @@
           "widget": "switch"
         },
         {
-          "param": "SCA Length",
-          "widget": "knob"
-        },
-        {
           "param": "SCA Len Sync",
           "widget": "knob",
-          "overlay": "menu"
+          "overlay": "menu",
+          "visibleWhen": {
+            "param": "SCA Len Mode",
+            "choice": "Sync"
+          }
         },
         {
           "param": "SCA Depth",
@@ -620,7 +659,28 @@
           "widget": "switch"
         },
         {
-          "param": "Cur Pad",
+          "param": "SCA Duck FX",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "SCA CC Out",
+          "widget": "switch"
+        },
+        {
+          "param": "SCA Out Ch",
+          "widget": "knob"
+        },
+        {
+          "param": "SCA Out CC",
+          "widget": "knob"
+        },
+        {
+          "param": "SCA Min",
+          "widget": "knob"
+        },
+        {
+          "param": "SCA Max",
           "widget": "knob"
         }
       ]
@@ -655,13 +715,13 @@
           "widget": "switch"
         },
         {
-          "param": "SCB Length",
-          "widget": "knob"
-        },
-        {
           "param": "SCB Len Sync",
           "widget": "knob",
-          "overlay": "menu"
+          "overlay": "menu",
+          "visibleWhen": {
+            "param": "SCB Len Mode",
+            "choice": "Sync"
+          }
         },
         {
           "param": "SCB Depth",
@@ -676,7 +736,28 @@
           "widget": "switch"
         },
         {
-          "param": "Cur Pad",
+          "param": "SCB Duck FX",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "SCB CC Out",
+          "widget": "switch"
+        },
+        {
+          "param": "SCB Out Ch",
+          "widget": "knob"
+        },
+        {
+          "param": "SCB Out CC",
+          "widget": "knob"
+        },
+        {
+          "param": "SCB Min",
+          "widget": "knob"
+        },
+        {
+          "param": "SCB Max",
           "widget": "knob"
         }
       ]
@@ -800,6 +881,142 @@
       ]
     },
     {
+      "name": "GEN",
+      "key": "BROWSE",
+      "controls": [
+        {
+          "param": "Gen Style",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Gen Key",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "New Kit",
+          "widget": "switch"
+        },
+        {
+          "param": "Generate",
+          "widget": "switch"
+        },
+        {
+          "param": "Cur Pad",
+          "widget": "knob"
+        },
+        {
+          "widget": "empty"
+        },
+        {
+          "widget": "empty"
+        },
+        {
+          "widget": "empty"
+        },
+        {
+          "widget": "text",
+          "text": "Then Save Kit (KITS)"
+        },
+        {
+          "widget": "empty"
+        },
+        {
+          "widget": "empty"
+        },
+        {
+          "widget": "empty"
+        }
+      ]
+    },
+    {
+      "name": "GEN PADS",
+      "key": "BROWSE",
+      "controls": [
+        {
+          "param": "Gen 13",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Gen 14",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Gen 15",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Gen 16",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Gen 09",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Gen 10",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Gen 11",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Gen 12",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Gen 05",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Gen 06",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Gen 07",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Gen 08",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Gen 01",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Gen 02",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Gen 03",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Gen 04",
+          "widget": "knob",
+          "overlay": "menu"
+        }
+      ]
+    },
+    {
       "name": "MIXER",
       "key": "MIX",
       "controls": [
@@ -828,7 +1045,11 @@
         {
           "param": "Dly Time",
           "widget": "knob",
-          "overlay": "menu"
+          "overlay": "menu",
+          "visibleWhen": {
+            "param": "Dly Sync",
+            "choice": "Sync"
+          }
         },
         {
           "param": "Dly Fdbk",
@@ -863,15 +1084,21 @@
           "widget": "switch"
         },
         {
-          "param": "Dly Ms",
-          "widget": "knob"
-        },
-        {
           "param": "Dly Out",
           "widget": "knob",
           "overlay": "menu"
         },
-        "empty"
+        {
+          "param": "Dly Ms",
+          "widget": "knob",
+          "visibleWhen": {
+            "param": "Dly Sync",
+            "choice": "Free"
+          }
+        },
+        {
+          "widget": "empty"
+        }
       ]
     },
     {
@@ -907,7 +1134,11 @@
           "widget": "knob",
           "overlay": "menu"
         },
-        "empty"
+        {
+          "param": "Rev Type",
+          "widget": "knob",
+          "overlay": "menu"
+        }
       ]
     },
     {
@@ -1547,62 +1778,6 @@
         },
         {
           "param": "Sample 04",
-          "widget": "knob"
-        }
-      ]
-    },
-    {
-      "name": "SIDECHAIN",
-      "key": "ROUTE",
-      "controls": [
-        {
-          "param": "SCA CC Out",
-          "widget": "switch"
-        },
-        {
-          "param": "SCA Out Ch",
-          "widget": "knob"
-        },
-        {
-          "param": "SCA Out CC",
-          "widget": "knob"
-        },
-        {
-          "param": "SCA Duck FX",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "SCB CC Out",
-          "widget": "switch"
-        },
-        {
-          "param": "SCB Out Ch",
-          "widget": "knob"
-        },
-        {
-          "param": "SCB Out CC",
-          "widget": "knob"
-        },
-        {
-          "param": "SCB Duck FX",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "SCA Min",
-          "widget": "knob"
-        },
-        {
-          "param": "SCA Max",
-          "widget": "knob"
-        },
-        {
-          "param": "SCB Min",
-          "widget": "knob"
-        },
-        {
-          "param": "SCB Max",
           "widget": "knob"
         }
       ]

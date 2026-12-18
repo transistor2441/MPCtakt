@@ -75,7 +75,12 @@ struct FdnReverb
     OnePole damp[N], outLpL, outLpR, outHpL, outHpR;
     int len[N] = {}, diffLen[4] = {};
     double sr = 44100.0, modPh = 0.0;   // 0.34: two lines slowly modulated (less metallic ringing)
-    float lastSize = -1.0f;
+    float lastSize = -1.0f; int lastType = -1;
+    // 0.39: types. Spring: a chain of short all-passes (dispersion: the "boing"); Shimmer: the tail pitched up an octave
+    // and fed back into the reverb
+    static constexpr int kSpr = 8;
+    DelayLine spr[kSpr]; int sprLen[kSpr] = {};
+    DelayLine shim; double shimPh = 0.0; float shimFb = 0.0f;
     void prepare(double rate)
     {
         sr = rate;
@@ -83,40 +88,69 @@ struct FdnReverb
         pre.init((int)(sr * 0.25));
         static const double dl[4] = {0.0047, 0.0036, 0.0127, 0.0093};   // Dattorro's input diffusers
         for (int k = 0; k < 4; ++k) { diffLen[k] = (int)(dl[k] * sr); diff[k].init(diffLen[k] + 4); }
-        lastSize = -1.0f;
+        static const double sl[kSpr] = {0.00071, 0.00093, 0.00113, 0.00137, 0.00161, 0.00191, 0.00223, 0.00257};
+        for (int k = 0; k < kSpr; ++k) { sprLen[k] = std::max(2, (int)(sl[k] * sr)); spr[k].init(sprLen[k] + 4); }
+        shim.init((int)(sr * 0.2));
+        lastSize = -1.0f; lastType = -1;
     }
-    void clear() { for (auto& d : line) d.clear(); pre.clear(); for (auto& d : diff) d.clear(); for (auto& d : damp) d.clear(); outLpL.clear(); outLpR.clear(); outHpL.clear(); outHpR.clear(); }
+    void clear() { for (auto& d : line) d.clear(); pre.clear(); for (auto& d : diff) d.clear(); for (auto& d : damp) d.clear(); outLpL.clear(); outLpR.clear(); outHpL.clear(); outHpR.clear();
+                   for (auto& d : spr) d.clear(); shim.clear(); shimFb = 0.0f; }
+    enum { tRoom = 0, tHall, tPlate, tSpring, tShimmer };
+    // RT60 of a type at a size (seconds): also used by the REVERB picture
+    static double rt60Of(int type, double size)
+    {
+        switch (type)
+        {
+            case tRoom: return 0.2 * std::pow(15.0, size);
+            case tPlate: return 0.4 * std::pow(20.0, size);
+            case tSpring: return 0.5 * std::pow(8.0, size);
+            default: return 0.3 * std::pow(40.0, size);
+        }
+    }
     void process(const float* inL, const float* inR, float* outL, float* outR, int n, float size, float preMs, float dampHz,
-                 float hp, float lp, float level)
+                 float hp, float lp, float level, int type = tHall)
     {
         if (pre.buf.empty()) return;
-        if (size != lastSize)
-        {   // line lengths 30..110 ms scaled by size (mutually prime-ish ratios)
+        if (size != lastSize || type != lastType)
+        {   // line lengths 30..110 ms scaled by size (mutually prime-ish ratios); smaller for Room, Plate, Spring
             static const double base[N] = {0.0311, 0.0373, 0.0419, 0.0461, 0.0533, 0.0593, 0.0647, 0.0727};
-            const double sc = 0.5 + 1.3 * size;
+            const double sc = type == tRoom ? 0.25 + 0.45 * size : type == tPlate ? 0.35 + 0.7 * size : type == tSpring ? 0.4 + 0.5 * size : 0.5 + 1.3 * size;
             for (int k = 0; k < N; ++k) len[k] = std::min((int)(base[k] * sc * sr), line[k].mask - 2);
-            lastSize = size;
+            lastSize = size; lastType = type;
         }
-        // decay: RT60 from 0.3 s to 12 s with size
-        const double rt60 = 0.3 * std::pow(40.0, (double)size);
+        const double rt60 = rt60Of(type, size);
+        const float dampT = type == tPlate ? std::min(dampHz * 1.6f, 18000.0f) : type == tSpring ? std::min(dampHz, 4500.0f) : dampHz;
         float g[N];
-        for (int k = 0; k < N; ++k) { g[k] = (float)std::pow(10.0, -3.0 * len[k] / (rt60 * sr)); damp[k].setLp(dampHz, sr); }
-        outLpL.setLp(lp, sr); outLpR.setLp(lp, sr); outHpL.setLp(hp, sr); outHpR.setLp(hp, sr);
+        for (int k = 0; k < N; ++k) { g[k] = (float)std::pow(10.0, -3.0 * len[k] / (rt60 * sr)); damp[k].setLp(dampT, sr); }
+        outLpL.setLp(type == tSpring ? std::min(lp, 5000.0f) : lp, sr); outLpR.setLp(type == tSpring ? std::min(lp, 5000.0f) : lp, sr);
+        outHpL.setLp(type == tSpring ? std::max(hp, 180.0f) : hp, sr); outHpR.setLp(type == tSpring ? std::max(hp, 180.0f) : hp, sr);
+        const float cA = type == tPlate ? 0.8f : type == tRoom ? 0.7f : 0.75f, cB = type == tPlate ? 0.7f : 0.625f;
+        const float modDepth = type == tPlate ? 2.0f : type == tSpring ? 3.0f : 1.0f;
+        float gMean = 0.0f; for (int k = 0; k < N; ++k) gMean += g[k] / N;
+        const float shimK = 0.35f * gMean * gMean;   // 0.39: octave feedback below the loop's own decay, so the tail dies out
         const float preD = std::min(std::max(preMs * 0.001f * (float)sr, 1.0f), (float)pre.mask - 2.0f);
         for (int i = 0; i < n; ++i)
         {
-            pre.push(0.5f * (inL[i] + inR[i]));
+            pre.push(0.5f * (inL[i] + inR[i]) + (type == tShimmer ? shimK * shimFb : 0.0f));
             float x = pre.read(preD);
+            if (type == tSpring)
+                for (int k = 0; k < kSpr; ++k)   // dispersion: short all-passes with a high coefficient
+                {
+                    const float d = spr[k].tap(sprLen[k]);
+                    const float y = -0.65f * x + d;
+                    spr[k].push(flushDenorm(x + 0.65f * y));
+                    x = y;
+                }
             for (int k = 0; k < 4; ++k)   // all-pass diffusion (0.75, 0.75, 0.625, 0.625)
             {
-                const float c = k < 2 ? 0.75f : 0.625f;
+                const float c = k < 2 ? cA : cB;
                 const float d = diff[k].tap(diffLen[k]);
                 const float y = -c * x + d;
                 diff[k].push(flushDenorm(x + c * y));
                 x = y;
             }
             modPh += 0.7 / sr; if (modPh >= 1.0) modPh -= 1.0;
-            const float m = (float)(0.0003 * sr) * (float)std::sin(2.0 * kPi * modPh);
+            const float m = (float)(0.0003 * sr) * modDepth * (float)std::sin(2.0 * kPi * modPh);
             float o[N];
             for (int k = 0; k < N; ++k)
                 o[k] = damp[k].lp(k == 1 ? line[k].read((float)len[k] + m) : k == 6 ? line[k].read((float)len[k] - m) : line[k].tap(len[k]));
@@ -130,6 +164,22 @@ struct FdnReverb
             const float l = outHpL.hp(outLpL.lp(o[0] - o[2] + o[4] - o[6] + 0.5f * (o[1] - o[7]))),
                         r = outHpR.hp(outLpR.lp(o[1] - o[3] + o[5] - o[7] + 0.5f * (o[6] - o[0])));
             outL[i] += level * 0.5f * l; outR[i] += level * 0.5f * r;
+            if (type == tShimmer)
+            {   // octave up: two heads reading the tail at double speed, 60 ms windows, crossfaded
+                const float sx = 0.25f * (l + r);
+                shim.push(sx / (1.0f + std::fabs(sx)));   // soft limit: a loud tail cannot run away
+                const double W = 0.06 * sr;
+                shimPh += 1.0 / W; if (shimPh >= 1.0) shimPh -= 1.0;   // head position as a fraction of the window
+                float acc = 0.0f;
+                for (int h = 0; h < 2; ++h)
+                {
+                    double p = shimPh + 0.5 * h; if (p >= 1.0) p -= 1.0;
+                    const float d = (float)((1.0 - p) * W) + 2.0f;   // delay shrinks at one sample per sample: double speed
+                    const float w = (float)std::sin(kPi * p);
+                    acc += w * w * shim.read(d);
+                }
+                shimFb = flushDenorm(acc);
+            }
         }
     }
 };

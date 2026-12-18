@@ -83,6 +83,28 @@ file was loaded from) and the drives (`/media/*` on the MPC, `/Volumes/*` on a M
 - **BROWSE**: Browse is the only control of the page that takes the data wheel; **Clear** (in place of Open) leaves
   the current pad without sample. Cur Inst shows `-` when its pad has no sample. Page BROWSE 2 removed (its code stays).
 
+## 0.39
+- **GEN** (BROWSE > GEN, GEN PADS): sounds made by synthesis (kick, snare, clap, hats, rim, tom, perc, short / long bass,
+  chord, stab, pad, riser, FX, crash, ride) in 10 styles (Techno, Hardtek, Trance, Drum and Bass, Dub, Ambient, Hip Hop,
+  House, Electro, Industrial) and a key (Auto or C..B). **New Kit** gives the 16 pads the style's types and new sounds
+  (pads 1-2 kick, 3-4 snare, 5 short bass, 6 long bass, 7-8 open / closed hat, 9-16 a mix for the style); **Generate**
+  renews only the pads whose type is not Keep. Files go to `Samples/Gen/<style> <date>/`; Save Kit keeps the kit.
+- **35 kits** made the same way (banks 100-106: Techno, Hardtek, Trance, Drum and Bass, Dub, Ambient, Hip Hop, 5 each),
+  with their samples in `Samples/Gen/`. Kits store samples under the samples folder as relative paths.
+- **Reverb types**: Room, Hall, Plate, Spring, Shimmer (Rev Type on REVERB, saved in kits).
+- **LFO**: Sync is a Free / Sync button; in Sync, **L Rate** replaces Speed in the same place, in steps
+  (8 bars .. 1/64 with dotted and triplet values). Free: Speed with its rate in Hz.
+- **DELAY**: Dly Time (note values, Sync) and Dly Ms (Free) share one place. Repeat marks now regular (96 columns, 12 per beat).
+- **Sidechain**: all 16 settings on SC A / SC B (ROUTE > SIDECHAIN removed), trigger lamp, play head over the curve,
+  Min / Max at the side of the curve, and the CC line says whether the CC is also used (other sidechain, MIDI Learn,
+  CC table).
+- **Meters** of Cur Pad on WAVE, FILTER and EQ. FX page: chain picture redrawn (send bus, Dly>Rev, Cho>Rev, returns).
+- **VOL ENV renamed AMP ENV**. **Q-Links**: SubTab from 1 (0.38 at 0 shifted every page by one: the MPC counts from 1;
+  test in a new project, the MPC keeps the old assignments in a project).
+- **Lists**: the MPC's own list overlay stays empty, so a double tap / wheel click on a list opens the knob overlay,
+  which shows the choice's name.
+- 2934 parameters.
+
 ## 0.38
 - **Sidechain A / B** (FX > SC A, SC B; ROUTE > SIDECHAIN, DUCK), after transistor2441's MIDIsidechain: a pad starts a
   curve (Linear, Exp, Log, S-Curve, Sine, Gate; Tension, Attack, Hold, Length in ms or Sync, Depth, Vel Sens, One Shot /
