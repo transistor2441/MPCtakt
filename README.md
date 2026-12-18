@@ -1,87 +1,69 @@
 # MPCtakt
 
-Drum sampler plugin for Akai MPC standalone (target: MPC Live III), by transistor2441.
+16-pad drum sampler for the Akai MPC standalone (made on an MPC Live III), by transistor2441. VST2 built with the
+MPC Plugin Builder SDK 1.2.
 
-**Status: PROTOTYPE 0.26** - 16 sample instruments, played by MIDI notes. Not the final product.
+**Status: prototype 0.39** (December 2026). It plays and is tested on the MPC every version; see the history below
+and `docs/WISHLIST.md` for what is waiting for a test on the machine.
 
-## What it does now
-- 16 instruments, 4 voices each, velocity, sample-accurate note-on.
-- Instrument *k* (0..15) answers MIDI note **Base Note + k**. Base Note defaults to **0**
-  (= pad 1 of Pad Perform "Chromatic, C, lowest octave, bank A"). **Learn Base** sets it from the next pad you hit.
-- Per instrument: Sample, Level, Pitch (+-24 st), Start, End, Attack, Decay, Sus Level, **Sus Time** (0.17), Release, Reverse, Mode (One Shot / Gate).
-- Samples are WAV files read by a worker thread (never the audio thread) from `Content/Samples/`
-  (sorted by name; instrument k starts on file k+1). 16 synthetic test sounds are included.
-  To use another folder, put its full path on the first line of `Content/samples_path.txt`.
-- Changing a Sample knob hot-swaps the sound; voices already playing finish with the old sample.
+## What it does
+- **16 sample pads** played by MIDI notes (Base Note + 0..15), 4 voices each, velocity, choke groups, mono,
+  One Shot / Gate, Start / End, Reverse, pitch, an amp envelope with curves and Sus Time, and per-pad **time-stretch**
+  (tempo sync, Guess BPM, grain).
+- **Per-pad effects**: filter (11 types, drive pre / post), 4-band EQ, SRR / bit reduction, **3 LFOs** (Free or Sync
+  in note steps with dotted and triplet values, 17+ destinations, rings on the modulated knobs).
+- **Shared effects in sends**: delay (Sync / Free, ping-pong), reverb (**Room, Hall, Plate, Spring, Shimmer**), chorus,
+  Dly>Rev / Cho>Rev, and Send 1..4 to the MPC's own returns through **MPCtakt Out**.
+- **Sidechain A / B** started by a pad: duck pads and effect returns, and send the curve as MIDI CC on the port
+  "MPCtakt Midi Out".
+- **GEN**: sounds made by synthesis in 10 styles (New Kit, or Generate pad by pad), and **35 ready kits** made the
+  same way (banks 100-106).
+- **Browser and kits**: sample browser with preview, favourites and recent files; WAV, AIFF, FLAC, MP3, OGG; MPC
+  program (.xpm) import; kits in 128 banks with Program Change / Bank Select; effects saved in kits.
+- **MIDI**: CC table after the Digitakt II (one channel per pad), MIDI Learn, experimental MIDI Out.
+- **Multi-output**: each pad to Main or one of 16 buses, played on other tracks by **MPCtakt Out** (`docs/multiout.md`).
+- Pictures drawn live: waveform and envelope, filter / EQ curves, LFO scopes, delay / reverb / chorus / sidechain
+  curves, meters, mixer.
 
-## Screens
-- **EDIT** (first tab): the *current instrument* = the last pad played (or the one chosen with the **Cur Inst** knob).
-  Sample, Level, Pitch, Start, End, Reverse, Mode, Attack, Decay, Sustain, Release for that instrument,
-  on the 12 first Q-Links (rows of four). Turning a knob edits the real instrument.
-- **MAIN**: Base Note, Learn Base, Master, **Sync**, Samples, **Follow**, **Hold (s)**.
-  - Follow *Pads* (default): while stopped, every pad moves the page. While playing, only notes that look played by hand:
-    VST realtime flag (the MPC does not set it, measured in 0.6), a note at block offset 0 when pads were seen to arrive at
-    offset 0 while stopped (sequencer notes are sample accurate), or pad pressure (only if pads sent pressure while stopped). Notes at offset 0 that sit exactly on a tick of the 960 PPQN sequencer grid are treated as sequencer notes. Pad Rule Safe (default) also requires the note-off at offset 0 (selection on release); Fast selects at the note-on. Page DIAG shows the counters, Last Sel (why the page last changed) and Tick Dist.
-  - **Sel Notes** (On by default): notes Base+24..Base+39 (pad bank C with Pad Perform Chromatic / C / lowest octave)
-    select instrument 1..16 silently, in every Follow mode and even during Hold.
-  - Follow *Always*: EDIT follows every pad and every sequencer note. *Stopped* (default): it follows only while the
-    transport is stopped, so a running sequence does not drag the page around. *Locked*: only the Cur Inst knob changes it.
-  - Hold: after you turn an EDIT knob (or Cur Inst) the page stays on that instrument for this many seconds (default 4),
-    even if Follow is Always.
-- Mixer-style tabs with one knob per instrument: SAMPLE, LEVEL, PITCH, OUT, PAN, MUTE, SOLO, CHOKE, MONO, GAIN (0.23:
-  START, END, ATTACK, DECAY, SUSTAIN, SUS TIME, RELEASE, REVERSE, MODE removed; those settings are on EDIT, WAVE and
-  VOL ENV, and stay in projects, kits and automation).
-- WAVE / VOL ENV show the instrument number and its sample's name, or `empty` (0.23). The pictures of long files are
-  drawn from a peak table made when the file is loaded, so switching pads redraws faster (0.23).
-- BROWSE: the selected file's info is written bigger (0.23).
+## Pages
+| Key | Tabs |
+| --- | --- |
+| PAD | EDIT, WAVE, AMP ENV, STRETCH |
+| FX | FILTER, EQ, FX, LFO 1, LFO 2, LFO 3, SC A, SC B |
+| BROWSE | BROWSE, KITS, GEN, GEN PADS |
+| MIX | MIXER, DELAY, REVERB, CHORUS, LEVEL, PITCH, PAN, GAIN |
+| ROUTE | OUT, CHOKE, MONO, SAMPLE, DUCK |
+| SETUP | MIDI, MAIN, DIAG |
 
-### Sync (MAIN page) - experiment: can the screen follow the pad you play?
-The MPC reads parameter values and texts when the plugin screen is opened. The plugin can try to tell it that
-values changed. Try the modes in this order, with the EDIT tab displayed, while hitting different pads:
-`Off` (reference) / `Automate` (audioMasterAutomate on 12 parameters) / `Display` (requestDisplayUpdate, rebuilds the page,
-debounced 300 ms) / `Both` / `Timer` (requestDisplayUpdate twice a second). Save your project first.
+The pages follow **Cur Pad** (the last pad played, or the Cur Pad knob). The 16 Q-Links follow each tab.
 
-## Per instrument (0.11)
-Mute, Solo, Pan (L50..C..R50, balance), Choke group (Off, Grp 1..8: a hit fades the other members out in 2 ms),
-Mono (sums a stereo sample). Pages MUTE / SOLO / PAN / CHOKE / MONO, and on EDIT (Pan, Mute, Solo) / EDIT 2 (Choke, Mono).
+## Install on the MPC
+Copy the two folders "transistor2441 - VST - MPCtakt" and "transistor2441 - VST - MPCtakt Out" into "VST2 Plugins" on the
+MPC's drive (see `INSTALL.txt` in the package). Kits are in `Content/Kits`, samples in `Content/Samples` (another
+folder: its full path on the first line of `Content/samples_path.txt`). Reinstalling keeps your kits.
 
-## Sample browser and preview (0.20, reworked after the MPC's own browser in 0.21)
-Page **BROWSE** (after VOL ENV). On top: the current folder, and the selected file (length, rate, channels) or what was
-just done. Left: 8 lines: `..` (the parent folder), the folders in brackets, then the .wav files, with a blue bar on the
-selected line. Right: 8 **places**: the samples folder, favourite folders (`*`), recent folders (`>`, the last ones a
-file was loaded from) and the drives (`/media/*` on the MPC, `/Volumes/*` on a Mac).
-- **Touch**: sliding the finger up or down scrolls the list (0.22); a tap (no slide) on a folder (or on `..`) opens it,
-  on a file selects it and plays it at once; a tap on a place goes there. The **UP** button (top left, always on
-  screen) goes to the parent folder.
-- **Browse** knob (or the data wheel once Browse is selected; touching the list does not take the wheel away): one line
-  per step; the file plays once the knob rests (0.25 s). **Pushing the data wheel** on Browse opens the selected folder
-  or loads the selected file into Cur Inst (0.22). **Open** does the same; **Up** = the UP button.
-- **Preview** (Auto Prev On): played once at Prev Level on the main output, without touching any instrument or the notes
-  playing (the first 30 s of a file). Moving to another line stops it.
-- **Load**: the selected file goes into Cur Inst.
-- Bigger texts (0.22): lines 30 pt, places 27 pt.
-- The MPC's Shift key is not sent to plugins, so Shift + wheel / Shift + pad cannot be used.
-- **Pad Load** On: after a file was selected, the next pad hit loads it into that pad instead of playing (the
-  following hits play it). So: turn the knob or tap a file, hear it, hit the pad it should go to; repeat. Pad Load stays
-  On until switched off. Bank C pads (Sel Notes) work too, silently.
-- **Fav**: the current folder in / out of the favourites (4 at most). Favourites, recent folders and the last folder
-  opened are kept in `Content/browser.json` (the browser opens where it was left).
-- Loading is a hot swap: the file is read first, then switched; notes already playing finish with the old sample. A file
-  outside the samples folder joins the list of samples (the Sample setting) after the folder's own files, up to 127 in
-  all; projects and kits keep its full path.
-- Not yet: cold swap (prepare several changes, then apply), replacing several instruments at once, other formats than
-  WAV, a search by similarity.
+## Build and test
+```
+python3 tools/build.py plugins/MPCtakt                  # MPC (arm32 + arm64) + native test build
+python3 plugins/MPCtakt/tools/make_skin.py .            # touch UI (pictures, extra widgets, Q-Links), then build again
+python3 tools/build.py plugins/MPCtakt/out              # MPCtakt Out
+python3 tools/package.py plugins/MPCtakt                # zip for the MPC
+g++ -std=c++17 -O2 -c -I<sdk>/framework src/tk_decoders.cpp -o dec.o
+g++ -std=c++17 -O2 -pthread -DMPCTAKT_NO_ENTRY -I<sdk>/framework -I<sdk>/framework/dsp tests/engine_test.cpp dec.o -o engine_test -ldl
+MPC_PLUGIN_FOLDER=$PWD ./engine_test                    # offline engine tests (280)
+g++ -std=c++17 -O2 -pthread -DMPCTAKT_NO_ENTRY -I<sdk>/framework -I<sdk>/framework/dsp tests/bus_test.cpp dec.o -o bus_test -ldl
+MPC_PLUGIN_FOLDER=$PWD ./bus_test                       # multi-output tests (both processing orders)
+g++ -std=c++17 -O2 -Isrc tools/genkits.cpp -o genkits && ./genkits <Content folder> 5   # the generated kits
+```
 
-## 0.26
-- **Pads of bank A**: with the transport stopped, every pad moves WAVE / VOL ENV / EDIT to its instrument at once,
-  even during Hold (Hold now only keeps a running sequence from pulling the page away). Bank C (Sel Notes) as before.
-- **Playhead**: a green line runs over WAVE and VOL ENV while the current pad plays, transport stopped.
-- **Q-Links**: each page's knobs reach only that page's controls; on pages with 8 or 4 controls the empty banks repeat
-  the filled ones, so the Q-Link button never lands on an empty bank (the skin format cannot skip a bank).
-- **Pad order**: the 16-knob pages (SAMPLE, LEVEL, PITCH, PAN, GAIN, OUT, MUTE, SOLO, CHOKE, MONO) are laid out like
-  the pads: 1..4 on the bottom row, 13..16 on the top row.
-- **BROWSE**: Browse is the only control of the page that takes the data wheel; **Clear** (in place of Open) leaves
-  the current pad without sample. Cur Inst shows `-` when its pad has no sample. Page BROWSE 2 removed (its code stays).
+## Known limits
+- 4 voices per pad (a 5th hit fades the oldest out in 2 ms); files longer than 60 s are truncated; samples are kept
+  in RAM as 32-bit float.
+- The MPC's own list overlay stays empty for plugins: lists open the knob overlay instead.
+- SHIFT is not passed to plugins on the Live III.
+- A soft clipper keeps the output below 0 dBFS; it is a safety net, not a limiter.
+
+# History
 
 ## 0.39
 - **GEN** (BROWSE > GEN, GEN PADS): sounds made by synthesis (kick, snare, clap, hats, rim, tom, perc, short / long bass,
@@ -421,21 +403,84 @@ one of 16 buses; an Out plugin on another track plays one bus, so that track get
 Full description and hardware test table: `docs/multiout.md`. The Out plugin lives in `out/` (build it with
 `python3 tools/build.py plugins/MPCtakt/out`).
 
-## Known limits of this prototype
-- The page ACT of 0.2 was removed (it proved that graphics are not redrawn live).
-- Not yet: cold swap and global replace, similarity search, other formats than WAV.
-- 4 audible voices per instrument; a 5th hit fades the oldest one out in 2 ms.
-- A soft clipper keeps the output below 0 dBFS; it is a safety net, not a mastering limiter.
-- Files longer than 60 s are truncated; every sample is kept in RAM as 32-bit float.
 
-## Build and test
-```
-python3 tools/build.py plugins/MPCtakt                  # MPC (arm32 + arm64) + native test build
-python3 tools/build.py plugins/MPCtakt --target desktop # VST2 for a computer (no touch UI)
-python3 tools/package.py plugins/MPCtakt                # zip for the MPC
-g++ -std=c++17 -O2 -pthread -I<sdk>/framework -I<sdk>/framework/dsp tests/engine_test.cpp -o engine_test
-MPC_PLUGIN_FOLDER=$PWD ./engine_test                    # offline engine tests
-g++ -std=c++17 -O2 -pthread -DMPCTAKT_NO_ENTRY -I<sdk>/framework -I<sdk>/framework/dsp tests/bus_test.cpp -o bus_test
-MPC_PLUGIN_FOLDER=$PWD ./bus_test                       # multi-output tests (both processing orders)
-```
-Install on the MPC: see `INSTALL.txt` inside the zip.
+# Early notes (0.5 - 0.26)
+
+## What it does now
+- 16 instruments, 4 voices each, velocity, sample-accurate note-on.
+- Instrument *k* (0..15) answers MIDI note **Base Note + k**. Base Note defaults to **0**
+  (= pad 1 of Pad Perform "Chromatic, C, lowest octave, bank A"). **Learn Base** sets it from the next pad you hit.
+- Per instrument: Sample, Level, Pitch (+-24 st), Start, End, Attack, Decay, Sus Level, **Sus Time** (0.17), Release, Reverse, Mode (One Shot / Gate).
+- Samples are WAV files read by a worker thread (never the audio thread) from `Content/Samples/`
+  (sorted by name; instrument k starts on file k+1). 16 synthetic test sounds are included.
+  To use another folder, put its full path on the first line of `Content/samples_path.txt`.
+- Changing a Sample knob hot-swaps the sound; voices already playing finish with the old sample.
+
+## Screens
+- **EDIT** (first tab): the *current instrument* = the last pad played (or the one chosen with the **Cur Inst** knob).
+  Sample, Level, Pitch, Start, End, Reverse, Mode, Attack, Decay, Sustain, Release for that instrument,
+  on the 12 first Q-Links (rows of four). Turning a knob edits the real instrument.
+- **MAIN**: Base Note, Learn Base, Master, **Sync**, Samples, **Follow**, **Hold (s)**.
+  - Follow *Pads* (default): while stopped, every pad moves the page. While playing, only notes that look played by hand:
+    VST realtime flag (the MPC does not set it, measured in 0.6), a note at block offset 0 when pads were seen to arrive at
+    offset 0 while stopped (sequencer notes are sample accurate), or pad pressure (only if pads sent pressure while stopped). Notes at offset 0 that sit exactly on a tick of the 960 PPQN sequencer grid are treated as sequencer notes. Pad Rule Safe (default) also requires the note-off at offset 0 (selection on release); Fast selects at the note-on. Page DIAG shows the counters, Last Sel (why the page last changed) and Tick Dist.
+  - **Sel Notes** (On by default): notes Base+24..Base+39 (pad bank C with Pad Perform Chromatic / C / lowest octave)
+    select instrument 1..16 silently, in every Follow mode and even during Hold.
+  - Follow *Always*: EDIT follows every pad and every sequencer note. *Stopped* (default): it follows only while the
+    transport is stopped, so a running sequence does not drag the page around. *Locked*: only the Cur Inst knob changes it.
+  - Hold: after you turn an EDIT knob (or Cur Inst) the page stays on that instrument for this many seconds (default 4),
+    even if Follow is Always.
+- Mixer-style tabs with one knob per instrument: SAMPLE, LEVEL, PITCH, OUT, PAN, MUTE, SOLO, CHOKE, MONO, GAIN (0.23:
+  START, END, ATTACK, DECAY, SUSTAIN, SUS TIME, RELEASE, REVERSE, MODE removed; those settings are on EDIT, WAVE and
+  VOL ENV, and stay in projects, kits and automation).
+- WAVE / VOL ENV show the instrument number and its sample's name, or `empty` (0.23). The pictures of long files are
+  drawn from a peak table made when the file is loaded, so switching pads redraws faster (0.23).
+- BROWSE: the selected file's info is written bigger (0.23).
+
+### Sync (MAIN page) - experiment: can the screen follow the pad you play?
+The MPC reads parameter values and texts when the plugin screen is opened. The plugin can try to tell it that
+values changed. Try the modes in this order, with the EDIT tab displayed, while hitting different pads:
+`Off` (reference) / `Automate` (audioMasterAutomate on 12 parameters) / `Display` (requestDisplayUpdate, rebuilds the page,
+debounced 300 ms) / `Both` / `Timer` (requestDisplayUpdate twice a second). Save your project first.
+
+## Per instrument (0.11)
+Mute, Solo, Pan (L50..C..R50, balance), Choke group (Off, Grp 1..8: a hit fades the other members out in 2 ms),
+Mono (sums a stereo sample). Pages MUTE / SOLO / PAN / CHOKE / MONO, and on EDIT (Pan, Mute, Solo) / EDIT 2 (Choke, Mono).
+
+## Sample browser and preview (0.20, reworked after the MPC's own browser in 0.21)
+Page **BROWSE** (after VOL ENV). On top: the current folder, and the selected file (length, rate, channels) or what was
+just done. Left: 8 lines: `..` (the parent folder), the folders in brackets, then the .wav files, with a blue bar on the
+selected line. Right: 8 **places**: the samples folder, favourite folders (`*`), recent folders (`>`, the last ones a
+file was loaded from) and the drives (`/media/*` on the MPC, `/Volumes/*` on a Mac).
+- **Touch**: sliding the finger up or down scrolls the list (0.22); a tap (no slide) on a folder (or on `..`) opens it,
+  on a file selects it and plays it at once; a tap on a place goes there. The **UP** button (top left, always on
+  screen) goes to the parent folder.
+- **Browse** knob (or the data wheel once Browse is selected; touching the list does not take the wheel away): one line
+  per step; the file plays once the knob rests (0.25 s). **Pushing the data wheel** on Browse opens the selected folder
+  or loads the selected file into Cur Inst (0.22). **Open** does the same; **Up** = the UP button.
+- **Preview** (Auto Prev On): played once at Prev Level on the main output, without touching any instrument or the notes
+  playing (the first 30 s of a file). Moving to another line stops it.
+- **Load**: the selected file goes into Cur Inst.
+- Bigger texts (0.22): lines 30 pt, places 27 pt.
+- The MPC's Shift key is not sent to plugins, so Shift + wheel / Shift + pad cannot be used.
+- **Pad Load** On: after a file was selected, the next pad hit loads it into that pad instead of playing (the
+  following hits play it). So: turn the knob or tap a file, hear it, hit the pad it should go to; repeat. Pad Load stays
+  On until switched off. Bank C pads (Sel Notes) work too, silently.
+- **Fav**: the current folder in / out of the favourites (4 at most). Favourites, recent folders and the last folder
+  opened are kept in `Content/browser.json` (the browser opens where it was left).
+- Loading is a hot swap: the file is read first, then switched; notes already playing finish with the old sample. A file
+  outside the samples folder joins the list of samples (the Sample setting) after the folder's own files, up to 127 in
+  all; projects and kits keep its full path.
+- Not yet: cold swap (prepare several changes, then apply), replacing several instruments at once, other formats than
+  WAV, a search by similarity.
+
+## 0.26
+- **Pads of bank A**: with the transport stopped, every pad moves WAVE / VOL ENV / EDIT to its instrument at once,
+  even during Hold (Hold now only keeps a running sequence from pulling the page away). Bank C (Sel Notes) as before.
+- **Playhead**: a green line runs over WAVE and VOL ENV while the current pad plays, transport stopped.
+- **Q-Links**: each page's knobs reach only that page's controls; on pages with 8 or 4 controls the empty banks repeat
+  the filled ones, so the Q-Link button never lands on an empty bank (the skin format cannot skip a bank).
+- **Pad order**: the 16-knob pages (SAMPLE, LEVEL, PITCH, PAN, GAIN, OUT, MUTE, SOLO, CHOKE, MONO) are laid out like
+  the pads: 1..4 on the bottom row, 13..16 on the top row.
+- **BROWSE**: Browse is the only control of the page that takes the data wheel; **Clear** (in place of Open) leaves
+  the current pad without sample. Cur Inst shows `-` when its pad has no sample. Page BROWSE 2 removed (its code stays).
