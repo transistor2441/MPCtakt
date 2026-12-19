@@ -70537,6 +70537,34 @@
               "version": 2,
               "componentData": {
                 "version": 1,
+                "name": "sim prog",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_simprog.png",
+                  "numFrames": 41,
+                  "handleName": "Parameter 2993"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "16 414 796 8"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
                 "name": "sim info",
                 "type": "Label",
                 "data": {
@@ -70547,7 +70575,7 @@
                       "version": 1,
                       "name": "Titillium Web",
                       "style": "Regular",
-                      "height": 24.0
+                      "height": 23.0
                     },
                     "colour": "ffffd34a",
                     "justification": "left verticallyCentred",
@@ -70567,7 +70595,7 @@
                 "showWhenDataModelInvalid": "Show",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "16 418 796 38"
+                "bounds": "16 424 796 34"
               }
             },
             {

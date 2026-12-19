@@ -1384,6 +1384,16 @@ def sim_pngs(out):
         d.rounded_rectangle([1, 1, w - 2, h - 2], radius=6, fill=(0xd3, 0x11, 0x45, 0x55), outline=(0xff, 0x40, 0x70, 0xff), width=2)
         im.save(os.path.join(out, name))
     lst("tk_simbg.png", SLW, SROWS, SRH); bar("tk_simsel.png", SLW, SRH - 2)
+    # 0.44.2: analysis progress, 41 frames: 0 = nothing, 1 = the empty track (listing), 2..40 = 1/39 .. 39/39 filled
+    fr, ph = 41, 8
+    im = Image.new("RGBA", (SLW, fr * ph), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    for k in range(1, fr):
+        y = k * ph
+        d.rounded_rectangle([0, y + 1, SLW - 1, y + ph - 2], radius=3, fill=(0x30, 0x30, 0x36, 0xff))
+        w = int(round((SLW - 2) * (k - 1) / (fr - 2)))
+        if w > 2:
+            d.rounded_rectangle([1, y + 1, w, y + ph - 2], radius=3, fill=(0xff, 0xd3, 0x4a, 0xff))
+    im.save(os.path.join(out, "tk_simprog.png"))
     lst("tk_srcbg.png", SPW, SPROWS, SPRH); bar("tk_srcsel.png", SPW, SPRH - 2)
 
 
@@ -1451,7 +1461,8 @@ def post044(tui, tabs, prm, done):
         add = [image("sim bg", "0", rect(SLX, SLY, SLW, SRH * SROWS), "tk_simbg.png"),
                xypad("sim sel", FIXED_MID, prm("Sim Sel"), "tk_simsel.png", rect(SLX, SLY + 1, SLW, SRH * (SROWS - 1) + SRH - 2)),
                label("sim query", "Value", prm("Sim Query"), rect(SLX, 4, SLW, 36), 24.0, "ffffffff"),
-               label("sim info", "Value", prm("Sim Info"), rect(SLX, 418, SLW, 38), 24.0, "ffffd34a"),
+               strip("sim prog", "tk_simprog.png", 41, prm("Sim Prog"), rect(SLX, SLY + SRH * SROWS + 2, SLW, 8)),
+               label("sim info", "Value", prm("Sim Info"), rect(SLX, 424, SLW, 34), 23.0, "ffffd34a"),
                text_label("lib title", "LIBRARY", rect(SPX, 4, 160, 36), 26.0, "ffd31145"),
                image("src bg", "0", rect(SPX, SPY, SPW, SPRH * SPROWS), "tk_srcbg.png"),
                xypad("src sel", FIXED_MID, prm("Src Sel"), "tk_srcsel.png", rect(SPX, SPY + 1, SPW, SPRH * (SPROWS - 1) + SPRH - 2)),

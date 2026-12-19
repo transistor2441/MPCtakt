@@ -333,7 +333,8 @@ constexpr int kSrcSel = kSrcRow0 + kSrcRows;                      // display: ba
 constexpr int kSrcTouch = kSrcSel + 1;                            // 2: touch surface of the folders
 constexpr int kSrcAdd = kSrcTouch + 2, kSrcRemove = kSrcAdd + 1, kSrcOn = kSrcAdd + 2, kSrcScan = kSrcAdd + 3;   // push
 constexpr int kSrcInfo = kSrcScan + 1;                            // text: what Add would add
-constexpr int kNumParams = kSrcInfo + 1;
+constexpr int kSimProg = kSrcInfo + 1;                            // 0.44.2: progress bar (0 = hidden, 1/40 = listing, up to 1)
+constexpr int kNumParams = kSimProg + 1;
 const char* const kLfoRateNames[] = { "8 bars", "4 bars", "2 bars", "1 bar", "1/2D", "1/2", "1/2T", "1/4D", "1/4", "1/4T",
                                       "1/8D", "1/8", "1/8T", "1/16D", "1/16", "1/16T", "1/32", "1/32T", "1/64" };
 const double kLfoRateBars[] = { 8, 4, 2, 1, 0.75, 0.5, 1.0 / 3, 0.375, 0.25, 1.0 / 6, 0.1875, 0.125, 1.0 / 12, 0.09375, 0.0625,
@@ -802,6 +803,7 @@ public:
                 for (const char* n : {"Src Add", "Src Remove", "Src On", "Src Scan"})
                 { std::string id = "s" + tk::lower(std::string(n + 4)) + "x"; addParam(mpc::boolParam(id.c_str(), n, false)); }
                 shown(mpc::intParam("srcinfo", "Src Info", 0, 100000, 0));
+                shown(mpc::floatParam("simprog", "Sim Prog", 0.0f, 1.0f, 0.0f, "", 3));
             }
             for (bool& a : touchArmed_) a = true;
             for (auto& m : ccMap_) m.store(kNoParam);
@@ -4541,10 +4543,22 @@ private:
         std::string info;
         if (now < simMsgUntil_) info = simMsg_;
         else if (simSources_ == 0) info = "Library: no folder yet";
+        else if (st.scanning && st.learning) info = "Library: sorting the types (from the named sounds)";
         else if (st.scanning && st.todo == 0) info = "Library: looking for files (" + std::to_string(st.listed) + " in " + std::to_string(st.folders + 1) + " folders)";
+        else if (st.scanning && st.waiting)
+            info = "Analysis paused while the transport runs (Analyse: When Stopped)  " + std::to_string(st.done) + " / " + std::to_string(st.todo);
         else if (st.scanning)
-            info = "Analysing " + std::to_string(st.done) + " / " + std::to_string(st.todo) + "  -  " + std::to_string(st.active) + " sounds"
-                 + (st.waiting ? "  -  waits: transport playing" : "");
+        {
+            const int pct = st.todo > 0 ? (int)(100.0 * st.done / st.todo) : 0;
+            std::string eta;
+            if (st.etaSec >= 0.0)
+            {
+                const int m = (int)std::lround(st.etaSec / 60.0);
+                eta = st.etaSec < 60.0 ? "  -  under a minute left" : m < 60 ? "  -  about " + std::to_string(m) + " min left"
+                    : "  -  about " + std::to_string(m / 60) + " h " + (m % 60 < 10 ? "0" : "") + std::to_string(m % 60) + " left";
+            }
+            info = "Analysing " + std::to_string(st.done) + " / " + std::to_string(st.todo) + " (" + std::to_string(pct) + " %)" + eta;
+        }
         else info = "Library: " + std::to_string(st.active) + " sounds in " + std::to_string(simSources_) + " folder" + (simSources_ > 1 ? "s" : "")
                   + (st.offline ? "  (" + std::to_string(st.offline) + " offline)" : "");
         // the library's folders
@@ -4577,6 +4591,10 @@ private:
         upd(srcInfoText_, sinfo, kSrcInfo);
         const float bar = n > 0 ? 1.0f - (float)(simSel_ - simTop_) / (float)(kSimRows - 1) : 1.0f;
         if (std::fabs(get(kSimSel) - bar) > 1e-5f) { set(kSimSel, bar); notifyHostParameterChanged(kSimSel); }
+        // the bar: hidden when idle, an empty track while listing, then the share analysed
+        const float prog = !st.scanning ? 0.0f : (st.todo <= 0 || st.learning) ? 1.0f / 40.0f
+                         : (1.0f + std::floor(39.0f * (float)st.done / (float)st.todo)) / 40.0f;
+        if (std::fabs(get(kSimProg) - prog) > 1e-4f) { set(kSimProg, prog); notifyHostParameterChanged(kSimProg); }
         const float sbar = ns > 0 ? 1.0f - (float)(srcSel_ - srcTop_) / (float)(kSrcRows - 1) : 1.0f;
         if (std::fabs(get(kSrcSel) - sbar) > 1e-5f) { set(kSrcSel, sbar); notifyHostParameterChanged(kSrcSel); }
     }

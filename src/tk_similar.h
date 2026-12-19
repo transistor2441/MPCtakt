@@ -512,7 +512,7 @@ private:
 
 // ---- the library: folders, index, search ----------------------------------------------------------------------------
 struct Source { std::string path; bool on = true; int count = 0; bool mounted = true; int folders = 0; };   // folders: the subfolders found by the last scan
-struct Entry { std::string path; uint64_t size = 0; int64_t mtime = 0; Feat f; uint8_t nameCls = 255; };
+struct Entry { std::string path; uint64_t size = 0; int64_t mtime = 0; Feat f; uint8_t nameCls = 255; bool learnt = false; };   // learnt: its neighbours voted
 struct Hit { int entry = -1; float dist = 0.0f, match = 0.0f; };
 struct Query { Feat f; std::string path; uint64_t size = 0; };
 struct Options
@@ -547,7 +547,7 @@ public:
     void start(const std::string& folder, DecodeFn decode, ListFn list, std::function<bool()> busy)
     {
         folder_ = folder; decode_ = std::move(decode); list_ = std::move(list); busy_ = std::move(busy);
-        loadSources(); loadIndex();
+        loadSources();   // the index is read by the thread (tens of MB for a big library)
         running_ = true;
         thread_ = std::thread([this] { run(); });
     }
@@ -612,7 +612,8 @@ public:
     }
 
     // ---- status
-    struct Status { int sounds = 0, active = 0, offline = 0, todo = 0, done = 0, listed = 0, folders = 0; bool scanning = false, waiting = false; std::string current; };
+    struct Status { int sounds = 0, active = 0, offline = 0, todo = 0, done = 0, listed = 0, folders = 0; bool scanning = false, waiting = false, learning = false;
+                    double etaSec = -1.0; std::string current; };   // etaSec: time left (-1 = not known yet)
     Status status() const { std::lock_guard<std::mutex> l(mx_); return st_; }
     uint64_t generation() const { std::lock_guard<std::mutex> l(mx_); return gen_; }
 
@@ -718,6 +719,7 @@ private:
     Analyzer scanAn_, qAn_;
     // labelled sounds kept for learning (indices into entries_), rebuilt with the statistics
     std::vector<int> labelled_;
+    size_t learntWith_ = 0, namedAll_ = 0;   // how many named sounds the last vote had; how many there are
 
     bool read(const std::string& path, Audio& a)
     {
@@ -774,10 +776,11 @@ private:
         }
         labelled_.clear();
         for (size_t k = 0; k < n; ++k) if (entries_[k].f.ok && entries_[k].f.src == csName) labelled_.push_back((int)k);
-        if (labelled_.size() > 3000)   // enough to vote: every n-th one
+        namedAll_ = labelled_.size();
+        if (labelled_.size() > 1500)   // enough to vote (and 100 000 sounds x 1500 stay a few seconds): every n-th one
         {
-            std::vector<int> l; const double step = (double)labelled_.size() / 3000.0;
-            for (int i = 0; i < 3000; ++i) l.push_back(labelled_[(size_t)(i * step)]);
+            std::vector<int> l; const double step = (double)labelled_.size() / 1500.0;
+            for (int i = 0; i < 1500; ++i) l.push_back(labelled_[(size_t)(i * step)]);
             labelled_.swap(l);
         }
     }
@@ -848,6 +851,7 @@ private:
 #if defined(__linux__)
         setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), 15);   // below the audio and the plugin's worker
 #endif
+        loadIndex();
         while (running_.load())
         {
             bool full = false;
@@ -888,7 +892,7 @@ private:
     void scan(bool full)
     {
         std::vector<Source> src;
-        { std::lock_guard<std::mutex> l(mx_); src = sources_; st_.scanning = true; st_.done = 0; st_.todo = 0; st_.listed = 0; st_.folders = 0; st_.current = "listing"; recountLocked(); }
+        { std::lock_guard<std::mutex> l(mx_); src = sources_; st_.scanning = true; st_.done = 0; st_.todo = 0; st_.listed = 0; st_.folders = 0; st_.etaSec = -1.0; st_.current = "listing"; recountLocked(); }
         if (!waitIdle()) return;
         // 1. list the files of the folders that are on and plugged in
         std::vector<std::string> files;
@@ -942,11 +946,14 @@ private:
             st_.todo = (int)todo.size(); recountLocked();
         }
         // 3. analyse, a file at a time; the index is written every 250 files and at the end
+        // the index is written every 2 minutes (a big library's index weighs tens of MB) and at the end; an
+        // interrupted pass resumes from there. Time left: the mean time per file, waits left out.
         auto lastSave = std::chrono::steady_clock::now();
-        int sinceSave = 0;
+        double busySec = 0.0;
         for (size_t i = 0; i < todo.size() && running_.load(); ++i)
         {
             if (!waitIdle()) return;
+            const auto t0 = std::chrono::steady_clock::now();
             { std::lock_guard<std::mutex> l(mx_); st_.current = baseOf(todo[i].first); }
             Entry e; e.path = todo[i].first; e.size = todo[i].second.first; e.mtime = todo[i].second.second;
             Audio a;
@@ -960,33 +967,51 @@ private:
                 if (it != byPath_.end()) entries_[(size_t)it->second] = std::move(e);
                 else { byPath_[e.path] = (int)entries_.size(); entries_.push_back(std::move(e)); }
                 statsDirty_ = true; ++gen_; dirty_ = true; st_.done = (int)i + 1;
+                busySec += std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() + 0.0003;
+                if (i >= 20) st_.etaSec = busySec / (double)(i + 1) * (double)(todo.size() - i - 1);
                 if ((i & 63) == 0) recountLocked();
             }
-            ++sinceSave;
-            if (sinceSave >= 250 || std::chrono::steady_clock::now() - lastSave > std::chrono::seconds(30))
-            { learnAll(); saveIndex(); sinceSave = 0; lastSave = std::chrono::steady_clock::now(); }
+            if (std::chrono::steady_clock::now() - lastSave > std::chrono::minutes(2)) { saveIndex(); lastSave = std::chrono::steady_clock::now(); }
             std::this_thread::sleep_for(std::chrono::microseconds(300));
         }
+        { std::lock_guard<std::mutex> l(mx_); st_.learning = true; st_.etaSec = -1.0; }
         learnAll();
         bool d;
         { std::lock_guard<std::mutex> l(mx_); d = dirty_; }
         if (d) saveIndex();
-        std::lock_guard<std::mutex> l(mx_); st_.scanning = false; st_.current.clear(); recountLocked(); ++gen_;
+        std::lock_guard<std::mutex> l(mx_); st_.scanning = false; st_.learning = false; st_.current.clear(); recountLocked(); ++gen_;
     }
-    // sounds whose names say nothing take the class of their named neighbours
+    // sounds whose names say nothing take the class of their named neighbours: only those not voted on yet (all of
+    // them when the named sounds changed a lot), 256 at a time so that searches go on meanwhile
     void learnAll()
     {
-        std::lock_guard<std::mutex> l(mx_);
-        statsLocked();
-        if (labelled_.size() < 24) return;
-        for (auto& e : entries_)
+        size_t named = 0;
         {
-            if (!e.f.ok || e.f.src == csName) continue;
-            const int c = learnLocked(e.f);
-            if (c >= 0) { if (e.f.cls != c || e.f.src != csLearnt) { e.f.cls = (uint8_t)c; e.f.src = csLearnt; dirty_ = true; } }
-            else if (e.f.src == csLearnt) { e.f.cls = (uint8_t)Analyzer::ruleClass(e.f); e.f.src = csRule; dirty_ = true; }
+            std::lock_guard<std::mutex> l(mx_);
+            statsLocked();
+            named = namedAll_;
+            if (labelled_.size() < 24) return;
+            if (named > learntWith_ + learntWith_ / 5 || named + named / 5 < learntWith_)   // 20 % more or fewer: all again
+                for (auto& e : entries_) e.learnt = false;
+            learntWith_ = named;
         }
-        ++gen_;
+        for (size_t from = 0; running_.load();)
+        {
+            std::lock_guard<std::mutex> l(mx_);
+            if (from >= entries_.size()) break;
+            statsLocked();
+            int n = 0;
+            for (; from < entries_.size() && n < 256; ++from)
+            {
+                Entry& e = entries_[from];
+                if (!e.f.ok || e.f.src == csName || e.learnt) continue;
+                ++n; e.learnt = true;
+                const int c = learnLocked(e.f);
+                if (c >= 0) { if (e.f.cls != c || e.f.src != csLearnt) { e.f.cls = (uint8_t)c; e.f.src = csLearnt; dirty_ = true; } }
+                else if (e.f.src == csLearnt) { e.f.cls = (uint8_t)Analyzer::ruleClass(e.f); e.f.src = csRule; dirty_ = true; }
+            }
+            ++gen_;
+        }
     }
 
     // ---- files
@@ -1055,7 +1080,7 @@ private:
             {
                 const uint16_t len = (uint16_t)std::min<size_t>(e.path.size(), 65535);
                 put(&len, 2); put(e.path.data(), len); put(&e.size, 8); put(&e.mtime, 8);
-                const uint8_t m[4] = {e.f.cls, e.f.src, e.f.ok, 0}; put(m, 4);
+                const uint8_t m[4] = {e.f.cls, e.f.src, e.f.ok, (uint8_t)(e.learnt ? 1 : 0)}; put(m, 4);
                 put(&e.f.dur, 4); put(e.f.v, sizeof(float) * kDim);
             }
         }
@@ -1085,13 +1110,15 @@ private:
             if (p + need > d.size()) break;
             Entry e; e.path.assign((const char*)&d[p], len); p += len;
             std::memcpy(&e.size, &d[p], 8); p += 8; std::memcpy(&e.mtime, &d[p], 8); p += 8;
-            e.f.cls = d[p]; e.f.src = d[p + 1]; e.f.ok = d[p + 2]; p += 4;
+            e.f.cls = d[p]; e.f.src = d[p + 1]; e.f.ok = d[p + 2]; e.learnt = (d[p + 3] & 1) != 0; p += 4;
             std::memcpy(&e.f.dur, &d[p], 4); p += 4; std::memcpy(e.f.v, &d[p], sizeof(float) * kDim); p += sizeof(float) * kDim;
             if (ver != kFeatVer) e.mtime = -1;   // older analysis: analysed again by the next pass (kept meanwhile)
             if (e.f.cls >= kNumCls) e.f.cls = cOther;
             entries_.push_back(std::move(e));
         }
         reindexLocked(); statsDirty_ = true; recountLocked();
+        for (const auto& e : entries_) if (e.f.ok && e.f.src == csName) ++learntWith_;   // the votes saved were made with these
+        ++gen_;
     }
 };
 

@@ -46,7 +46,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 2993, "2993 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 2994, "2994 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -1312,6 +1312,8 @@ int main()
         const std::string addMsg = lib.addSource("/tmp/mpctakt_simlib");
         for (int k = 0; k < 400 && !(lib.idleForTest() && lib.sizeForTest() >= 30); ++k) std::this_thread::sleep_for(std::chrono::milliseconds(20));
         CHECK(lib.sizeForTest() == 30, "0.44: the library analyses the folder (%d sounds; %s)", (int)lib.sizeForTest(), addMsg.c_str());
+        { std::this_thread::sleep_for(std::chrono::milliseconds(1700)); std::string info; r.p.formatValue(r.idx("siminfo"), 0.0f, info);
+          CHECK(r.p.get(r.idx("simprog")) == 0.0f && info.find("30 sounds") != std::string::npos, "0.44.2: analysis over: bar hidden, '%s'", info.c_str()); }
         CHECK(lib.addSource("/tmp/mpctakt_simlib/named").find("already in") == 0, "0.44: a folder inside one of the library is refused");
         { const auto so = lib.sources(); CHECK(so.size() == 1 && so[0].folders == 4 && so[0].count == 30, "0.44.1: every subfolder is analysed (4 subfolders, 3 levels: %d sounds, %d subfolders)", so.empty() ? 0 : so[0].count, so.empty() ? 0 : so[0].folders); }
         // pad 1 gets a named kick; its list: kicks (Same Type on)

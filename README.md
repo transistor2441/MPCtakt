@@ -3,7 +3,7 @@
 16-pad drum sampler for the Akai MPC standalone (made on an MPC Live III), by transistor2441. VST2 built with the
 MPC Plugin Builder SDK 1.2.
 
-**Status: prototype 0.44.1** (December 2026). It plays and is tested on the MPC every version; see the history below
+**Status: prototype 0.44.2** (December 2026). It plays and is tested on the MPC every version; see the history below
 and `docs/WISHLIST.md` for what is waiting for a test on the machine.
 
 ## What it does
@@ -66,6 +66,17 @@ g++ -std=c++17 -O2 -Isrc tools/genkits.cpp -o genkits && ./genkits <Content fold
 - A soft clipper keeps the output below 0 dBFS; it is a safety net, not a limiter.
 
 # History
+
+## 0.44.2
+- SIMILAR, big libraries: a **progress bar** under the list (an empty track while the files are listed, then the share
+  analysed) and a status line with the **time left** ("Analysing 12 034 / 98 211 (12 %) - about 34 min left"), the
+  pause while the transport runs, and the sorting of types at the end.
+- Lighter for tens of thousands of files: the index is read by the analysis thread (the plugin no longer waits for
+  it), written every 2 minutes and at the end (was every 250 files: the whole index each time); the types of unnamed
+  sounds are voted at the end of a pass only, for the new sounds only, 256 at a time (searches go on meanwhile), with
+  1500 named sounds at most as voters. Measured on a desktop CPU: 20 800 files in 49 s, index 6.7 MB, a search in
+  4 ms, a pass with nothing new in 56 ms.
+- 2994 parameters.
 
 ## 0.44.1
 - SIMILAR: **ADD takes the folder open in BROWSE with all its subfolders** (16 levels). It used to take the selected
