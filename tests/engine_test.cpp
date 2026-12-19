@@ -46,7 +46,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 2934, "2934 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 2952, "2952 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -932,11 +932,11 @@ int main()
         // 0.31: LFO 3, Sync, live display
         cc(4, 49, 127); cc(4, 118, 0);
         CHECK(r.p.get(r.idx("l3spd05")) > 62.0f && r.p.get(r.idx("l1syn05")) < 0.5f, "CC 49 -> LFO 3 Speed, CC 118 -> LFO 1 Sync of pad 5");
-        std::string sp; r.p.formatValue(r.idx("l2spd01"), 20.0f, sp);
-        CHECK(sp == "1 bar", "Sync on: Speed shows L2 Rate (default 1 bar) (%s)", sp.c_str());
-        r.setP("l2rate01", 10.0f); r.p.formatValue(r.idx("l2spd01"), 32.0f, sp);
-        CHECK(sp == "1/8D", "0.39: Sync: L2 Rate 1/8D, dotted (%s)", sp.c_str());
-        r.setP("l2rate01", 3.0f);
+        std::string sp; r.p.formatValue(r.idx("l2spd01"), 16.0f, sp);
+        CHECK(sp == "1 bar", "0.41: Sync: Speed 16 x1 = 1 bar (%s)", sp.c_str());
+        { std::string a, b, c; r.setP("l2mul01", 5.0f); r.p.formatValue(r.idx("l2spd01"), 21.3f, a); r.p.formatValue(r.idx("l2spd01"), 32.0f, b); r.p.formatValue(r.idx("l2spd01"), -48.0f, c);
+          r.setP("l2mul01", 3.0f);
+          CHECK(a == "1/8D" && b == "1/8" && c == "1/8T rev", "0.41: Sync with Mult x4: Speed 21.3 = %s, 32 = %s, -48 = %s", a.c_str(), b.c_str(), c.c_str()); }
         r.setP("l2syn01", 0.0f); r.p.formatValue(r.idx("l2spd01"), 20.0f, sp);
         CHECK(sp.find("0.347 Hz") == 0, "0.40: Sync off: Speed shows Hz (20 -> 0.347 Hz) (%s)", sp.c_str());
         { std::string s63; r.p.formatValue(r.idx("l2spd01"), 63.0f, s63); std::string sm; r.p.formatValue(r.idx("l2spd01"), -1.0f, sm);
@@ -1030,6 +1030,36 @@ int main()
             gi.clear(); press("gengo");
             for (int w = 0; w < 40 && gi.find("1 new") == std::string::npos; ++w) { std::this_thread::sleep_for(std::chrono::milliseconds(100)); r.p.formatValue(r.idx("geninfo"), 0.0f, gi); }
             CHECK(gi.find(": 1 new") != std::string::npos && r.p.get(r.idx("smp03")) != a3 && r.p.get(r.idx("smp04")) == a4, "0.39: Generate renews pad 3 only ('%s')", gi.c_str());
+            {   // 0.41: Keep: New Kit leaves a pad on Keep alone
+                std::string n1a, n2a, n1b, n2b; r.p.formatValue(r.idx("smp01"), r.p.get(r.idx("smp01")), n1a); r.p.formatValue(r.idx("smp02"), r.p.get(r.idx("smp02")), n2a);
+                const std::string dir0 = r.p.sampleFileForTest(1);
+                r.setP("genk01", 1.0f); gi.clear(); press("gennew");
+                for (int w = 0; w < 60 && gi.find("15 new") == std::string::npos; ++w) { std::this_thread::sleep_for(std::chrono::milliseconds(100)); r.p.formatValue(r.idx("geninfo"), 0.0f, gi); }
+                const std::string dir1 = r.p.sampleFileForTest(1), p0 = r.p.sampleFileForTest(0);
+                CHECK(p0.find("/Gen/") != std::string::npos && dir1 != dir0 && gi.find("15 new") != std::string::npos && r.p.sampleFileForTest(0) == p0, "0.41: New Kit keeps pad 1 (Keep): '%s', pad 2 %s -> %s", gi.c_str(), dir0.c_str(), dir1.c_str());
+                r.setP("genk01", 0.0f);
+            }
+            {   // 0.41: page GEN takes the pads (Change / Keep); page MUTE: tap = mute, hold = solo
+                { std::vector<mpc::MidiEvent> offs; for (int k = 0; k < 16; ++k) offs.push_back(noteOff(k)); r.run(64, offs); r.run(44100 * 4); }
+                std::string o; r.p.formatValue(r.idx("probeg"), 0.0f, o); std::this_thread::sleep_for(std::chrono::milliseconds(150));
+                r.clear(); r.run(4410, { noteOn(2, 120) });
+                const bool silent = r.peak(0, 4410) < 1e-4; std::this_thread::sleep_for(std::chrono::milliseconds(150));
+                const bool kept = r.p.get(r.idx("genk03")) >= 0.5f;
+                r.p.formatValue(r.idx("probemu"), 0.0f, o); std::this_thread::sleep_for(std::chrono::milliseconds(150));
+                r.clear(); r.run(2205, { noteOn(4, 120) }); r.run(2205, { noteOff(4) }); std::this_thread::sleep_for(std::chrono::milliseconds(150));
+                const bool muted = r.p.get(r.idx("mute05")) >= 0.5f;
+                r.p.formatValue(r.idx("probemu"), 0.0f, o);
+                r.clear(); r.run(2205, { noteOn(5, 120) }); r.run(22050); r.run(2205, { noteOff(5) }); std::this_thread::sleep_for(std::chrono::milliseconds(150));
+                const bool solo = r.p.get(r.idx("solo06")) >= 0.5f && r.p.get(r.idx("mute06")) < 0.5f;
+                r.p.formatValue(r.idx("probeo"), 0.0f, o); std::this_thread::sleep_for(std::chrono::milliseconds(150));
+                r.clear(); r.run(4410, { noteOn(0, 120) }); const bool plays = r.peak(0, 4410) > 1e-3;
+                CHECK(silent && kept && muted && solo && plays, "0.41: GEN pad -> Keep %d (silent %d); MUTE tap -> mute %d, hold -> solo %d; other page plays %d", kept, silent, muted, solo, plays);
+                r.setP("genk03", 0.0f); r.setP("mute05", 0.0f); r.setP("solo06", 0.0f);
+            }
+            {   // 0.41: Dly Time is one knob: ms (Free) or a note value (Sync)
+                std::string a, b; r.setP("dlysync", 1.0f); r.p.formatValue(r.idx("dlyms"), 219.0f, a); r.setP("dlysync", 0.0f); r.p.formatValue(r.idx("dlyms"), 219.0f, b); r.setP("dlysync", 1.0f);
+                CHECK(a == "1/8D" && (b.empty() || b.find("219") == 0), "0.41: Dly Time 219: Sync %s, Free '%s' (ms)", a.c_str(), b.c_str());
+            }
             {   // kits keep generated samples as paths relative to the samples folder, and load them back
                 const float g1 = r.p.get(r.idx("smp01"));
                 std::string n1; r.p.formatValue(r.idx("smp01"), g1, n1);
@@ -1087,7 +1117,7 @@ int main()
         CHECK(dOk, "the 5 drive characters (Soft, Tape, Tube, Fold, Clip) sound and stay finite");
         r.setP("fdrv02", 0.0f);
         // delay: a short hit, then echoes after the hit has ended
-        r.setP("sus02", 0.0f); r.setP("dec02", 30.0f); r.setP("sdly02", 100.0f); r.setP("dlytime", 8.0f); r.setP("dlyfb", 50.0f);
+        r.setP("sus02", 0.0f); r.setP("dec02", 30.0f); r.setP("sdly02", 100.0f); r.setP("dlyms", (float)(10.0 * std::pow(200.0, 8.0 / 12.0))); r.setP("dlyfb", 50.0f);
         r.clear(); r.run(44100 * 2, { noteOn(1, 127) });
         const double echo = rmsR(r, 21800, 24500);   // 1/4 at 120 BPM = 0.5 s
         r.setP("sdly02", 0.0f); r.clear(); r.run(44100 * 14);

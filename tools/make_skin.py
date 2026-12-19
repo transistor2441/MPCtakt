@@ -127,11 +127,14 @@ def entry(name, wtype, data, rect):
 
 
 def text_label(name, text, rect, height=24.0, colour="ffbdbdbd"):
-    return entry(name, "Label", {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web",
+    # 0.41: a Text label draws only while its handle is valid: "Data" remapped to Parameter 0 (every plugin has it)
+    e = entry(name, "Label", {"version": 1, "textStyle": {"version": 1, "font": {"version": 1, "name": "Titillium Web",
                                                                                 "style": "Regular", "height": float(height)},
                                                           "colour": colour, "justification": "left verticallyCentred",
                                                           "case": "Original"},
                                 "type": "Text", "handleName": "Data", "text": text}, rect)
+    set_(get(e, "handle remapping"), "map", [P({"key": "Data", "value": "Parameter 0"})])
+    return e
 
 
 def image(name, colour, rect, img="Invalid"):   # 0.37: "" can crash the MPC (SDK 1.2); "Invalid" = no picture
@@ -1040,7 +1043,7 @@ def post032(tui, tabs, prm, done):
                 if get(get(e, "componentData"), "name") == "kit name":
                     set_(get(e, "bounds"), "bounds", "40 470 1200 56")
             comps.append(P(label("edit name", "Value", prm("Edit Name"), rect(40, 530, 1200, 50), 34.0, "ff4ce06a")))
-        if name not in ("WAVE", "AMP ENV", "STRETCH", "FILTER", "EQ", "LFO 1", "LFO 2", "LFO 3", "MIXER", "DELAY", "REVERB", "CHORUS", "SC A", "SC B"):
+        if name not in ("WAVE", "AMP ENV", "STRETCH", "FILTER", "EQ", "LFO 1", "LFO 2", "LFO 3", "MIXER", "DELAY", "REVERB", "CHORUS", "SC A", "SC B", "GEN", "MUTE"):
             comps.append(P(label("probe o", "Value", prm("Probe O"), rect(1180, 2, 90, 30), 22.0, "00000000")))
 
 
@@ -1273,6 +1276,84 @@ def list_pngs(out):
         mk.save(os.path.join(out, "tk_listm_%d.png" % li))
 
 
+GEN_X0, GEN_DX, GEN_Y0, GEN_DY = 540, 185, 34, 124   # 0.41: GEN: the 16 pad cells (small knob + Change / Keep button)
+GEN_PADS = [13, 14, 15, 16, 9, 10, 11, 12, 5, 6, 7, 8, 1, 2, 3, 4]
+
+
+def pre041(tui, tabs, prm, done):
+    """0.41, before the push buttons are made: GEN gets Style, Key, New Kit and Generate beside its 16 type knobs"""
+    def knob_entry(name, ktype, handle, r):
+        return P({"version": 2, "componentData": {"version": 1, "name": name, "type": ktype, "data": {"version": 1, "handleName": "Data"}},
+                  "handle remapping": {"version": 1, "map": [{"key": "Data", "value": handle}]},
+                  "bounds": {"version": 1, "acceptsHWFocus": "Yes", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always",
+                             "boundsType": "Absolute", "bounds": r}})
+    for t in tabs:
+        if get(t, "tabName") != "GEN":
+            continue
+        comps = get(get(t, "componentDefinition"), "componentsData")
+        comps.append(knob_entry("Gen Style", "knobUniMenu", prm("Gen Style"), rect(23, 34, 480, 107)))
+        comps.append(knob_entry("Gen Key", "knobUniMenu", prm("Gen Key"), rect(23, 150, 480, 107)))
+        comps.append(knob_entry("New Kit", "toggle", prm("New Kit"), rect(23, 270, 236, 90)))
+        comps.append(knob_entry("Generate", "toggle", prm("Generate"), rect(267, 270, 236, 90)))
+        done.append("GEN +4")
+
+
+def keep_pngs(out):
+    for on in (False, True):
+        im = Image.new("RGBA", (172, 48), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+        fill = (0xc8, 0x8a, 0x10, 0xff) if on else (0x2a, 0x2a, 0x2e, 0xff)
+        d.rounded_rectangle([1, 1, 170, 46], radius=8, fill=fill, outline=(0xff, 0xc8, 0x50, 0xff) if on else (0x6a, 0x6a, 0x70, 0xff), width=2)
+        txt = "KEEP" if on else "CHANGE"; ft = font(22)
+        tw = d.textlength(txt, font=ft); d.text(((172 - tw) / 2, 11), txt, fill=(0x10, 0x10, 0x10, 0xff) if on else (0xee, 0xee, 0xee, 0xff), font=ft)
+        im.save(os.path.join(out, "tk_keep_on.png" if on else "tk_keep.png"))
+
+
+def post041(tui, tabs, prm, done):
+    """0.41: GEN in one page (pads toggle Change / Keep), MUTE page (pads: tap = mute, long press = solo)"""
+    for t in tabs:
+        name = get(t, "tabName")
+        comps = get(get(t, "componentDefinition"), "componentsData")
+        if name == "GEN":
+            rects = []
+            for e in comps:
+                cd = get(e, "componentData"); nm = get(cd, "name")
+                if nm.startswith("Gen ") and nm[4:].isdigit():
+                    k = int(nm[4:]); i = GEN_PADS.index(k); row, col = divmod(i, 4)
+                    set_(cd, "type", "knobUniMenuS")
+                    set_(get(e, "bounds"), "bounds", rect(GEN_X0 + col * GEN_DX, GEN_Y0 + row * GEN_DY, 172, 66))
+            add = [label("probe g", "Value", prm("Probe G"), rect(1180, 596, 90, 30), 22.0, "00000000"),
+                   label("gen info", "Value", prm("Gen Info"), rect(23, 372, 500, 40), 24.0, "ff4ce06a"),
+                   text_label("gen help 1", "Pads: Change / Keep.", rect(23, 420, 500, 34), 24.0),
+                   text_label("gen help 2", "New Kit and Generate leave Keep alone.", rect(23, 456, 500, 34), 22.0),
+                   text_label("gen help 3", "Then Save Kit (KITS).", rect(23, 492, 500, 34), 22.0)]
+            for i, k in enumerate(GEN_PADS):
+                row, col = divmod(i, 4)
+                add.append(entry("keep %d" % k, "Button", {"version": 2, "onImage": "tk_keep_on.png", "offImage": "tk_keep.png", "buttonId": 1,
+                                                         "numButtonsInGroup": 1, "handleName": prm("Gen Keep %02d" % k), "gestureBehaviour": "Instant"},
+                                 rect(GEN_X0 + col * GEN_DX, GEN_Y0 + row * GEN_DY + 68, 172, 48)))
+            for row in range(4):
+                rects.append("%d %d %d %d" % (GEN_X0 - 8, GEN_Y0 + row * GEN_DY - 4, 4 * GEN_DX - 5, GEN_DY - 2))
+            set_(t, "qlinkBoundsData", rects)
+            comps.extend(P(add))
+            done.append("GEN one page")
+        if name == "MUTE":
+            add = [label("probe mu", "Value", prm("Probe Mu"), rect(1180, 2, 90, 30), 22.0, "00000000")]
+            for e in comps:
+                cd = get(e, "componentData"); nm = get(cd, "name")
+                if nm.startswith("Mute "):
+                    k = int(nm[5:]); i = GEN_PADS.index(k); row, col = divmod(i, 4)
+                    x, y = 23 + col * 310, 40 + row * 146
+                    set_(get(e, "bounds"), "bounds", rect(x, y + 34, 230, 72))
+                    add.append(label("name %d" % k, "Value", prm("Pad Name %02d" % k), rect(x, y, 280, 30), 22.0, "ffffffff"))
+                    add.append(entry("solo %d" % k, "Button", {"version": 2, "onImage": "tk_mx_s_on.png", "offImage": "tk_mx_s.png", "buttonId": 1,
+                                                             "numButtonsInGroup": 1, "handleName": prm("Solo %02d" % k), "gestureBehaviour": "Instant"},
+                                     rect(x + 238, y + 46, 70, 48)))
+            add.append(text_label("mute help", "Pads: tap = mute, hold = solo.", rect(700, 2, 470, 30), 22.0))
+            set_(t, "qlinkBoundsData", ["%d %d %d %d" % (13, 34 + r * 146, 1258, 118) for r in range(4)])
+            comps.extend(P(add))
+            done.append("MUTE page")
+
+
 def post039(tui, tabs, prm, done):
     """0.39: twins in one slot, the sidechain pages' extras, meters, GEN info, lists"""
     def comps_of(t):
@@ -1318,9 +1399,6 @@ def post039(tui, tabs, prm, done):
             r = {"WAVE": rect(1100, 84, 14, MX_METER_H), "FILTER": rect(1130, 26, 14, MX_METER_H), "EQ": rect(1130, 38, 14, MX_METER_H)}[name]
             comps.extend(P([strip("cur meter", "tk_meter.png", METER_FRAMES, prm("Meter Cur"), r)]))
             done.append("%s meter" % name)
-        if name == "GEN":
-            comps.extend(P([label("gen info", "Value", prm("Gen Info"), rect(23, 360, 1238, 44), 26.0, "ff4ce06a")]))
-            done.append("GEN info")
     # 0.40: lists. The MPC's own MenuOverlay comes up empty and cannot be left (0.38). A list of 2..40 choices opens a
     # list overlay of ours: the knob overlay (it works and closes) + a picture of every choice + a marker that follows
     # the value (a film strip on the handle). Longer lists open the knob overlay alone.
@@ -1494,6 +1572,7 @@ def main():
         # 0.28: action buttons are plain push buttons: an image Button (no switch look) whose handle is wrapped in
         # ResetOnGestureEnd (back to off when the finger lifts); the plugin acts on the press (see PushBtn in
         # MPCtakt.cpp). 0.29: red while the finger is down (gestureBehaviour Hold), grey again when it lifts.
+        pre041(tui, tabs, prm, done)
         push_names = ("Load Kit", "Save Kit", "MIDI Learn", "Clear Learn", "Up", "Open", "Load", "Fav", "Clear", "Rename Kit", "Rename Bank", "Guess BPM",
                       "New Kit", "Generate")
         push = {prm(n): n for n in push_names}
@@ -1546,6 +1625,7 @@ def main():
         post032(tui, tabs, prm, done)
         sw_images = post033(tui, tabs, prm, {pp["index"]: pp for pp in params}, done)
         post034(tui, tabs, prm, done)
+        post041(tui, tabs, prm, done)
         post039(tui, tabs, prm, done)
         add_rings(tui, tabs, prm, done)
         with open(tui_path, "w", encoding="utf-8") as f:
@@ -1559,6 +1639,7 @@ def main():
         make_xruler(tmp)
         make_038_pngs(tmp)
         list_pngs(tmp)
+        keep_pngs(tmp)
         for img, (text, w, h, on) in buttons.items():
             button_png(tmp, img, text.upper(), w, h, on)
         fill_qlinks(os.path.join(tmp, "Q-Links.json"), tui, idx)

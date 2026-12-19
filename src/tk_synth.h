@@ -115,6 +115,19 @@ struct Svf
     float hp(float x) { float l, b, h; tick(x, l, b, h); return h; }
 };
 
+// coloured noise: white, pink (Paul Kellet's filter), brown (integrated, leaky)
+struct Noise
+{
+    float b0 = 0, b1 = 0, b2 = 0, br = 0;
+    float tick(Rng& r, int colour)
+    {
+        const float w = r.noise();
+        if (colour == 1) { b0 = 0.99765f * b0 + w * 0.0990460f; b1 = 0.96300f * b1 + w * 0.2965164f; b2 = 0.57000f * b2 + w * 1.0526913f; return (b0 + b1 + b2 + w * 0.1848f) * 0.25f; }
+        if (colour == 2) { br = 0.985f * br + w * 0.15f; return br * 2.2f; }
+        return w;
+    }
+};
+
 // RBJ biquad (EQ bands)
 struct Biquad
 {
@@ -331,6 +344,15 @@ struct Post
     float verb = 0, verbSize = 1.0f, verbDecay = 0.84f, verbDamp = 0.3f; int verbKind = 0;   // 0 room, 1 plate, 2 spring, 3 hall
     float echo = 0, echoSec = 0.3f, echoFb = 0.4f;
     float width = 0;                              // stereo spread of the dry signal (0..1, Haas)
+    // 0.41: style signatures
+    float transient = 0;                          // -1..1: softer / harder attacks (transient shaper)
+    float tape = 0;                               // 0..1: tape saturation (asymmetric, soft) and high loss
+    float wow = 0, wowHz = 0.6f;                  // pitch wobble depth (0..1 = up to 25 cents) and rate
+    float vinyl = 0;                              // crackle and hiss layer level
+    float ring = 0, ringHz = 300;                 // ring modulation mix and frequency
+    float gate = 0;                               // gated reverb: hold time in s (0 = off)
+    float air = 0;                                // dB at 12 kHz (sheen)
+    float monoLow = 0;                            // 1 = sum to mono below ~150 Hz
 };
 
 // draws the generic part of the chain from the style (drive, lo-fi, space), scaled by how much this type takes them
@@ -360,11 +382,61 @@ inline Post stylePost(int st, Rng& r, float driveAmt, float lofiAmt, float space
     }
     p.highDb = (c.bright - 0.5f) * r.range(4.0f, 10.0f);
     p.comp = c.tight * r.range(0.2f, 0.8f);
+    // 0.41: each style's signature, applied to most of its sounds so that a kit sounds of one place and time
+    const float sig = r.range(0.6f, 1.0f);
+    switch (clampStyle(st))
+    {
+        case syTechno:     p.tape = sig * r.range(0.2f, 0.5f); p.lp = p.lp > 0 ? p.lp : r.logr(9000, 15000); p.transient = r.range(0.0f, 0.4f); p.monoLow = 1; break;
+        case syHardtek:    p.drive = std::max(p.drive, 1.0f + driveAmt * r.range(3, 10)); p.driveType = r.chance(0.6f) ? 1 : 2; p.keepDyn = r.range(0.5f, 0.85f);
+                           p.midDb = r.range(2, 6); p.midHz = r.logr(900, 2500); p.monoLow = 1; p.transient = r.range(0.2f, 0.6f); break;
+        case syTrance:     p.air = sig * r.range(2, 6); p.comp = std::max(p.comp, r.range(0.4f, 0.8f)); p.width = std::max(p.width, spaceAmt * r.range(0.2f, 0.6f)); p.transient = r.range(0.1f, 0.4f); break;
+        case syDnb:        p.transient = r.range(0.4f, 1.0f); p.hp = p.hp > 0 ? p.hp : r.logr(30, 60); p.air = r.range(1, 4); p.comp = std::max(p.comp, r.range(0.5f, 0.9f)); break;
+        case syDub:        p.tape = sig * r.range(0.4f, 0.9f); p.wow = sig * r.range(0.2f, 0.7f); p.vinyl = lofiAmt * r.range(0.0f, 0.03f); p.lp = p.lp > 0 ? std::min(p.lp, r.logr(4000, 8000)) : r.logr(4000, 8000); p.transient = r.range(-0.5f, 0.0f); break;
+        case syAmbient:    p.transient = r.range(-1.0f, -0.4f); p.lp = p.lp > 0 ? std::min(p.lp, r.logr(5000, 11000)) : r.logr(5000, 11000); p.width = std::max(p.width, r.range(0.3f, 0.9f)); p.wow = r.range(0.0f, 0.3f);
+                           if (spaceAmt > 0.2f) { p.verb = std::max(p.verb, spaceAmt * r.range(0.3f, 0.6f)); p.verbKind = 3; p.verbDecay = r.range(0.9f, 0.97f); p.verbSize = r.range(1.1f, 1.6f); } break;
+        case syHipHop:     p.vinyl = lofiAmt * r.range(0.01f, 0.05f); p.tape = sig * r.range(0.3f, 0.7f); if (r.chance(0.8f * lofiAmt)) { p.bits = (int)r.range(10, 13); p.down = 1 + r.pick(2); }
+                           p.lp = p.lp > 0 ? std::min(p.lp, r.logr(6000, 11000)) : r.logr(6000, 11000); p.wow = r.range(0.0f, 0.3f); break;
+        case syHouse:      p.tape = sig * r.range(0.1f, 0.4f); p.air = r.range(0, 3); p.transient = r.range(0.0f, 0.3f); break;
+        case syElectro:    if (r.chance(0.4f)) { p.ring = r.range(0.05f, 0.25f); p.ringHz = r.logr(200, 1500); } if (r.chance(0.4f * lofiAmt + 0.1f)) p.bits = (int)r.range(8, 12); p.transient = r.range(0.2f, 0.6f); break;
+        default:           p.drive = std::max(p.drive, 1.0f + driveAmt * r.range(4, 16)); { static const float w[6] = {1, 2, 3, 1, 3, 2}; p.driveType = r.weighted(w, 6); }
+                           if (r.chance(0.5f)) { p.ring = r.range(0.1f, 0.5f); p.ringHz = r.logr(80, 2000); }
+                           if (spaceAmt > 0.3f && r.chance(0.5f)) { p.gate = r.range(0.15f, 0.4f); p.verb = std::max(p.verb, r.range(0.4f, 0.8f)); p.verbKind = 3; p.verbDecay = 0.95f; }
+                           p.vinyl = lofiAmt * r.range(0.0f, 0.02f); break;   // industrial
+    }
     return p;
 }
 
 inline void applyPost(Sound& s, const Post& p, double sr, Rng& r)
 {
+    if (p.wow > 0.001f)
+    {   // 0.41: wow: a slowly moving read position (fractional delay up to ~25 cents)
+        const double depth = p.wow * 0.0015 * sr / (kTwoPi * p.wowHz);
+        auto wob = [&](std::vector<float>& b) {
+            std::vector<float> src(b);
+            for (size_t i = 0; i < b.size(); ++i)
+            {
+                const double d = depth * (1.0 + std::sin(kTwoPi * p.wowHz * i / sr)) + 2.0;
+                const double pos = (double)i - d;
+                if (pos < 0) { b[i] = 0; continue; }
+                const size_t i0 = (size_t)pos; const double f = pos - (double)i0;
+                b[i] = (float)(src[i0] * (1 - f) + (i0 + 1 < src.size() ? src[i0 + 1] : 0.0f) * f);
+            }
+        };
+        wob(s.l); if (!s.r.empty()) wob(s.r);
+    }
+    if (std::fabs(p.transient) > 0.01f)
+    {   // 0.41: transient shaper: fast / slow envelope difference boosts (or softens) the attacks
+        const float fa = (float)std::exp(-1.0 / (0.0007 * sr)), sa = (float)std::exp(-1.0 / (0.02 * sr));
+        float ef = 0, es = 0;
+        for (size_t i = 0; i < s.l.size(); ++i)
+        {
+            const float a = std::fabs(s.l[i]) + (s.r.empty() ? 0.0f : std::fabs(s.r[i]));
+            ef = a > ef ? a : fa * ef + (1 - fa) * a;
+            es = sa * es + (1 - sa) * a;
+            const float g = std::min(4.0f, std::max(0.25f, std::pow((ef + 1e-5f) / (es + 1e-5f), p.transient * 0.6f)));
+            s.l[i] *= g; if (!s.r.empty()) s.r[i] *= g;
+        }
+    }
     const bool st = !s.r.empty();
     std::vector<float>* ch[2] = {&s.l, st ? &s.r : nullptr};
     for (int c = 0; c < (st ? 2 : 1); ++c)
@@ -400,6 +472,47 @@ inline void applyPost(Sound& s, const Post& p, double sr, Rng& r)
             if (q > 0) x = std::round(x * q) / q;
             if (p.lp > 0) x = lp.lp(x);
             v = x;
+        }
+        if (p.tape > 0.01f)
+        {   // 0.41: tape: soft asymmetric saturation, then a gentle high loss
+            Svf hl; hl.set(16000.0 - 9000.0 * p.tape, 0.6, sr);
+            const float g = 1.0f + 3.0f * p.tape;
+            for (float& v : b) { const float y = v * g; v = hl.lp((y >= 0 ? std::tanh(y) : std::tanh(0.8f * y) / 0.8f) / std::tanh(g) * 1.0f); }
+        }
+        if (p.ring > 0.01f)
+        {
+            double ph = 0;
+            for (float& v : b) { ph += p.ringHz / sr; v = v * (1 - p.ring) + v * p.ring * 2.0f * (float)std::sin(kTwoPi * ph); }
+        }
+        if (p.air != 0)
+        {
+            Biquad a; a.shelf(12000, p.air, sr, true);
+            for (float& v : b) v = a.tick(v);
+        }
+    }
+    if (p.monoLow > 0.5f && st)
+    {   // 0.41: the low end in mono (club systems)
+        Svf ll, lr; ll.set(150, 0.7, sr); lr.set(150, 0.7, sr);
+        for (size_t i = 0; i < s.l.size(); ++i)
+        {
+            const float lo1 = ll.lp(s.l[i]), lo2 = lr.lp(s.r[i]), m = 0.5f * (lo1 + lo2);
+            s.l[i] += m - lo1; s.r[i] += m - lo2;
+        }
+    }
+    if (p.vinyl > 0.0005f)
+    {   // 0.41: vinyl: hiss and random crackles over the whole sound
+        ensureStereo(s);
+        Svf hs; hs.set(5000, 0.7, sr);
+        float pk = 1e-6f; for (float v : s.l) pk = std::max(pk, std::fabs(v));
+        float env = 0; const float rel = (float)std::exp(-1.0 / (0.15 * sr));
+        for (size_t i = 0; i < s.l.size(); ++i)
+        {   // follows the sound (no endless hiss after it)
+            const float a = std::fabs(s.l[i]) / pk;
+            env = a > env ? a : rel * env;
+            float v = hs.hp(r.noise()) * 0.15f;
+            if (r.chance(0.0004f)) v += r.noise() * 3.0f;
+            v *= std::min(1.0f, env * 3.0f) * pk;
+            s.l[i] += p.vinyl * v; s.r[i] += p.vinyl * (r.chance(0.5f) ? v : -v);
         }
     }
     if (p.comp > 0.01f)
@@ -452,6 +565,7 @@ inline void applyPost(Sound& s, const Post& p, double sr, Rng& r)
             float in = pre.hp(0.5f * (s.l[i] + s.r[i]));
             if (p.verbKind == 2) in = sp1.bp(in) * 1.5f + sp2.bp(in) + in * 0.3f;   // spring: boingy band-passed input
             float wl, wr; v.tick(in, wl, wr);
+            if (p.gate > 0.01f) { const double t = i / sr; const float gg = t < p.gate ? 1.0f : (float)std::max(0.0, 1.0 - (t - p.gate) / 0.03); wl *= gg; wr *= gg; }
             s.l[i] += p.verb * wl * 3.0f; s.r[i] += p.verb * wr * 3.0f;
         }
     }
@@ -475,7 +589,7 @@ inline Sound render(int t, int style, uint32_t seed, double sr, int root, double
     if (bpm < 40.0 || bpm > 300.0) bpm = styleBpm(style);
     Sound s = renderRaw(t, style, r, sr, root, bpm);
     // longest sample per type (reverb and echo tails cut with a fade): pads stay playable and light
-    static const float cap[kNumTypes] = {0, 2.0f, 1.8f, 1.8f, 0.6f, 1.8f, 1.5f, 2.0f, 2.5f, 1.5f, 8.0f, 6.0f, 3.0f, 10.0f, 10.0f, 5.0f, 5.0f, 4.0f, 10.0f};
+    static const float cap[kNumTypes] = {0, 2.0f, 1.8f, 1.8f, 0.4f, 1.8f, 1.5f, 2.0f, 2.5f, 1.5f, 8.0f, 6.0f, 3.0f, 10.0f, 10.0f, 5.0f, 5.0f, 4.0f, 10.0f};
     const float mx = t > 0 && t < kNumTypes ? cap[t] * (t == stKick && s.name == "Kick 808" ? 1.5f : 1.0f) : 10.0f;
     const size_t m = (size_t)(mx * sr);
     if (t != stRumble && s.l.size() > m)

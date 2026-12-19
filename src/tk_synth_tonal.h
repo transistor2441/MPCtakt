@@ -41,14 +41,22 @@ inline Sound bass(int st, Rng& r, double sr, int root, bool longOne, double bpm)
         case baFold: wave = r.pick(3); drive = r.range(3, 12); dType = r.chance(0.6f) ? 2 : 5; cut0 = r.logr(300, 1500); cutEnv = r.logr(500, 4000); res = r.range(1.0f, 3.0f); sub = r.range(0.3f, 0.8f); break;
         default: wave = r.pick(2) ? 0 : 1; attack = r.logr(0.2f, 1.0f); cut0 = r.logr(200, 800); cutEnv = 0; det = r.range(0.001f, 0.006f); break;
     }
+    // 0.41: filter slope / type (12 dB, 24 dB, band-pass), grit noise, sub one or two octaves down, drive before or after
+    // the filter, a pitch "blip" at the start, filter key tracking
+    static const float fw[3] = {3, 3, 1};
+    const int ftype = r.weighted(fw, 3);
+    const float grit = a == baReese || a == baFold ? r.range(0.0f, 0.15f) : (r.chance(0.2f) ? r.range(0.0f, 0.08f) : 0.0f);
+    const double subDiv = r.chance(0.25f) ? 0.25 : 0.5;
+    const bool preDrive = r.chance(0.4f);
+    const float blip = r.chance(0.35f) ? r.range(2.0f, 12.0f) : 0.0f, blipT = r.logr(0.004f, 0.03f);
     const int n = (int)(sr * (dur + 0.12f));
     Sound s = mono(n);
-    Osc o1, o2, o3, os; Svf f; double pm = 0;
+    Osc o1, o2, o3, os; Svf f, f2; double pm = 0; Noise gn;
     const float lfoHz = r.logr(0.1f, 0.7f);
     for (int i = 0; i < n; ++i)
     {
         const double t = i / sr;
-        const double fr = hz * std::pow(2.0, glide * std::min(1.0, t / std::max(0.05, dur * 0.4)) / 12.0);
+        const double fr = hz * std::pow(2.0, (glide * std::min(1.0, t / std::max(0.05, dur * 0.4)) + blip * dec(t, blipT)) / 12.0);
         float v;
         if (fmIdx > 0) { pm += fr * fmRatio / sr; v = (float)std::sin(kTwoPi * o1.ph + fmIdx * dec(t, decF) * std::sin(kTwoPi * pm)); o1.ph += fr / sr; o1.ph -= std::floor(o1.ph); }
         else
@@ -56,14 +64,16 @@ inline Sound bass(int st, Rng& r, double sr, int root, bool longOne, double bpm)
             v = o1.tick(wave, fr, sr, pw);
             if (det > 0) { v = 0.55f * (v + o2.tick(wave, fr * (1 + det * (1 + 0.5 * std::sin(kTwoPi * lfoHz * t))), sr, pw)); v += 0.3f * o3.tick(wave, fr * (1 - det * 0.7), sr, pw); }
         }
+        if (grit > 0) v += grit * gn.tick(r, 1);
+        if (preDrive && drive > 1.0f) v = shape(v, dType, drive);
         if (wave >= 2 || det > 0)
         {
-            if ((i & 7) == 0) f.set(cut0 + cutEnv * dec(t, decF), res, sr);
-            v = f.lp(v);
+            if ((i & 7) == 0) { const double c0 = cut0 + cutEnv * dec(t, decF); f.set(c0, res, sr); f2.set(c0, 0.7, sr); }
+            v = ftype == 2 ? f.bp(v) * 1.6f : ftype == 1 ? f2.lp(f.lp(v)) : f.lp(v);
         }
         else if (cutEnv == 0 && cut0 < 3000 && a != ba808) { if ((i & 7) == 0) f.set(cut0 * 4, 0.7, sr); v = f.lp(v); }
-        if (sub > 0) v += sub * os.tick(0, fr * (a == baOffbeat || a == baAcid ? 0.5 : 1.0), sr);
-        v = shape(v, dType, drive);
+        if (sub > 0) v += sub * os.tick(0, fr * (a == baOffbeat || a == baAcid ? subDiv : subDiv * 2.0), sr);
+        if (!preDrive) v = shape(v, dType, drive);
         const float relT = longOne ? 0.08f : 0.02f;
         const float env = att(t, attack) * (float)std::min(1.0, std::max(0.0, (dur - t) / relT)) * (longOne ? (a == ba808 ? dec(t, dur * 0.7, 1.2) : 1.0f) : dec(t, dur * 0.8, 1.5));
         s.l[(size_t)i] = v * env;
@@ -112,7 +122,11 @@ inline Sound tonal(int st, Rng& r, double sr, int root, int kind, double bpm)   
     if (kind == 1) { wk[taPadWarm] *= 0.1f; wk[taStrings] *= 0.2f; wk[taTechStab] += 1.5f; }
     const int a = r.weighted(wk, kNumTonalArch);
     const Character c = character(st);
-    const std::vector<int> ch = voicing(st, r);
+    std::vector<int> ch = voicing(st, r);
+    // 0.41: inversions, open voicings and octave doubling
+    if (r.chance(0.4f)) { const int inv = 1 + r.pick((int)ch.size() - 1); for (int i = 0; i < inv; ++i) ch[(size_t)i] += 12; }
+    if (r.chance(0.3f) && ch.size() > 2) ch[1] += 12;
+    if (r.chance(0.3f)) ch.push_back(ch[0] - 12);
     const double base = noteHz(root + 12 + (kind == 2 ? r.pick(2) * 12 : 12 + (r.chance(0.3f) ? 12 : 0)));
     const double beat = 60.0 / bpm;
     float dur = kind == 1 ? (float)(beat * r.range(0.15f, 0.6f)) : kind == 2 ? (float)(beat * (double)(std::vector<int>{4, 8, 8, 16}[(size_t)r.pick(4)])) : (float)(beat * r.range(1.0f, 4.0f));
@@ -134,6 +148,8 @@ inline Sound tonal(int st, Rng& r, double sr, int root, int kind, double bpm)   
         default: fmIdx = r.range(3.0f, 12.0f); fmRatio = r.range(1.1f, 4.7f); cut0 = r.logr(1500, 8000); drive = r.range(1.5f, 6); dType = r.pick(3); break;
     }
     if (kind == 2) { cutEnv = 0; }
+    if (voices > 1 && r.chance(0.5f)) voices = std::max(1, voices + r.pick(3) - 1);   // 0.41: unison varies
+    if (r.chance(0.3f)) res = std::max(res, r.range(1.5f, 4.0f));
     const float relT = kind == 2 ? r.logr(0.5f, 2.0f) : kind == 1 ? 0.03f : r.logr(0.08f, 0.4f);
     const int n = (int)(sr * (dur + relT + 0.05f));
     Sound s = mono(n); s.r.assign((size_t)n, 0.0f);

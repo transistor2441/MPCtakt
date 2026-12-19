@@ -302,7 +302,10 @@ constexpr int kScHead0 = kScLamp0 + 2;                         // 2: play head o
 constexpr int kRevType = kScHead0 + 2;                         // Room, Hall, Plate, Spring, Shimmer
 constexpr int kXColX0 = kRevType + 1;                          // columns 90..95 of the effect pictures
 constexpr int kXCols = 96;
-constexpr int kNumParams = kXColX0 + (kXCols - 90);
+constexpr int kProbeG = kXColX0 + (kXCols - 90);                // 0.41: page GEN shown (pads toggle Change / Keep)
+constexpr int kProbeMu = kProbeG + 1;                             // 0.41: page MUTE shown (pads mute, long press solo)
+constexpr int kGenKeep0 = kProbeMu + 1;                           // 0.41: Gen Keep 01..16 (Change / Keep)
+constexpr int kNumParams = kGenKeep0 + 16;
 const char* const kLfoRateNames[] = { "8 bars", "4 bars", "2 bars", "1 bar", "1/2D", "1/2", "1/2T", "1/4D", "1/4", "1/4T",
                                       "1/8D", "1/8", "1/8T", "1/16D", "1/16", "1/16T", "1/32", "1/32T", "1/64" };
 const double kLfoRateBars[] = { 8, 4, 2, 1, 0.75, 0.5, 1.0 / 3, 0.375, 0.25, 1.0 / 6, 0.1875, 0.125, 1.0 / 12, 0.09375, 0.0625,
@@ -645,7 +648,7 @@ public:
             { mpc::Param q = mpc::boolParam("renkit", "Rename Kit", false); q.automatable = false; addParam(q); }
             { mpc::Param q = mpc::boolParam("renbank", "Rename Bank", false); q.automatable = false; addParam(q); }
             disp(mpc::intParam("editname", "Edit Name", 0, 100000, 0));
-            addParam(mpc::choiceParam("dlytime", "Dly Time", {"1/32", "1/16T", "1/16", "1/8T", "1/16D", "1/8", "1/4T", "1/8D", "1/4", "1/4D", "1/2", "1/2D", "1 bar"}, 7));
+            addParam(mpc::choiceParam("dlytime", "Dly Div", {"1/32", "1/16T", "1/16", "1/8T", "1/16D", "1/8", "1/4T", "1/8D", "1/4", "1/4D", "1/2", "1/2D", "1 bar"}, 7));   // 0.41: kept in step with Dly Time (kits, older projects)
             addParam(mpc::floatParam("dlyfb", "Dly Fdbk", 0.0f, 95.0f, 40.0f, "%", 0));
             addParam(mpc::choiceParam("dlyping", "Dly Ping", {"Off", "On"}, 1));
             addParam(mpc::floatParam("dlywidth", "Dly Width", 0.0f, 100.0f, 100.0f, "%", 0));
@@ -683,7 +686,7 @@ public:
             disp(mpc::intParam("tsregion", "TS Region", 0, 100000, 0));
             disp(mpc::intParam("xinfo", "FX Info", 0, 100000, 0));
             addParam(mpc::choiceParam("dlysync", "Dly Sync", {"Free", "Sync"}, 1));
-            { mpc::Param q = mpc::floatParam("dlyms", "Dly Ms", 1.0f, 2000.0f, 250.0f, "ms", 0); q.logarithmic = true; addParam(q); }
+            { mpc::Param q = mpc::floatParam("dlyms", "Dly Time", 10.0f, 2000.0f, 219.0f, "ms", 0); q.logarithmic = true; addParam(q); }   // 0.41: the one Dly Time knob: ms (Free) or a note value (Sync)
             disp(mpc::intParam("xruler", "X Ruler", 0, kNumRulers - 1, 0));
             addParam(mpc::choiceParam("kitfx", "Kit FX", {"Off", "On"}, 1));
             addParam(mpc::intParam("fxpad", "FX LFO Pad", 1, 16, 1));
@@ -741,6 +744,9 @@ public:
             disp(mpc::floatParam("scheada", "H SC A", 0.0f, 1.0f, 0.0f, "", 3)); disp(mpc::floatParam("scheadb", "H SC B", 0.0f, 1.0f, 0.0f, "", 3));
             addParam(mpc::choiceParam("revtype", "Rev Type", {"Room", "Hall", "Plate", "Spring", "Shimmer"}, 1));
             for (int c = 90; c < kXCols; ++c) { char id[16], nm[16]; std::snprintf(id, sizeof id, "xc%02d", c); std::snprintf(nm, sizeof nm, "XC%02d", c); disp(mpc::intParam(id, nm, 0, kGFrames - 1, 0)); }
+            disp(mpc::intParam("probeg", "Probe G", 0, 1, 0));    // 0.41
+            disp(mpc::intParam("probemu", "Probe Mu", 0, 1, 0));
+            for (int k = 0; k < kInst; ++k) { char id[16], nm[24]; std::snprintf(id, sizeof id, "genk%02d", k + 1); std::snprintf(nm, sizeof nm, "Gen Keep %02d", k + 1); addParam(mpc::choiceParam(id, nm, {"Change", "Keep"}, 0)); }
             for (bool& a : touchArmed_) a = true;
             for (auto& m : ccMap_) m.store(kNoParam);
         }
@@ -905,6 +911,11 @@ public:
 
     bool formatValue(int index, float plain, std::string& out) override
     {
+        if (index == kDlyMs && get(kDlySync) >= 0.5f)   // 0.41: Dly Time in Sync shows its note value
+        {
+            static const char* nm[13] = {"1/32", "1/16T", "1/16", "1/8T", "1/16D", "1/8", "1/4T", "1/8D", "1/4", "1/4D", "1/2", "1/2D", "1 bar"};
+            out = nm[dlyDivOf(plain)]; return true;
+        }
         if (index == kProbeF || index == kProbeQ || (index >= kProbeL0 && index < kProbeL0 + kNumLfo))
         {
             page_.store(index == kProbeF ? pgFilter : index == kProbeQ ? pgEq : pgLfo1 + (index - kProbeL0), std::memory_order_release);
@@ -926,6 +937,12 @@ public:
         if (index == kGenInfo) { std::lock_guard<std::mutex> l(kitMx_); out = genInfo_.empty() ? std::string("New Kit or Generate") : genInfo_; return true; }
         if (index == kXInfo) { std::lock_guard<std::mutex> l(kitMx_); out = xInfo_; return true; }
         if (index == kMidiOutState) { std::lock_guard<std::mutex> l(kitMx_); out = midiOutShown_.empty() ? std::string("off") : midiOutShown_; return true; }
+        if (index == kProbeG || index == kProbeMu)   // 0.41: GEN / MUTE shown: the pads act on the page (see padMode_)
+        {
+            page_.store(index == kProbeG ? pgGen : pgMute, std::memory_order_release);
+            probeFetchMs_.store(nowMs(), std::memory_order_release);
+            out = " "; return true;
+        }
         if (index == kProbeO || index == kProbeM)   // 0.32: which page is shown (the MPC asks these texts when a page opens)
         {
             page_.store(index == kProbeM ? pgMixer : pgOther, std::memory_order_release);
@@ -1197,6 +1214,7 @@ public:
             handleMidi(ev, takeLive(ev));
         }
         if (cursor < n) render(outL, outR, cursor, n);
+        samplesDone_ += (uint64_t)n;   // 0.41: running sample clock (MUTE page long press)
         fxStage(outL, outR, std::min(n, kMaxBlock));
 
         renderPreview(outL, outR, n);
@@ -1317,7 +1335,7 @@ private:
         {
             case lfWave:  return mpc::choiceParam(pid, pnm, {"Tri", "Sine", "Square", "Saw", "Exp", "Ramp", "Random"}, 0);
             case lfSpeed: return mpc::floatParam(pid, pnm, -64.0f, 63.0f, 16.0f, "", 1);
-            case lfMult:  return mpc::choiceParam(pid, pnm, {"1", "2", "4", "8", "16", "32", "64", "128", "256", "512", "1k", "2k"}, 3);
+            case lfMult:  return mpc::choiceParam(pid, pnm, {"x1/8", "x1/4", "x1/2", "x1", "x2", "x4", "x8", "x16", "x32", "x64", "x128", "x256"}, 3);   // 0.41: a multiplier of the speed (x1 = the old 8)
             case lfDepth: return mpc::floatParam(pid, pnm, -64.0f, 63.0f, 0.0f, "", 1);
             case lfDest:  return mpc::choiceParam(pid, pnm, {"Off", "Pitch", "Level", "Pan", "Cutoff", "Reso", "Drive", "Start",
                                                              "EQ1 Gain", "EQ2 Gain", "EQ3 Gain", "EQ4 Gain", "EQ1 Freq", "EQ2 Freq",
@@ -2236,6 +2254,12 @@ private:
             setPlain(idx, (float)v->n);
             if (notify) notifyHostParameterChanged(idx);
         }
+        // 0.41: one Dly Time knob. A kit in Sync takes its note value from Dly Div (older kits and genkits write only that)
+        if (get(kDlySync) >= 0.5f && fx->get("dlytime"))
+        {
+            const int d = (int)std::lround(get(kDlyTime));
+            if (dlyDivOf(get(kDlyMs)) != d) { setPlain(kDlyMs, dlyMsOfDiv(d)); if (notify) notifyHostParameterChanged(kDlyMs); }
+        }
     }
     // the 16 instruments of a kit (kit file or imported MPC program): samples read first, then all switched (0.27)
     KitState applyKit(const tk::Json* ins, const std::string& file, int prog)
@@ -2479,6 +2503,7 @@ private:
             t += i + 1 < kInst ? " },\n" : " }\n";
         }
         t += "  ],\n  \"effects\": {";   // 0.36
+        if (get(kDlySync) >= 0.5f) setPlain(kDlyTime, (float)dlyDivOf(get(kDlyMs)));   // 0.41: Dly Div follows the knob
         { bool first = true; for (int idx : kitFxParams()) { t += (first ? " \"" : ", \"") + param(idx).id + "\": " + tk::jsonNum(get(idx)); first = false; } }
         t += " }\n}\n";
         if (!tk::writeFile(dir + "/" + file, t)) { setKitState(ksWriteErr, prog); return ksWriteErr; }
@@ -2492,6 +2517,12 @@ private:
     const float* busForTest(int b) const { return busL_[b]; }
     unsigned scQueuedForTest() const { return scQWrite_.load(); }
     std::string scCcUseForTest(int g, int ch, int num) const { return scCcUse(g, ch, num); }
+    std::string sampleFileForTest(int pad) const
+    {
+        std::lock_guard<std::mutex> l(const_cast<std::mutex&>(filesMx_));
+        const int k = (int)std::lround(get(pidx(pSample, pad)));
+        return (k >= 1 && k <= (int)files_.size()) ? files_[(size_t)k - 1] : std::string();
+    }
     void browseForTest(const std::string& d) { std::lock_guard<std::mutex> l(stateMutex_); brwRead(d); brwShow(true); }
     void setKitsDirForTest(const std::string& d) { std::lock_guard<std::mutex> l(stateMutex_); kitsDir_ = d; kitNamesBank_ = -1; }
   private:
@@ -3075,7 +3106,7 @@ private:
                 if (fb <= 0.0) { ++n; break; }
             }
             static const char* nm[13] = {"1/32", "1/16T", "1/16", "1/8T", "1/16D", "1/8", "1/4T", "1/8D", "1/4", "1/4D", "1/2", "1/2D", "1 bar"};
-            const int ti = std::min(std::max((int)std::lround(get(kDlyTime)), 0), 12);
+            const int ti = dlyDivOf(get(kDlyMs));
             if (sync)
                 std::snprintf(info, sizeof info, "%s = %.0f ms at %.1f BPM   %d echoes over 2 bars%s", nm[ti], sec * 1000.0, bpm, n, get(kDlyPing) >= 0.5f ? "   ping-pong" : "");
             else
@@ -3742,6 +3773,11 @@ private:
             {   // Pad Load (0.21): this hit loads the selected file into the pad (silent); the next hits play it
                 padLoadHit_.store(k, std::memory_order_release); pendingPad_.store(k | bits, std::memory_order_release);
             }
+            else if (k >= 0 && k < kInst && padMode_.load(std::memory_order_acquire) != 0 && (bits || (playing && padsAtZero && zero && !onTick)))
+            {   // 0.41: page GEN: the pad toggles Change / Keep; page MUTE: the press is timed (short = mute, long = solo), silent
+                if (padMode_.load(std::memory_order_relaxed) == 1) genToggle_.fetch_xor(1u << k, std::memory_order_acq_rel);
+                else { mutePressAt_[k] = samplesDone_ + (uint64_t)e.sampleOffset; mutePressed_ |= 1u << k; }
+            }
             else if (k >= 0 && k < kInst) { trigger(k, e.velocity()); pendingPad_.store(k | bits, std::memory_order_release); }
             else if (k >= 24 && k < 24 + kInst && get(kSelNotes) >= 0.5f)
             {
@@ -3784,6 +3820,13 @@ private:
         else if (e.isNoteOff())
         {
             const int k = e.note() - base_;
+            if (k >= 0 && k < kInst && (mutePressed_ & (1u << k)))
+            {   // 0.41: page MUTE: released after 400 ms or more = solo, before = mute
+                mutePressed_ &= ~(1u << k);
+                const double held = (double)(samplesDone_ + (uint64_t)e.sampleOffset - mutePressAt_[k]) / std::max(8000.0, blockSr_);
+                (held >= 0.4 ? soloToggle_ : muteToggle_).fetch_xor(1u << k, std::memory_order_acq_rel);
+                return;
+            }
             if (playing_.load(std::memory_order_relaxed)) { if (e.sampleOffset == 0) ++offZero_; else ++offOther_; }
             // A pad released by hand: its note-off also arrives at the start of a block. A note-off at another offset
             // (the sequencer releasing the same note) does NOT cancel the pending pad: it only expires after 4 s.
@@ -3889,7 +3932,6 @@ private:
     {
         const double sr = blockSr_;
         const double barSec = 240.0 / blockTempo_;
-        static const int multOf[12] = {1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048};
         const int ci = std::min(std::max(curInst_.load(std::memory_order_relaxed), 0), kInst - 1);
         const float meterFall = (float)std::exp(-(double)n / (0.25 * sr));   // meters fall ~35 dB/s
         const int fxPad = std::min(std::max((int)std::lround(get(kFxPad)) - 1, 0), kInst - 1);   // 0.36
@@ -3917,14 +3959,15 @@ private:
             for (int l = 0; l < kNumLfo; ++l)
             {
                 lw[l] = (int)std::lround(get(fxIdx(lfoSet(l, lfWave), k)));
-                if (get(fxIdx(lfoSet(l, lfSync), k)) >= 0.5f)
-                {   // 0.39: Sync: one cycle per note value of L Rate (with dotted and triplets); Speed's sign keeps the direction
-                    const int ri = std::min(std::max((int)std::lround(get(fxIdx(fsRate0 + l, k))), 0), kNumLfoRates - 1);
-                    lhz[l] = 1.0 / (kLfoRateBars[ri] * barSec) * (get(fxIdx(lfoSet(l, lfSpeed), k)) < 0.0f ? -1.0 : 1.0);
-                }
-                else
-                {
-                    lhz[l] = lfoFreeHz(get(fxIdx(lfoSet(l, lfSpeed), k)));   // 0.40: Free = Hz, continuous; negative: backward
+                {   // 0.41: one Speed knob. Sync: Speed x Mult snapped to a note value (dotted, triplets); Free: Hz x Mult, continuous
+                    const float spd = get(fxIdx(lfoSet(l, lfSpeed), k));
+                    const int mi = (int)std::lround(get(fxIdx(lfoSet(l, lfMult), k)));
+                    if (get(fxIdx(lfoSet(l, lfSync), k)) >= 0.5f)
+                    {
+                        const int ri = lfoRateIndex(spd, mi);
+                        lhz[l] = ri < 0 ? 0.0 : 1.0 / (kLfoRateBars[ri] * barSec) * (spd < 0.0f ? -1.0 : 1.0);
+                    }
+                    else lhz[l] = lfoFreeHz(spd) * multFactor(mi);
                 }
                 ldep[l] = get(fxIdx(lfoSet(l, lfDepth), k)) / 64.0f; ld[l] = (int)std::lround(get(fxIdx(lfoSet(l, lfDest), k)));
                 lm[l] = (int)std::lround(get(fxIdx(lfoSet(l, lfMode), k))); lfad[l] = get(fxIdx(lfoSet(l, lfFade), k)) / 64.0f;
@@ -4165,16 +4208,41 @@ private:
     // 0.39: kit generator (worker). New Kit: the 16 pads get the style's types and new sounds; Generate: the pads whose
     // Gen type is not Keep get new sounds. The sounds are written as WAV files in <samples>/Gen/<style> <date>/ and loaded
     // like any sample (the kit can then be saved).
+    void updatePadMode()
+    {   // 0.41: GEN / MUTE take the pads while their page is shown. The MPC asks a page's texts when it opens and when
+        // they are notified while it shows: the probe is notified every 400 ms and the page counts as shown while the
+        // MPC keeps asking (1.5 s). Another page's probe ends it at once.
+        const int pg = page_.load(std::memory_order_acquire);
+        const int64_t t = nowMs();
+        int mode = 0;
+        if (pg == pgGen || pg == pgMute)
+        {
+            if (t - padProbeAskMs_ >= 400) { padProbeAskMs_ = t; queueNotify(pg == pgGen ? kProbeG : kProbeMu); }
+            if (t - probeFetchMs_.load(std::memory_order_acquire) < 1500) mode = pg == pgGen ? 1 : 2;
+        }
+        padMode_.store(mode, std::memory_order_release);
+        const uint32_t gt = genToggle_.exchange(0, std::memory_order_acq_rel), mt = muteToggle_.exchange(0, std::memory_order_acq_rel),
+                       stg = soloToggle_.exchange(0, std::memory_order_acq_rel);
+        for (int k = 0; k < kInst; ++k)
+        {
+            auto flip = [&](int idx) { set(idx, get(idx) >= 0.5f ? 0.0f : 1.0f); notifyHostParameterChanged(idx); };
+            if (gt & (1u << k)) flip(kGenKeep0 + k);
+            if (mt & (1u << k)) flip(xidx(xMute, k));
+            if (stg & (1u << k)) flip(xidx(xSolo, k));
+        }
+    }
     void updateGen(std::chrono::steady_clock::time_point now)
     {
         (void)now;
+        updatePadMode();
         if (stateLoaded_.load(std::memory_order_acquire)) return;
         const bool fresh = took(psGenNew);
         const bool go = took(psGenGo);
         if (!fresh && !go) return;
         const int style = std::min(std::max((int)std::lround(get(kGenStyle)), 0), tk::syn::kNumStyles - 1);
-        if (fresh)
-            for (int k = 0; k < kInst; ++k) { set(kGen0 + k, (float)tk::syn::defaultType(style, k)); notifyHostParameterChanged(kGen0 + k); }
+        if (fresh)   // 0.41: pads on Keep are left alone
+            for (int k = 0; k < kInst; ++k)
+                if (get(kGenKeep0 + k) < 0.5f) { set(kGen0 + k, (float)tk::syn::defaultType(style, k)); notifyHostParameterChanged(kGen0 + k); }
         const uint32_t seed = (uint32_t)std::time(nullptr) * 2654435761u + (++genRun_) * 40503u;
         const int keySel = (int)std::lround(get(kGenKey));
         static int lastRoot = -1;
@@ -4182,13 +4250,13 @@ private:
         if (root < 28) root += 12;
         lastRoot = root;
         char stamp[32]; { std::time_t t = std::time(nullptr); std::tm tmv; localtime_r(&t, &tmv); std::strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", &tmv); }
-        const std::string dir = samplesDir_ + "/Gen/" + tk::syn::styleName(style) + " " + stamp;
+        const std::string dir = samplesDir_ + "/Gen/" + tk::syn::styleName(style) + " " + stamp + "-" + std::to_string(genRun_ % 1000);   // 0.41: never the folder of an earlier run
         tk::makeDir(samplesDir_ + "/Gen"); tk::makeDir(dir);
         int made = 0, failed = 0;
         for (int k = 0; k < kInst; ++k)
         {
             const int type = (int)std::lround(get(kGen0 + k));
-            if (type <= tk::syn::stKeep || type >= tk::syn::kNumTypes) continue;
+            if (get(kGenKeep0 + k) >= 0.5f || type <= tk::syn::stKeep || type >= tk::syn::kNumTypes) continue;
             const tk::syn::Sound snd = tk::syn::render(type, style, seed + (uint32_t)k * 7919u, 44100.0, root, blockTempo_ > 20.0 ? blockTempo_ : 0.0);
             char fn[96]; std::snprintf(fn, sizeof fn, "%02d %s.wav", k + 1, snd.name.c_str());
             const std::string path = dir + "/" + fn;
@@ -4268,6 +4336,10 @@ private:
             }
         }
         const bool fresh = liveInst_.load(std::memory_order_acquire) == ci;
+        {   // 0.41: Dly Time's text follows Dly Sync
+            const float dk = get(kDlySync);
+            if (dk != dlyKey_) { dlyKey_ = dk; queueNotify(kDlyMs); }
+        }
         // LFO speed texts follow Sync, Mult and the tempo
         for (int l = 0; l < kNumLfo; ++l)
         {
@@ -4364,25 +4436,44 @@ private:
     double dlySeconds() const
     {
         if (get(kDlySync) < 0.5f) return std::min(2.0, std::max(0.001, (double)get(kDlyMs) * 0.001));
-        const int ti = std::min(std::max((int)std::lround(get(kDlyTime)), 0), 12);
-        return kDlyBeats[ti] * 60.0 / std::max(20.0, blockTempo_);
+        return kDlyBeats[dlyDivOf(get(kDlyMs))] * 60.0 / std::max(20.0, blockTempo_);
     }
+    // 0.41: Dly Time in Sync: the knob's travel (10..2000 ms, log) in 13 equal steps of note values (219 ms = 1/8D)
+    static int dlyDivOf(float ms)
+    {
+        const double norm = std::log(std::min(2000.0, std::max(10.0, (double)ms)) / 10.0) / std::log(200.0);
+        return std::min(12, std::max(0, (int)std::lround(norm * 12.0)));
+    }
+    static float dlyMsOfDiv(int d) { return (float)(10.0 * std::pow(200.0, std::min(std::max(d, 0), 12) / 12.0)); }
     // 0.38: Speed as the MPC shows it. Sync: the length of one cycle in bars / notes ("1 bar", "1/4", "1/8T", "2 bars"),
     // with Mult; Free: the value and its rate in Hz at the tempo.
     std::string lfoSpeedText(int l, int inst, bool proxy, float plain, bool sync) const
     {
         auto at = [&](int f) { return get(proxy ? kEFx + lfoSet(l, f) : fxIdx(lfoSet(l, f), inst)); };
         char b[48];
-        if (sync)
-        {   // 0.39: in Sync the speed is L Rate; Speed only gives the direction
-            const int ri = std::min(std::max((int)std::lround(get(proxy ? kEFx + fsRate0 + l : fxIdx(fsRate0 + l, inst))), 0), kNumLfoRates - 1);
-            std::snprintf(b, sizeof b, "%s%s", kLfoRateNames[ri], plain < 0 ? " rev" : ""); return b;
-        }
-        (void)at;
+        const int mi = (int)std::lround(at(lfMult));
         if (std::fabs(plain) < 0.01f) { std::snprintf(b, sizeof b, "0 (stopped)"); return b; }
-        const double hz = std::fabs(lfoFreeHz(plain));
+        if (sync)
+        {   // 0.41: Speed x Mult as a note value
+            const int ri = lfoRateIndex(plain, mi);
+            std::snprintf(b, sizeof b, "%s%s", ri < 0 ? "0" : kLfoRateNames[ri], plain < 0 ? " rev" : ""); return b;
+        }
+        const double hz = std::fabs(lfoFreeHz(plain)) * multFactor(mi);
         std::snprintf(b, sizeof b, hz < 1.0 ? "%.3f Hz%s" : hz < 10.0 ? "%.2f Hz%s" : "%.1f Hz%s", hz, plain < 0 ? " rev" : "");
         return b;
+    }
+    // 0.41: Mult as a factor: x1/8 .. x256 (index 3 = x1)
+    static double multFactor(int mi) { return std::exp2((double)(std::min(std::max(mi, 0), 11) - 3)); }
+    // 0.41: Sync: Speed 16 x1 = one cycle per bar (as the Digitakt: Speed x Mult / 128 cycles per beat... per bar here),
+    // the period snapped (in log) to the nearest note value of kLfoRateNames; -1 = stopped
+    static int lfoRateIndex(float spd, int mi)
+    {
+        const double a = std::fabs((double)spd) * multFactor(mi);
+        if (a < 0.01) return -1;
+        const double bars = 16.0 / a;
+        int best = 0; double bd = 1e9;
+        for (int i = 0; i < kNumLfoRates; ++i) { const double d = std::fabs(std::log(kLfoRateBars[i] / bars)); if (d < bd) { bd = d; best = i; } }
+        return best;
     }
     // 0.40: Speed with Sync off: 0 stops, +-1..64 = 0.05 Hz .. about 30 Hz on an exponential scale (continuous)
     static double lfoFreeHz(float spd)
@@ -4529,7 +4620,7 @@ private:
     bool tsBaseline_ = false; std::chrono::steady_clock::time_point tsGuessUntil_{}, tsTextAt_{};
     std::string tsGuessText_, tsLastText_, tsLastRegion_, xInfo_; int tsSeq_ = 0, xSeq_ = 0;
     enum PageId { pgUnknown = 0, pgOther, pgWave, pgEnv, pgFilter, pgEq, pgLfo1, pgLfo2, pgLfo3, pgMixer, pgDelay, pgReverb, pgChorus,
-                  pgScA, pgScB, pgStretch };
+                  pgScA, pgScB, pgStretch, pgGen, pgMute };
     std::atomic<int> page_{pgUnknown};
     std::vector<int> notifyQ_; size_t notifyHead_ = 0; std::vector<char> notifyQueued_;
     std::chrono::steady_clock::time_point fxFlipAt_[2]{}, fxResend_{}, fxLiveAt_{}, fxTextAt_{}, fxCurveAt_{};
@@ -4594,6 +4685,15 @@ private:
     std::chrono::steady_clock::time_point scLampOff_[2]{};
     double scSpanSec_[2] = {2.0, 2.0};
     std::string genInfo_;
+    float dlyKey_ = -1.0f;
+    // 0.41: pages GEN and MUTE take the pads (audio thread reads padMode_: 0 play, 1 GEN, 2 MUTE; the worker sets it)
+    std::atomic<int> padMode_{0};
+    std::atomic<int64_t> probeFetchMs_{0};
+    std::atomic<uint32_t> genToggle_{0}, muteToggle_{0}, soloToggle_{0};
+    uint64_t mutePressAt_[16] = {};
+    uint32_t mutePressed_ = 0;
+    uint64_t samplesDone_ = 0;
+    int64_t padProbeAskMs_ = 0;
     int genSeq_ = 0;
     uint32_t genRun_ = 0;
     struct ScEv { int at, pad, vel; bool on; };

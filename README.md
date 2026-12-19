@@ -3,7 +3,7 @@
 16-pad drum sampler for the Akai MPC standalone (made on an MPC Live III), by transistor2441. VST2 built with the
 MPC Plugin Builder SDK 1.2.
 
-**Status: prototype 0.40** (December 2026). It plays and is tested on the MPC every version; see the history below
+**Status: prototype 0.41** (December 2026). It plays and is tested on the MPC every version; see the history below
 and `docs/WISHLIST.md` for what is waiting for a test on the machine.
 
 ## What it does
@@ -31,9 +31,9 @@ and `docs/WISHLIST.md` for what is waiting for a test on the machine.
 | --- | --- |
 | PAD | EDIT, WAVE, AMP ENV, STRETCH |
 | FX | FILTER, EQ, FX, LFO 1, LFO 2, LFO 3, SC A, SC B |
-| BROWSE | BROWSE, KITS, GEN, GEN PADS |
+| BROWSE | BROWSE, KITS, GEN |
 | MIX | MIXER, DELAY, REVERB, CHORUS, LEVEL, PITCH, PAN, GAIN |
-| ROUTE | OUT, CHOKE, MONO, SAMPLE, DUCK |
+| ROUTE | MUTE, OUT, CHOKE, MONO, SAMPLE, DUCK |
 | SETUP | MIDI, MAIN, DIAG |
 
 The pages follow **Cur Pad** (the last pad played, or the Cur Pad knob). The 16 Q-Links follow each tab.
@@ -66,6 +66,25 @@ g++ -std=c++17 -O2 -Isrc tools/genkits.cpp -o genkits && ./genkits <Content fold
 - A soft clipper keeps the output below 0 dBFS; it is a safety net, not a limiter.
 
 # History
+
+## 0.41
+- **GEN in one page**: Style, Key, New Kit, Generate and the 16 pad types as small knobs laid out like the pads, each
+  with a Change / Keep button. On this page a **pad press toggles Change / Keep** (silent); New Kit and Generate leave
+  the pads on Keep alone. GEN PADS removed.
+- **MUTE** (ROUTE key, the MIX key holds 8 tabs at most): the 16 pads with their names, Mute and Solo. On this page a
+  pad tap toggles Mute, a hold (400 ms or more) toggles Solo. Pages GEN and MUTE take the pads only while shown (the
+  probe is re-asked every 400 ms; any other page gives the pads back at once).
+- **LFO**: Speed stays in place and follows Sync: Free = Hz (continuous, x Mult), Sync = Speed x Mult snapped to a note
+  value (8 bars .. 1/64, dotted, triplets; Speed 16 x1 = 1 bar). Mult is back, as a multiplier x1/8 .. x256.
+- **DELAY**: one Dly Time knob: ms in Free (10 .. 2000), a note value in Sync (the knob's travel in 13 steps).
+- **Rumble**: one shot, rumble only (no kick), silent under the kick and swelling after it, 1/2 to 4 beats.
+- **Generator**: style signatures on most sounds (techno tape and mono low end, hardtek clipping and 1-2 kHz bite,
+  trance air and width, dnb transients, dub tape, wow and springs, ambient soft attacks and halls, hip hop vinyl,
+  crush and tape, electro ring mod, industrial fold, ring mod and gated reverb); more engine settings (kick: second
+  pitch drop, body saturation, knock, noise colour; snare: up to 4 shell modes, noise colour, second tail; hats:
+  sizzle tail, ring pair; bass: 12 / 24 dB / band-pass, grit, sub octave, pre / post drive, pitch blip; chords:
+  inversions, open voicings, octave doubling, unison).
+- Text labels on the skin now show (their handle is valid).
 
 ## 0.40
 - **Generator rebuilt** (`src/tk_synth*.h`): every type has several models picked with weights that depend on the

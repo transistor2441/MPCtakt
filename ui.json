@@ -425,20 +425,12 @@
       "controls": [
         {
           "param": "L1 Speed",
-          "widget": "knob",
-          "visibleWhen": {
-            "param": "L1 Sync",
-            "choice": "Free"
-          }
+          "widget": "knob"
         },
         {
-          "param": "L1 Rate",
+          "param": "L1 Mult",
           "widget": "knob",
-          "overlay": "menu",
-          "visibleWhen": {
-            "param": "L1 Sync",
-            "choice": "Sync"
-          }
+          "overlay": "menu"
         },
         {
           "param": "L1 Fade",
@@ -483,20 +475,12 @@
       "controls": [
         {
           "param": "L2 Speed",
-          "widget": "knob",
-          "visibleWhen": {
-            "param": "L2 Sync",
-            "choice": "Free"
-          }
+          "widget": "knob"
         },
         {
-          "param": "L2 Rate",
+          "param": "L2 Mult",
           "widget": "knob",
-          "overlay": "menu",
-          "visibleWhen": {
-            "param": "L2 Sync",
-            "choice": "Sync"
-          }
+          "overlay": "menu"
         },
         {
           "param": "L2 Fade",
@@ -541,20 +525,12 @@
       "controls": [
         {
           "param": "L3 Speed",
-          "widget": "knob",
-          "visibleWhen": {
-            "param": "L3 Sync",
-            "choice": "Free"
-          }
+          "widget": "knob"
         },
         {
-          "param": "L3 Rate",
+          "param": "L3 Mult",
           "widget": "knob",
-          "overlay": "menu",
-          "visibleWhen": {
-            "param": "L3 Sync",
-            "choice": "Sync"
-          }
+          "overlay": "menu"
         },
         {
           "param": "L3 Fade",
@@ -870,56 +846,6 @@
       "key": "BROWSE",
       "controls": [
         {
-          "param": "Gen Style",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Gen Key",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "New Kit",
-          "widget": "switch"
-        },
-        {
-          "param": "Generate",
-          "widget": "switch"
-        },
-        {
-          "param": "Cur Pad",
-          "widget": "knob"
-        },
-        {
-          "widget": "empty"
-        },
-        {
-          "widget": "empty"
-        },
-        {
-          "widget": "empty"
-        },
-        {
-          "widget": "text",
-          "text": "Then Save Kit (KITS)"
-        },
-        {
-          "widget": "empty"
-        },
-        {
-          "widget": "empty"
-        },
-        {
-          "widget": "empty"
-        }
-      ]
-    },
-    {
-      "name": "GEN PADS",
-      "key": "BROWSE",
-      "controls": [
-        {
           "param": "Gen 13",
           "widget": "knob",
           "overlay": "menu"
@@ -1029,12 +955,7 @@
       "controls": [
         {
           "param": "Dly Time",
-          "widget": "knob",
-          "overlay": "menu",
-          "visibleWhen": {
-            "param": "Dly Sync",
-            "choice": "Sync"
-          }
+          "widget": "knob"
         },
         {
           "param": "Dly Fdbk",
@@ -1073,14 +994,7 @@
           "widget": "knob",
           "overlay": "menu"
         },
-        {
-          "param": "Dly Ms",
-          "widget": "knob",
-          "visibleWhen": {
-            "param": "Dly Sync",
-            "choice": "Free"
-          }
-        },
+        "empty",
         {
           "widget": "empty"
         }
@@ -1436,6 +1350,76 @@
         {
           "param": "Gain 04",
           "widget": "knob"
+        }
+      ]
+    },
+    {
+      "name": "MUTE",
+      "key": "ROUTE",
+      "controls": [
+        {
+          "param": "Mute 13",
+          "widget": "switch"
+        },
+        {
+          "param": "Mute 14",
+          "widget": "switch"
+        },
+        {
+          "param": "Mute 15",
+          "widget": "switch"
+        },
+        {
+          "param": "Mute 16",
+          "widget": "switch"
+        },
+        {
+          "param": "Mute 09",
+          "widget": "switch"
+        },
+        {
+          "param": "Mute 10",
+          "widget": "switch"
+        },
+        {
+          "param": "Mute 11",
+          "widget": "switch"
+        },
+        {
+          "param": "Mute 12",
+          "widget": "switch"
+        },
+        {
+          "param": "Mute 05",
+          "widget": "switch"
+        },
+        {
+          "param": "Mute 06",
+          "widget": "switch"
+        },
+        {
+          "param": "Mute 07",
+          "widget": "switch"
+        },
+        {
+          "param": "Mute 08",
+          "widget": "switch"
+        },
+        {
+          "param": "Mute 01",
+          "widget": "switch"
+        },
+        {
+          "param": "Mute 02",
+          "widget": "switch"
+        },
+        {
+          "param": "Mute 03",
+          "widget": "switch"
+        },
+        {
+          "param": "Mute 04",
+          "widget": "switch"
         }
       ]
     },

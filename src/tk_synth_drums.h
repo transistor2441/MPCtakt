@@ -15,6 +15,12 @@ struct KickP
     float click = 0.3f; int clickType = 0; float clickHz = 3000, clickDec = 0.004f;
     float tok = 0, tokHz = 220, tokDec = 0.04f;
     float noiseTail = 0;
+    // 0.41: more of the kick
+    float drop2 = 0, tauP2 = 0.15f;          // a second, slower pitch drop (semitones above the end pitch at the start)
+    float bodySat = 1.0f;                     // body through a soft clipper (harmonics, rounder or squarer body)
+    float knockDb = 0, knockHz = 180, knockQ = 2.0f;   // a resonant "knock" in the low mids
+    int noiseCol = 0;                         // tail noise colour (white, pink, brown)
+    float clickHp = 0;                        // high-pass of the click (Hz, 0 = none)
 };
 inline const char* kickName(int a)
 {
@@ -42,6 +48,11 @@ inline int kickArch(int st, Rng& r)
 inline KickP kickParams(int a, Rng& r, int root)
 {
     KickP k;
+    // 0.41: drawn for every archetype first (the archetype then sets what defines it)
+    k.drop2 = r.chance(0.45f) ? r.range(1.0f, 12.0f) : 0.0f; k.tauP2 = r.logr(0.05f, 0.4f);
+    k.bodySat = r.chance(0.5f) ? r.range(1.0f, 4.0f) : 1.0f;
+    k.knockDb = r.chance(0.5f) ? r.range(-4.0f, 9.0f) : 0.0f; k.knockHz = r.logr(90, 400); k.knockQ = r.range(1.0f, 5.0f);
+    k.noiseCol = r.pick(3); k.clickHp = r.chance(0.4f) ? r.logr(500, 4000) : 0.0f;
     // the end pitch: often the key (E1..D#2 = 41..78 Hz, taken down an octave above 62 Hz), otherwise free
     double tuned = noteHz(root); while (tuned > 62.0) tuned *= 0.5; while (tuned < 38.0) tuned *= 2.0;
     const bool useKey = r.chance(0.6f);
@@ -106,10 +117,12 @@ inline Sound kickRender(const KickP& k, double sr, Rng& r)
     Sound s = mono(n);
     double ph = 0, pm = 0, ps = 0, pt = 0, pc = 0;
     Svf ck, nt; ck.set(k.clickHz, k.clickType == 3 ? 1.5 : 0.8, sr); nt.set(r.logr(300, 1200), 0.8, sr);
+    Noise nzc, nzt;
     for (int i = 0; i < n; ++i)
     {
         const double t = i / sr;
-        const double f = k.fEnd + (k.fStart - k.fEnd) * dec(t, k.tauP, k.curveP);
+        double f = k.fEnd + (k.fStart - k.fEnd) * dec(t, k.tauP, k.curveP);
+        if (k.drop2 > 0) f *= std::pow(2.0, k.drop2 / 12.0 * dec(t, k.tauP2, 1.0));
         ph += f / sr; pm += f * k.fmRatio / sr;
         const float a = t < k.hold ? 1.0f : dec(t - k.hold, k.decay, k.curveA);
         float body;
@@ -120,6 +133,7 @@ inline Sound kickRender(const KickP& k, double sr, Rng& r)
             case 3: body = (float)std::sin(kTwoPi * ph + k.fmIdx * dec(t, 0.05) * std::sin(kTwoPi * pm)); break;
             default: body = (float)std::sin(kTwoPi * ph + (k.fmIdx > 0 ? k.fmIdx * dec(t, 0.03) * std::sin(kTwoPi * pm) : 0.0)); break;
         }
+        if (k.bodySat > 1.0f) body = std::tanh(body * k.bodySat) / std::tanh(k.bodySat);
         float v = body * a * att(t, 0.0015);
         if (k.sub > 0) { ps += k.fEnd / sr; v += k.sub * (float)std::sin(kTwoPi * ps) * dec(t, k.subDecay, 1.0) * att(t, 0.01); }
         if (k.tok > 0) { pt += k.tokHz * (1 + 0.5 * dec(t, 0.01)) / sr; v += k.tok * (float)std::sin(kTwoPi * pt) * dec(t, k.tokDec, 1.3); }
@@ -128,15 +142,20 @@ inline Sound kickRender(const KickP& k, double sr, Rng& r)
             float c;
             switch (k.clickType)
             {
-                case 0: c = ck.hp(r.noise()); break;                                                // noise tick
+                case 0: c = ck.hp(nzc.tick(r, k.noiseCol == 2 ? 1 : 0)); break;                      // noise tick
                 case 1: pc += k.clickHz / sr; c = (float)std::sin(kTwoPi * pc); break;              // sine blip
                 case 2: pc += k.clickHz / sr; c = (float)std::sin(kTwoPi * pc + 3.0 * std::sin(kTwoPi * pc * 1.41)); break;   // FM beater
                 default: c = ck.bp(r.noise()) * 2.0f; break;                                        // band noise
             }
             v += k.click * c * dec(t, k.clickDec);
         }
-        if (k.noiseTail > 0) v += k.noiseTail * nt.bp(r.noise()) * dec(t, k.decay * 0.6) * 2.0f;
+        if (k.noiseTail > 0) v += k.noiseTail * nt.bp(nzt.tick(r, k.noiseCol)) * dec(t, k.decay * 0.6) * 2.0f;
         s.l[(size_t)i] = v;
+    }
+    if (k.knockDb != 0 || k.clickHp > 0)
+    {
+        Biquad kn; kn.peak(k.knockHz, k.knockQ, k.knockDb, sr);
+        for (float& x : s.l) x = kn.tick(x);
     }
     return s;
 }
@@ -166,18 +185,17 @@ inline Sound kick(int st, Rng& r, double sr, int root)
 }
 
 // ---------------------------------------------------------------- rumble (after Forge-style rumble makers)
-// kicks on every beat feed a long reverb (or a dark feedback delay, or a tuned resonator, or a synthetic sub noise);
-// the result is high-passed, low-passed, distorted, low-passed again and ducked by each kick. Rendered after a few
-// warm-up cycles and cut to exactly 1, 2 or 4 beats, so it loops seamlessly when triggered on the beat.
+// 0.41: one shot, rumble only. One kick (not in the output) feeds a long reverb, a dark feedback delay, a tuned
+// resonator or a synthetic sub; the result is high-passed, low-passed, distorted, low-passed again and shaped like a
+// ducked rumble: silent under the kick, swelling after it, then dying over 1 to 4 beats at the tempo. Played on the
+// beat next to the kick, it gives the rolling techno low end.
 inline Sound rumble(int st, Rng& r, double sr, int root, double bpm)
 {
-    static const float wb[3] = {5, 3, 1.5f};
-    static const int beatSet[3] = {1, 2, 4};
-    const int beats = beatSet[r.weighted(wb, 3)];
+    static const float wb[4] = {2, 4, 3, 1.5f};
+    static const double beatSet[4] = {0.5, 1.0, 2.0, 4.0};
+    const double beats = beatSet[r.weighted(wb, 4)];
     const double beat = 60.0 / bpm, len = beats * beat;
-    const int nOut = (int)std::lround(len * sr), warm = 3;
-    const int n = nOut * (warm + 1);
-    // the kick that drives it
+    const int n = (int)std::lround(len * sr);
     const KickP kp = kickParams(kickArch(st, r), r, root);
     Sound k1 = kickRender(kp, sr, r);
     static const float wm[5] = {5, 2, 2, 1.5f, 1.5f};
@@ -193,49 +211,42 @@ inline Sound rumble(int st, Rng& r, double sr, int root, double bpm)
     static const float wd[6] = {3, 2, 1, 2, 2, 1};
     const int dType = r.weighted(wd, 6);
     const float drive = std::max(1.5f, character(st).grit * r.range(4, 20) + r.range(1, 4));
-    const double duckRel = beat * r.range(0.25f, 0.7f), duckCurve = r.range(0.8f, 2.5f), duckDepth = r.range(0.75f, 1.0f);
-    const double rollRate = (double)(std::vector<int>{4, 3, 2, 6}[(size_t)r.pick(4)]) / beat;   // 16ths, triplets, 8ths, 16th triplets
+    const double duckRel = beat * r.range(0.15f, 0.5f), duckCurve = r.range(0.8f, 2.5f);
+    const double rollRate = (double)(std::vector<int>{4, 3, 2, 6}[(size_t)r.pick(4)]) / beat;
     const float rollDepth = r.range(0.3f, 0.8f);
+    const double fadeStart = len * r.range(0.4f, 0.8f);
     Svf nz; nz.set(tuned, 2.0, sr); double sph = 0;
-    const bool withKick = r.chance(0.45f);
-    std::vector<float> outL((size_t)nOut), outR((size_t)nOut);
-    const int beatN = (int)std::lround(beat * sr);
+    Sound s = mono(n); s.r.assign((size_t)n, 0.0f);
     for (int i = 0; i < n; ++i)
     {
-        const int inBeat = i % std::max(1, beatN);
-        const float kk = inBeat < (int)k1.l.size() ? k1.l[(size_t)inBeat] : 0.0f;
-        float x = 0, xl = 0, xr = 0;
+        const float kk = i < (int)k1.l.size() ? k1.l[(size_t)i] : 0.0f;
+        float xl = 0, xr = 0;
         switch (mode)
         {
-            case 1: { const float y = dl[di]; dl[di] = dlf.lp(kk + y * dfb); di = (di + 1) % dl.size(); x = y; xl = x; xr = x; break; }
-            case 2: { float wl, wr; v.tick(kk, wl, wr); x = res1.bp(wl + wr) * 3.0f + res2.bp(wl + wr) * 1.5f; xl = x; xr = x; break; }
-            case 4: { sph += tuned / sr; x = nz.bp(r.noise()) * 2.0f + 0.6f * (float)std::sin(kTwoPi * sph); xl = xr = x; break; }
-            default: { float wl, wr; v.tick(kk, wl, wr); xl = wl * 4.0f; xr = wr * 4.0f; x = 0.5f * (xl + xr); break; }
+            case 1: { const float y = dl[di]; dl[di] = dlf.lp(kk + y * dfb); di = (di + 1) % dl.size(); xl = xr = y; break; }
+            case 2: { float wl, wr; v.tick(kk, wl, wr); const float x = res1.bp(wl + wr) * 3.0f + res2.bp(wl + wr) * 1.5f; xl = xr = x; break; }
+            case 4: { sph += tuned / sr; const float x = (nz.bp(r.noise()) * 2.0f + 0.6f * (float)std::sin(kTwoPi * sph)) * dec(i / sr, len * 0.5); xl = xr = x; break; }
+            default: { float wl, wr; v.tick(kk, wl, wr); xl = wl * 4.0f; xr = wr * 4.0f; break; }
         }
-        (void)x;
-        // mono low end (one chain), a little stereo from the reverb difference above it
         float m = hp.hp(0.5f * (xl + xr));
         m = lp1.lp(m);
         m = shape(m, dType, drive);
         m = lp2.lp(m);
-        const double tb = inBeat / sr;
-        float duck = (float)(1.0 - duckDepth * std::exp(-std::pow(tb / duckRel, duckCurve)));
-        if (mode == 3) duck *= (float)(1.0 - rollDepth * 0.5 * (1.0 + std::cos(kTwoPi * rollRate * tb)));
-        float o = m * duck;
-        if (i >= nOut * warm)
-        {
-            const size_t j = (size_t)(i - nOut * warm);
-            float side = 0.05f * (xl - xr);
-            outL[j] = o + side; outR[j] = o - side;
-            if (withKick) { outL[j] += kk * 1.2f; outR[j] += kk * 1.2f; }
-        }
+        const double t = i / sr;
+        float env = (float)(1.0 - std::exp(-std::pow(t / duckRel, duckCurve)));          // swells after the kick
+        if (t > fadeStart) env *= (float)std::max(0.0, 1.0 - (t - fadeStart) / (len - fadeStart));   // dies before the next beat
+        if (mode == 3) env *= (float)(1.0 - rollDepth * 0.5 * (1.0 + std::cos(kTwoPi * rollRate * t)));
+        const float side = 0.05f * (xl - xr);
+        s.l[(size_t)i] = m * env + side * env; s.r[(size_t)i] = m * env - side * env;
     }
-    Sound s; s.l.swap(outL); s.r.swap(outR);
-    // normalise without trimming (the loop length is the point)
-    float pk = 1e-9f; for (float a : s.l) pk = std::max(pk, std::fabs(a)); for (float a : s.r) pk = std::max(pk, std::fabs(a));
-    const float g = 0.89f / pk; for (float& a : s.l) a *= g; for (float& a : s.r) a *= g;
+    Post p; p.highDb = 0; p.comp = 0;
+    if (character(st).lofi > 0.3f && r.chance(character(st).lofi)) { p.bits = (int)r.range(8, 12); }
+    applyPost(s, p, sr, r);
+    float pk = 1e-9f; for (float a2 : s.l) pk = std::max(pk, std::fabs(a2)); for (float a2 : s.r) pk = std::max(pk, std::fabs(a2));
+    const float g = 0.89f / pk; for (float& a2 : s.l) a2 *= g; for (float& a2 : s.r) a2 *= g;
     static const char* mn[5] = {"Rumble verb", "Rumble delay", "Rumble tuned", "Rumble roll", "Rumble sub"};
-    char b[48]; std::snprintf(b, sizeof b, "%s%s %db", mn[mode], withKick ? " kick" : "", beats);
+    char b[48];
+    if (beats < 1.0) std::snprintf(b, sizeof b, "%s 8th", mn[mode]); else std::snprintf(b, sizeof b, "%s %.0fb", mn[mode], beats);
     s.name = b; s.level = 0.8f; return s;
 }
 
@@ -273,19 +284,30 @@ inline Sound snare(int st, Rng& r, double sr)
         case saClapSnare: tone = r.range(0.2f, 0.5f); decN = r.logr(0.12f, 0.3f); break;
         default: f1 = r.logr(150, 220); tone = r.range(0.1f, 0.4f); nHp = r.logr(1500, 4000); nLp = r.logr(4000, 9000); decN = r.logr(0.15f, 0.5f); curveN = r.range(0.6f, 1.0f); snap = 0; break;
     }
-    const int n = (int)(sr * (decN * 4.0f + decT * 2 + 0.06f));
+    // 0.41: 1 to 4 body modes (drum shell ratios), noise colour, a second slower noise tail, optional tuning to nothing
+    // in particular (a fixed tension), snap colour
+    const int modes = 1 + r.pick(4);
+    static const float shell[4] = {1.0f, 1.59f, 2.14f, 2.30f};
+    float mAmp[4], mDec[4]; for (int m = 0; m < 4; ++m) { mAmp[m] = m == 0 ? 1.0f : r.range(0.15f, 0.7f); mDec[m] = decT * r.range(0.4f, 1.2f); }
+    static const float ncw[3] = {3.0f, 1.5f, 0.6f};
+    const int ncol = r.weighted(ncw, 3);
+    const float tail2 = r.chance(0.5f) ? r.range(0.1f, 0.4f) : 0.0f, decN2 = decN * r.range(1.8f, 4.0f);
+    const int n = (int)(sr * ((tail2 > 0 ? decN2 : decN) * 4.0f + decT * 2 + 0.06f));
     Sound s = mono(n);
-    Svf nh, nl, sn, wr; nh.set(nHp, 0.7, sr); nl.set(nLp, 0.7, sr); sn.set(r.logr(3000, 8000), 1.2, sr); wr.set(r.logr(2500, 6000), 6.0, sr);
-    double p1 = 0, p2 = 0;
+    Svf nh, nl, sn, wr; nh.set(nHp, 0.7, sr); nl.set(nLp, 0.7, sr); sn.set(r.logr(3000, 8000), r.range(0.8f, 3.0f), sr); wr.set(r.logr(2500, 6000), 6.0, sr);
+    Noise ns;
+    double p1 = 0, p2 = 0, pm[4] = {0, 0, 0, 0};
     std::vector<float> comb(ring > 0 ? (size_t)(sr / r.logr(150, 700)) : 1, 0.0f); size_t cix = 0;
     const int bursts = a == saClapSnare ? 2 + r.pick(3) : 0; const float gap = r.range(0.006f, 0.013f);
     for (int i = 0; i < n; ++i)
     {
         const double t = i / sr;
         p1 += f1 * (1 + drop * dec(t, 0.012)) / sr; p2 += f1 * f2r * (1 + drop * 0.5 * dec(t, 0.01)) / sr;
-        const float tn = tone * (float)(std::sin(kTwoPi * p1) + 0.55 * std::sin(kTwoPi * p2)) * dec(t, decT);
-        float nzv = nl.lp(nh.hp(r.noise()));
+        float tn = tone * (float)(std::sin(kTwoPi * p1) + 0.55 * std::sin(kTwoPi * p2)) * dec(t, decT);
+        for (int m = 1; m < modes; ++m) { pm[m] += f1 * shell[m] * (1 + drop * 0.3 * dec(t, 0.01)) / sr; tn += tone * mAmp[m] * (float)std::sin(kTwoPi * pm[m]) * dec(t, mDec[m]); }
+        float nzv = nl.lp(nh.hp(ns.tick(r, ncol)));
         float env = dec(t, decN, curveN) * att(t, 0.0008);
+        if (tail2 > 0) env = std::max(env, tail2 * dec(t, decN2, 0.9));
         if (bursts > 0)
         {
             float be = 0;
@@ -370,19 +392,25 @@ inline Sound hat(int st, Rng& r, double sr, bool open)
     Metal m; m.randomise(r, a == 1 ? 1 : a == 3 ? 2 : 0);
     const float nmix = a == 2 ? r.range(0.8f, 1.0f) : a == 4 ? r.range(0.4f, 0.9f) : r.range(0.1f, 0.6f);
     const float fmIdx = r.range(2, 9), fmRatio = r.range(1.2f, 3.7f);
-    const int n = (int)(sr * (decay * 4.5f + 0.02f));
+    const int n = (int)(sr * (decay * 4.5f + 0.02f) + (open ? sr * decay * 6.0f : 0.0));
     Sound s = mono(n); s.r.assign((size_t)n, 0.0f);
     Svf bpl, bpr, hpl, hpr; const double bpf = std::min(16000.0, (double)(r.logr(6500, 12500) * hpS[sc])), hpf = r.logr(4000, 9000) * hpS[sc], q = r.range(0.8f, 3.0f);
     bpl.set(bpf, q, sr); bpr.set(bpf * 1.03, q, sr); hpl.set(hpf, 0.7, sr); hpr.set(hpf * 1.02, 0.7, sr);
     const float curve = open ? r.range(0.6f, 1.4f) : r.range(0.8f, 2.0f), attk = open ? r.range(0.0005f, 0.004f) : 0.0003f;
+    // 0.41: a sizzle tail (second, longer decay) for open hats, a ring-modulated pair, noise colour
+    const float sizzle = open && r.chance(0.5f) ? r.range(0.1f, 0.4f) : 0.0f, decay2 = decay * r.range(2.0f, 4.0f);
+    const bool ringPair = r.chance(0.3f); const double rpA = base * r.range(2.0f, 4.0f), rpB = rpA * r.range(1.3f, 1.9f);
+    double rpa = 0, rpb = 0; Noise hn; const int hcol = r.chance(0.7f) ? 0 : 1;
     double pc = 0, pm = 0;
     for (int i = 0; i < n; ++i)
     {
         const double t = i / sr;
         float src;
         if (a == 3) { pm += base * fmRatio * 4 / sr; pc += base * 4 / sr; src = (float)std::sin(kTwoPi * pc + fmIdx * std::sin(kTwoPi * pm)) * (1 - nmix) + r.noise() * nmix; }
-        else src = m.tick(base, sr) * (1 - nmix) + r.noise() * nmix;
-        const float e = dec(t, decay, curve) * att(t, attk);
+        else src = m.tick(base, sr) * (1 - nmix) + hn.tick(r, hcol) * nmix;
+        if (ringPair) { rpa += rpA / sr; rpb += rpB / sr; src = 0.7f * src + 0.5f * ((rpa - std::floor(rpa) < 0.5 ? 1.0f : -1.0f) * (rpb - std::floor(rpb) < 0.5 ? 1.0f : -1.0f)); }
+        float e = dec(t, decay, curve) * att(t, attk);
+        if (sizzle > 0) e = std::max(e, sizzle * dec(t, decay2, 1.0) * att(t, attk));
         const float x = src * e;
         s.l[(size_t)i] = hpl.hp(bpl.bp(x) * 2.0f + x * 0.4f);
         s.r[(size_t)i] = hpr.hp(bpr.bp(x) * 2.0f + x * 0.4f);
