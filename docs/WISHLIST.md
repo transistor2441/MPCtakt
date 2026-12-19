@@ -16,6 +16,7 @@ Efforts : **S** = 1 version, **M** = 2 à 3, **L** = 4 à 6, **XL** = plus de 6.
 | 0.32 | MIXER ; Drive Pre / Post ; courbes réelles du filtre et de l'EQ ; kits dans le navigateur ; renommage des kits et des banques |
 | 0.33 | SRR / BR ; 5 caractères de drive ; delay, reverb et chorus en envoi ; time-stretch (onglet STRETCH) ; boutons avec texte ; MIXER revu |
 | 0.34 | Envois vers les returns de la MPC (par bus) ; sorties des effets sur bus ; delay / chorus vers la reverb ; pages DELAY, REVERB, CHORUS avec images ; durée en mesures sur STRETCH |
+| 0.44.1 | ADD prend le dossier ouvert avec tous ses sous-dossiers ; Speed du LFO et Dly Time en Sync : une valeur de note par cran |
 | 0.44 | Page SIMILAR : recherche de samples similaires (bibliothèque de dossiers, analyse en tâche de fond, < PREV / NEXT >, VARY KIT, UNDO) |
 | 0.43 | BEAT retiré (un plugin ne peut pas écrire dans le séquenceur de la MPC) |
 | 0.42.1 | Version desktop (Mac, Windows) avec fenêtre à groupes et pages ; dossier de dépôt Content/Drop ; Gen Style / Gen Key par crans |

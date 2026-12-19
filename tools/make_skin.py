@@ -1456,7 +1456,8 @@ def post044(tui, tabs, prm, done):
                image("src bg", "0", rect(SPX, SPY, SPW, SPRH * SPROWS), "tk_srcbg.png"),
                xypad("src sel", FIXED_MID, prm("Src Sel"), "tk_srcsel.png", rect(SPX, SPY + 1, SPW, SPRH * (SPROWS - 1) + SPRH - 2)),
                label("src info", "Value", prm("Src Info"), rect(SPX, 232, SPW, 36), 21.0, "ff4ce06a"),
-               text_label("sim help 1", "Tap a line: listen. Tap again: load.", rect(SPX, 584, SPW, 30), 22.0)]
+               text_label("sim help 1", "ADD: the folder open in BROWSE, all levels.", rect(SPX, 572, SPW, 26), 20.0),
+               text_label("sim help 2", "Tap a line: listen. Tap again: load.", rect(SPX, 598, SPW, 26), 20.0)]
         for k in range(SROWS):
             add.append(label("sim line %d" % (k + 1), "Value", prm("Sim Row %d" % (k + 1)), rect(SLX + 8, SLY + SRH * k, SLW - 12, SRH), 26.0, "ffffffff"))
         add.append(xypad("sim touch", "ResetOnGestureEnd/" + prm("SL X"), "ResetOnGestureEnd/" + prm("SL Y"), "tk_none.png", rect(SLX, SLY, SLW, SRH * SROWS)))

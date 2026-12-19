@@ -1275,14 +1275,35 @@ int main()
       double per = ms / 300.0, budget = 128.0 / 44100.0 * 1000.0;
       CHECK(per < budget * 0.5, "64 simultaneous voices: %.3f ms per 128-frame block = %.1f%% of the %.2f ms budget (desktop CPU)", per, 100 * per / budget, budget); }
 
+    {   // 0.44.1: in Sync, LFO Speed and Dly Time step from note value to note value
+        Rig r; settle();
+        r.setP("curInst", 1.0f); r.setP("e_l1syn", 1.0f); r.setP("e_l1mul", 3.0f); r.setP("e_l1spd", 16.0f);
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        auto txt = [&]() { std::string t; r.p.formatValue(r.idx("e_l1spd"), r.p.get(r.idx("e_l1spd")), t); return t; };
+        const std::string t0 = txt();
+        r.setP("e_l1spd", 16.2f); std::this_thread::sleep_for(std::chrono::milliseconds(200));   // one small step up
+        const float v1 = r.p.get(r.idx("e_l1spd")); const std::string t1 = txt();
+        r.setP("e_l1spd", v1 + 0.2f); std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        const std::string t2 = txt();
+        r.setP("e_l1spd", r.p.get(r.idx("e_l1spd")) - 0.2f); std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        const std::string t3 = txt();
+        CHECK(t0 == "1 bar" && t1 == "1/2D" && t2 == "1/2" && t3 == "1/2D" && std::fabs(r.p.get(r.idx("l1spd01")) - r.p.get(r.idx("e_l1spd"))) < 0.01f,
+              "0.44.1: L1 Speed in Sync: one step = one note value (%s, %s, %s, back %s)", t0.c_str(), t1.c_str(), t2.c_str(), t3.c_str());
+        r.setP("dlysync", 1.0f); r.setP("dlyms", 219.0f); std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        std::string d0, d1; r.p.formatValue(r.idx("dlyms"), r.p.get(r.idx("dlyms")), d0);
+        r.setP("dlyms", r.p.get(r.idx("dlyms")) + 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        r.p.formatValue(r.idx("dlyms"), r.p.get(r.idx("dlyms")), d1);
+        CHECK(d0 != d1 && !d1.empty(), "0.44.1: Dly Time in Sync: one step = the next note value (%s -> %s)", d0.c_str(), d1.c_str());
+    }
+
     {   // 0.44: SIMILAR: a library of 30 generated sounds (kicks, snares, hats), half named, half not
-        std::system("rm -rf /tmp/mpctakt_simlib /home/claude/mpctakt/Content/Similar && mkdir -p /tmp/mpctakt_simlib/named /tmp/mpctakt_simlib/misc");
+        std::system("rm -rf /tmp/mpctakt_simlib /home/claude/mpctakt/Content/Similar && mkdir -p /tmp/mpctakt_simlib/named /tmp/mpctakt_simlib/misc/deeper/still");
         const int types[3] = {tk::syn::stKick, tk::syn::stSnare, tk::syn::stHatC};
         for (int t = 0; t < 3; ++t) for (int k = 0; k < 10; ++k)
         {
             char nm[160];
             if (k % 2 == 0) std::snprintf(nm, sizeof nm, "/tmp/mpctakt_simlib/named/%s %02d.wav", tk::syn::typeShort(types[t]), k);
-            else std::snprintf(nm, sizeof nm, "/tmp/mpctakt_simlib/misc/x%d%02d.wav", t, k);
+            else std::snprintf(nm, sizeof nm, "/tmp/mpctakt_simlib/misc%s/x%d%02d.wav", k == 9 ? "/deeper/still" : k == 7 ? "/deeper" : "", t, k);
             tk::syn::writeWav(nm, tk::syn::render(types[t], k % tk::syn::kNumStyles, 77 + k, 44100.0, 36), 44100);
         }
         Rig r; settle();
@@ -1291,7 +1312,8 @@ int main()
         const std::string addMsg = lib.addSource("/tmp/mpctakt_simlib");
         for (int k = 0; k < 400 && !(lib.idleForTest() && lib.sizeForTest() >= 30); ++k) std::this_thread::sleep_for(std::chrono::milliseconds(20));
         CHECK(lib.sizeForTest() == 30, "0.44: the library analyses the folder (%d sounds; %s)", (int)lib.sizeForTest(), addMsg.c_str());
-        CHECK(lib.addSource("/tmp/mpctakt_simlib/named").find("inside") != std::string::npos, "0.44: a folder inside one of the library is refused");
+        CHECK(lib.addSource("/tmp/mpctakt_simlib/named").find("already in") == 0, "0.44: a folder inside one of the library is refused");
+        { const auto so = lib.sources(); CHECK(so.size() == 1 && so[0].folders == 4 && so[0].count == 30, "0.44.1: every subfolder is analysed (4 subfolders, 3 levels: %d sounds, %d subfolders)", so.empty() ? 0 : so[0].count, so.empty() ? 0 : so[0].folders); }
         // pad 1 gets a named kick; its list: kicks (Same Type on)
         r.p.loadFileForTest(0, "/tmp/mpctakt_simlib/named/Kick 00.wav");
         r.setP("curInst", 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(1800));
@@ -1303,7 +1325,7 @@ int main()
             std::string row, q, info, src, add;
             r.p.formatValue(r.idx("simrow1"), 0.0f, row); r.p.formatValue(r.idx("simquery"), 0.0f, q); r.p.formatValue(r.idx("siminfo"), 0.0f, info);
             r.p.formatValue(r.idx("srcrow1"), 0.0f, src); r.p.formatValue(r.idx("srcinfo"), 0.0f, add);
-            CHECK(row.find('%') != std::string::npos && q.find("ref: Kick 00") != std::string::npos && info.find("30 sounds") != std::string::npos && src.find("ON") == 0 && add.find("ADD") == 0,
+            CHECK(row.find('%') != std::string::npos && q.find("ref: Kick 00") != std::string::npos && info.find("30 sounds") != std::string::npos && src.find("ON") == 0 && src.find("(+4 sub)") != std::string::npos && add.find("+ subfolders") != std::string::npos,
                   "0.44: SIMILAR texts: '%s' | '%s' | '%s' | '%s' | '%s'", row.c_str(), q.c_str(), info.c_str(), src.c_str(), add.c_str());
         }
         push("snext");

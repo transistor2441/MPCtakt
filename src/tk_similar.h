@@ -511,7 +511,7 @@ private:
 };
 
 // ---- the library: folders, index, search ----------------------------------------------------------------------------
-struct Source { std::string path; bool on = true; int count = 0; bool mounted = true; };
+struct Source { std::string path; bool on = true; int count = 0; bool mounted = true; int folders = 0; };   // folders: the subfolders found by the last scan
 struct Entry { std::string path; uint64_t size = 0; int64_t mtime = 0; Feat f; uint8_t nameCls = 255; };
 struct Hit { int entry = -1; float dist = 0.0f, match = 0.0f; };
 struct Query { Feat f; std::string path; uint64_t size = 0; };
@@ -577,14 +577,14 @@ public:
             for (const auto& s : sources_)
             {
                 if (s.path == path) return "already in the library";
-                if (under(path, s.path)) return "already inside " + baseOf(s.path);
+                if (under(path, s.path)) return "already in, with " + baseOf(s.path) + " (subfolders included)";
             }
             int merged = 0;
             for (size_t k = 0; k < sources_.size();) if (under(sources_[k].path, path)) { sources_.erase(sources_.begin() + (long)k); ++merged; } else ++k;
             if (sources_.size() >= 32) return "32 folders at most";
             sources_.push_back({path, true, 0, true});
             std::sort(sources_.begin(), sources_.end(), [](const Source& a, const Source& b) { return a.path < b.path; });
-            msg = merged ? "added (takes in " + std::to_string(merged) + " folders)" : "added: analysing";
+            msg = merged ? "added with its subfolders (takes in " + std::to_string(merged) + " folders)" : "added with its subfolders: analysing";
             dirty_ = true;
         }
         saveSources(); requestScan();
@@ -612,7 +612,7 @@ public:
     }
 
     // ---- status
-    struct Status { int sounds = 0, active = 0, offline = 0, todo = 0, done = 0, listed = 0; bool scanning = false, waiting = false; std::string current; };
+    struct Status { int sounds = 0, active = 0, offline = 0, todo = 0, done = 0, listed = 0, folders = 0; bool scanning = false, waiting = false; std::string current; };
     Status status() const { std::lock_guard<std::mutex> l(mx_); return st_; }
     uint64_t generation() const { std::lock_guard<std::mutex> l(mx_); return gen_; }
 
@@ -872,33 +872,37 @@ private:
         if (waited) { std::lock_guard<std::mutex> l(mx_); st_.waiting = false; }
         return running_.load();
     }
-    void walk(const std::string& dir, int depth, std::vector<std::string>& out)
+    void walk(const std::string& dir, int depth, std::vector<std::string>& out, int& folders)
     {
-        if (depth > 12 || out.size() >= 200000 || !running_.load()) return;
+        if (depth > 16 || out.size() >= 200000 || !running_.load()) return;
         for (const std::string& n : list_(dir))
         {
             if (n.empty() || n[0] == '.') continue;
             const std::string p = dir + "/" + n;
             if (isAudioName(n)) { out.push_back(p); continue; }
             uint64_t s; int64_t m; bool d = false;
-            if (fileStat(p, s, m, d) && d) walk(p, depth + 1, out);
+            if (fileStat(p, s, m, d) && d) { ++folders; walk(p, depth + 1, out, folders); }
         }
-        std::lock_guard<std::mutex> l(mx_); st_.listed = (int)out.size();
+        std::lock_guard<std::mutex> l(mx_); st_.listed = (int)out.size(); st_.folders = folders;
     }
     void scan(bool full)
     {
         std::vector<Source> src;
-        { std::lock_guard<std::mutex> l(mx_); src = sources_; st_.scanning = true; st_.done = 0; st_.todo = 0; st_.listed = 0; st_.current = "listing"; recountLocked(); }
+        { std::lock_guard<std::mutex> l(mx_); src = sources_; st_.scanning = true; st_.done = 0; st_.todo = 0; st_.listed = 0; st_.folders = 0; st_.current = "listing"; recountLocked(); }
         if (!waitIdle()) return;
         // 1. list the files of the folders that are on and plugged in
         std::vector<std::string> files;
         std::vector<std::string> listedRoots;
+        int folders = 0;
         for (const auto& s : src)
         {
             uint64_t sz; int64_t m; bool d = false;
             if (!s.on || !fileStat(s.path, sz, m, d) || !d) continue;
-            walk(s.path, 0, files);
+            const int f0 = folders;
+            walk(s.path, 0, files, folders);   // every subfolder, 16 levels deep
             listedRoots.push_back(s.path);
+            std::lock_guard<std::mutex> l(mx_);
+            for (auto& so : sources_) if (so.path == s.path) so.folders = folders - f0;
         }
         std::sort(files.begin(), files.end()); files.erase(std::unique(files.begin(), files.end()), files.end());
         // 2. what to analyse; what disappeared (in a listed folder, the file is gone)

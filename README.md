@@ -3,7 +3,7 @@
 16-pad drum sampler for the Akai MPC standalone (made on an MPC Live III), by transistor2441. VST2 built with the
 MPC Plugin Builder SDK 1.2.
 
-**Status: prototype 0.44** (December 2026). It plays and is tested on the MPC every version; see the history below
+**Status: prototype 0.44.1** (December 2026). It plays and is tested on the MPC every version; see the history below
 and `docs/WISHLIST.md` for what is waiting for a test on the machine.
 
 ## What it does
@@ -66,6 +66,14 @@ g++ -std=c++17 -O2 -Isrc tools/genkits.cpp -o genkits && ./genkits <Content fold
 - A soft clipper keeps the output below 0 dBFS; it is a safety net, not a limiter.
 
 # History
+
+## 0.44.1
+- SIMILAR: **ADD takes the folder open in BROWSE with all its subfolders** (16 levels). It used to take the selected
+  entry when it was a folder, and opening a folder often selects its first subfolder: only that one was added. Each
+  folder line shows its subfolders ("4210 (+37 sub)"); the status line counts files and folders while listing.
+- **LFO Speed and Dly Time in Sync move one note value per step**: the knob is continuous for the MPC, so a value it
+  leaves now goes on to the next note value in the direction it turned (1 bar, 1/2D, 1/2, 1/2T ...); Mult and the
+  pad change are taken into account. Free stays continuous (Hz, ms).
 
 ## 0.44
 - **SIMILAR** (BROWSE key, new page): the sounds nearest to Cur Pad's sample, from a library of folders you choose.

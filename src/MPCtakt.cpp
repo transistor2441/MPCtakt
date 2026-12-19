@@ -4494,10 +4494,8 @@ private:
         char b[96]; std::snprintf(b, sizeof b, "undone (%d pad%s), %d more step%s", n, n == 1 ? "" : "s", (int)simUndo_.size(), simUndo_.size() == 1 ? "" : "s");
         simMsg(b, now);
     }
-    std::string srcCandidate()   // what ADD would add: the folder selected in BROWSE, else the folder open there
-    {
-        BrwEntry e;
-        if (brwSelected(e) && e.dir && e.kind == 0 && !e.path.empty()) return e.path;
+    std::string srcCandidate()   // what ADD adds: the folder open in BROWSE, with all its subfolders
+    {   // (0.44.1: no longer the selected subfolder: opening a folder often selects its first subfolder)
         std::lock_guard<std::mutex> l(brwMx_);
         return brwDir_;
     }
@@ -4543,7 +4541,7 @@ private:
         std::string info;
         if (now < simMsgUntil_) info = simMsg_;
         else if (simSources_ == 0) info = "Library: no folder yet";
-        else if (st.scanning && st.todo == 0) info = "Library: looking for files (" + std::to_string(st.listed) + ")";
+        else if (st.scanning && st.todo == 0) info = "Library: looking for files (" + std::to_string(st.listed) + " in " + std::to_string(st.folders + 1) + " folders)";
         else if (st.scanning)
             info = "Analysing " + std::to_string(st.done) + " / " + std::to_string(st.todo) + "  -  " + std::to_string(st.active) + " sounds"
                  + (st.waiting ? "  -  waits: transport playing" : "");
@@ -4562,13 +4560,14 @@ private:
             if (i >= ns) { if (ns == 0 && k == 0) srows[0] = "(no folder)"; break; }
             const tk::sim::Source& so = simSrc_[(size_t)i];
             char b[160];
-            std::snprintf(b, sizeof b, "%s  %s  %s", !so.mounted ? "--" : so.on ? "ON" : "OFF", simShort(so.path, 2).c_str(),
-                          !so.mounted ? "offline" : std::to_string(so.count).c_str());
+            const std::string cnt = !so.mounted ? std::string("offline")
+                                  : std::to_string(so.count) + (so.folders > 0 ? " (+" + std::to_string(so.folders) + " sub)" : std::string());
+            std::snprintf(b, sizeof b, "%s  %s  %s", !so.mounted ? "--" : so.on ? "ON" : "OFF", simShort(so.path, 2).c_str(), cnt.c_str());
             srows[(size_t)k] = b;
         }
         std::string sinfo;
         if (now < srcMsgUntil_) sinfo = srcMsg_;
-        else { const std::string c = srcCandidate(); sinfo = c.empty() ? "ADD: open a folder in BROWSE first" : "ADD: " + simShort(c, 3); }
+        else { const std::string c = srcCandidate(); sinfo = c.empty() ? "ADD: open a folder in BROWSE first" : "ADD: " + simShort(c, 2) + " + subfolders"; }
         // only what changed is announced (the MPC then asks the new text)
         std::lock_guard<std::mutex> l(simMx_);
         auto upd = [&](std::string& dst, const std::string& v, int index) { if (dst != v) { dst = v; set(index, (float)(++simSeq_ % 100000)); notifyHostParameterChanged(index); } };
@@ -4610,7 +4609,7 @@ private:
             const tk::sim::Library::Status st = lib_.status();
             std::vector<tk::sim::Source> so = lib_.sources();
             bool same = so.size() == simSrc_.size();
-            for (size_t k = 0; same && k < so.size(); ++k) same = so[k].path == simSrc_[k].path && so[k].on == simSrc_[k].on && so[k].count == simSrc_[k].count && so[k].mounted == simSrc_[k].mounted;
+            for (size_t k = 0; same && k < so.size(); ++k) same = so[k].path == simSrc_[k].path && so[k].on == simSrc_[k].on && so[k].count == simSrc_[k].count && so[k].mounted == simSrc_[k].mounted && so[k].folders == simSrc_[k].folders;
             if (!same) { simSrc_.swap(so); simDirty_ = true; }
             simSources_ = (int)simSrc_.size();
             if (st.active != simSounds_) { simSounds_ = st.active; simDirty_ = true; }
@@ -4897,6 +4896,48 @@ private:
             const float dk = get(kDlySync);
             if (dk != dlyKey_) { dlyKey_ = dk; queueNotify(kDlyMs); }
         }
+        // 0.44.1: in Sync, Speed (LFO 1-3, Cur Pad) and Dly Time move one note value per step: a value the knob left
+        // goes on to the next note value in the direction it turned (the MPC turns them as continuous knobs)
+        if (!stateLoaded_.load(std::memory_order_acquire))
+        {
+            for (int l = 0; l < kNumLfo; ++l)
+            {
+                const int si = kEFx + lfoSet(l, lfSpeed);
+                const bool sync = get(kEFx + lfoSet(l, lfSync)) >= 0.5f;
+                const int mi = (int)std::lround(get(kEFx + lfoSet(l, lfMult)));
+                const float key = (sync ? 1000.0f : 0.0f) + (float)mi + (float)ci * 1e5f;
+                const float v = get(si);
+                if (!sync) { lfoSnapKey_[l] = key; lfoSnap_[l] = v; continue; }
+                std::vector<float> st; st.push_back(0.0f);
+                for (int i = 0; i < kNumLfoRates; ++i)
+                {
+                    const float sp = std::min(63.0f, (float)(16.0 / (kLfoRateBars[i] * multFactor(mi))));
+                    if (sp >= 0.05f && lfoRateIndex(sp, mi) == i) { st.push_back(sp); st.push_back(-sp); }
+                }
+                std::sort(st.begin(), st.end());
+                float t = v;
+                if (key != lfoSnapKey_[l] || !std::isfinite(lfoSnap_[l])) t = snapNearest(v, st);   // Sync on, Mult or pad changed
+                else if (std::fabs(v - lfoSnap_[l]) > 2e-3f) t = snapStep(v, lfoSnap_[l], st);   // (a stored value reads back rounded)
+                else t = lfoSnap_[l];
+                lfoSnapKey_[l] = key;
+                if (std::fabs(t - v) > 2e-3f) { set(si, t); notifyHostParameterChanged(si); }
+                lfoSnap_[l] = get(si);
+            }
+            const bool dsync = get(kDlySync) >= 0.5f;
+            const float dv = get(kDlyMs);
+            if (!dsync) { dlySnap_ = dv; dlySnapOn_ = false; }
+            else
+            {
+                std::vector<float> st; for (int d = 0; d <= 12; ++d) st.push_back(dlyMsOfDiv(d));
+                float t = dv;
+                if (!dlySnapOn_ || !std::isfinite(dlySnap_)) t = snapNearest(dv, st);
+                else if (std::fabs(dv - dlySnap_) > 0.05f) t = snapStep(dv, dlySnap_, st);
+                else t = dlySnap_;
+                dlySnapOn_ = true;
+                if (std::fabs(t - dv) > 0.05f) { set(kDlyMs, t); notifyHostParameterChanged(kDlyMs); }
+                dlySnap_ = get(kDlyMs);
+            }
+        }
         // LFO speed texts follow Sync, Mult and the tempo
         for (int l = 0; l < kNumLfo; ++l)
         {
@@ -5018,6 +5059,19 @@ private:
         const double hz = std::fabs(lfoFreeHz(plain)) * multFactor(mi);
         std::snprintf(b, sizeof b, hz < 1.0 ? "%.3f Hz%s" : hz < 10.0 ? "%.2f Hz%s" : "%.1f Hz%s", hz, plain < 0 ? " rev" : "");
         return b;
+    }
+    // 0.44.1: steps of a knob in Sync: the nearest allowed value, or the next one from `last` in the direction of `v`
+    static float snapNearest(float v, const std::vector<float>& st)
+    {
+        float best = st.front();
+        for (float x : st) if (std::fabs(x - v) < std::fabs(best - v)) best = x;
+        return best;
+    }
+    static float snapStep(float v, float last, const std::vector<float>& st)
+    {
+        if (v > last) { for (float x : st) if (x > last + 1e-4f && x >= v - 1e-4f) return x; return st.back(); }
+        for (auto it = st.rbegin(); it != st.rend(); ++it) if (*it < last - 1e-4f && *it <= v + 1e-4f) return *it;
+        return st.front();
     }
     // 0.41: Mult as a factor: x1/8 .. x256 (index 3 = x1)
     static double multFactor(int mi) { return std::exp2((double)(std::min(std::max(mi, 0), 11) - 3)); }
@@ -5243,6 +5297,8 @@ private:
     double scSpanSec_[2] = {2.0, 2.0};
     std::string genInfo_;
     float dlyKey_ = -1.0f;
+    float lfoSnap_[kNumLfo] = {NAN, NAN, NAN}, lfoSnapKey_[kNumLfo] = {-1.0f, -1.0f, -1.0f}, dlySnap_ = NAN;   // 0.44.1: Sync steps
+    bool dlySnapOn_ = false;
     // 0.41: pages GEN and MUTE take the pads (audio thread reads padMode_: 0 play, 1 GEN, 2 MUTE; the worker sets it)
     std::atomic<int> padMode_{0};
     std::atomic<int64_t> probeFetchMs_{0};
