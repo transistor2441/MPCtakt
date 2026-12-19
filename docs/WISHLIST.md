@@ -29,7 +29,8 @@ Efforts : **S** = 1 version, **M** = 2 à 3, **L** = 4 à 6, **XL** = plus de 6.
 - Q-Links : la 0.38 (SubTab à partir de 0) décalait d'un onglet ; retour à 1 en 0.39, à vérifier dans un projet neuf.
 - Listes (clic molette / double tap) : en 0.40, notre propre liste (grand bouton + liste des choix + flèche sur le choix courant). À vérifier : place de la liste par rapport au grand bouton, lecture, mémoire.
 - Générateur : variété et respect des styles à juger à l'oreille ; Rumble (one shot) à essayer sur le temps.
-- Pages GEN et MUTE : les pads agissent sur la page tant qu'elle est affichée (la MPC redemande la sonde) ; à vérifier qu'ils rejouent normalement en quittant l'écran du plugin.
+- Pages GEN, MUTE et BEAT : les pads agissent sur la page seulement transport arrêté (0.42) ; à vérifier qu'ils rejouent normalement en quittant la page ou l'écran du plugin.
+- BEAT (0.42) : rythmes par style à juger, Beat Play calé sur la grille, Beat Out enregistrable dans une piste, Export MIDI chargeable dans la MPC.
 - DELAY : marques des répétitions régulières (96 colonnes) : à vérifier.
 - EQ + LFO : gain d'EQ sans effet après avoir mis un LFO sur EQ3 Freq (non reproduit hors MPC ; peut-être un Q-Link mal affecté).
 - Craquements à l'ouverture de WAVE / VOL ENV en lecture (file de notifications ajoutée en 0.32).
@@ -48,8 +49,12 @@ Efforts : **S** = 1 version, **M** = 2 à 3, **L** = 4 à 6, **XL** = plus de 6.
 5. **Filtre** : enveloppe de filtre et suivi de clavier (S à M).
 6. **Navigateur** : pool des samples du projet, historique, saut alphabétique (S à M).
 7. **Remplacement à chaud** plus poussé : fondu croisé, préparation de plusieurs changements (M, priorité faible).
-8. **Interface** : finition visuelle (cosmétique), retrait de DIAG, revue des pages MIX (LEVEL, PITCH, PAN, GAIN) devenues
-   en partie doublons du MIXER.
+8. **Version desktop** (M) : le même plugin dans le logiciel MPC sur Mac (Apple silicon et Intel) et Windows. Le SDK 1.2
+   sait le faire (`build.py --desktop`, bundles `.vst` signés ad hoc, `mpc_local.py install` pour l'essayer) ; il faut
+   aussi des mises en page desktop (GUI.json) et vérifier les chemins (samples, kits, Patterns) sur l'ordinateur.
+9. **Passe cosmétique** (M) : une identité visuelle cohérente sur toutes les pages (couleurs, typographie, alignements,
+   tailles, images d'effets), lisibilité des textes, revue des pages MIX (LEVEL, PITCH, PAN, GAIN) devenues en partie
+   doublons du MIXER.
 
 ## Abandonné
 - Découpage des boucles en tranches (slicing) : trop compliqué à déclencher avec le modèle « un pad = un son ».
