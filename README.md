@@ -3,7 +3,7 @@
 16-pad drum sampler for the Akai MPC standalone (made on an MPC Live III), by transistor2441. VST2 built with the
 MPC Plugin Builder SDK 1.2.
 
-**Status: prototype 0.42.1** (December 2026). It plays and is tested on the MPC every version; see the history below
+**Status: prototype 0.43** (December 2026). It plays and is tested on the MPC every version; see the history below
 and `docs/WISHLIST.md` for what is waiting for a test on the machine.
 
 ## What it does
@@ -66,6 +66,14 @@ g++ -std=c++17 -O2 -Isrc tools/genkits.cpp -o genkits && ./genkits <Content fold
 - A soft clipper keeps the output below 0 dBFS; it is a safety net, not a limiter.
 
 # History
+
+## 0.43
+- **BEAT removed** (the rhythm generator of 0.42): its notes stayed in the plugin, and a plugin cannot write into the
+  MPC's sequencer (the SDK drops a plugin's MIDI output), so they could only reach the grid and the step sequencer
+  through a detour (Export MIDI, or recording the MIDI port). The MPC's own sequencer stays the place for notes.
+  The BROWSE key has BROWSE, KITS and GEN again; 42 parameters fewer (2952). A 0.42 project still loads (its BEAT
+  lines are ignored).
+- Everything else of 0.42.1 stays: desktop version, drop folder, GEN, MUTE.
 
 ## 0.42.1
 - **Desktop version** (MPC software on a computer): the plugin folder now also holds `VST/macOS-arm64`,

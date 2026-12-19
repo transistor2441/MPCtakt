@@ -32,7 +32,6 @@
 #include "tk_midiout.h"
 #include "tk_sidechain.h"
 #include "tk_synth.h"
-#include "tk_beat.h"
 #if defined(_WIN32)
 static inline struct tm* localtime_r(const time_t* t, struct tm* out) { return localtime_s(out, t) == 0 ? out : nullptr; }   // 0.42.1: desktop (Windows)
 #endif
@@ -310,13 +309,8 @@ constexpr int kXCols = 96;
 constexpr int kProbeG = kXColX0 + (kXCols - 90);                // 0.41: page GEN shown (pads toggle Change / Keep)
 constexpr int kProbeMu = kProbeG + 1;                             // 0.41: page MUTE shown (pads mute, long press solo)
 constexpr int kGenKeep0 = kProbeMu + 1;                           // 0.41: Gen Keep 01..16 (Change / Keep)
-constexpr int kBeatStyle = kGenKeep0 + 16;                       // 0.42: BEAT, the rhythm generator
-constexpr int kBeatBars = kBeatStyle + 1, kBeatDens = kBeatStyle + 2, kBeatSwing = kBeatStyle + 3, kBeatPlay = kBeatStyle + 4,
-              kBeatOut = kBeatStyle + 5, kBeatGo = kBeatStyle + 6, kBeatExport = kBeatStyle + 7, kBeatInfo = kBeatStyle + 8,
-              kProbeBt = kBeatStyle + 9;
-constexpr int kBeatKeep0 = kProbeBt + 1;                          // Beat Keep 01..16 (Change / Keep)
-constexpr int kBeatLine0 = kBeatKeep0 + 16;                       // Beat Line 01..16 (display: the first bar as text)
-constexpr int kNumParams = kBeatLine0 + 16;
+// (0.42 had BEAT here, the rhythm generator, removed in 0.43: a plugin cannot write into the MPC's sequencer)
+constexpr int kNumParams = kGenKeep0 + 16;
 const char* const kLfoRateNames[] = { "8 bars", "4 bars", "2 bars", "1 bar", "1/2D", "1/2", "1/2T", "1/4D", "1/4", "1/4T",
                                       "1/8D", "1/8", "1/8T", "1/16D", "1/16", "1/16T", "1/32", "1/32T", "1/64" };
 const double kLfoRateBars[] = { 8, 4, 2, 1, 0.75, 0.5, 1.0 / 3, 0.375, 0.25, 1.0 / 6, 0.1875, 0.125, 1.0 / 12, 0.09375, 0.0625,
@@ -758,21 +752,6 @@ public:
             disp(mpc::intParam("probeg", "Probe G", 0, 1, 0));    // 0.41
             disp(mpc::intParam("probemu", "Probe Mu", 0, 1, 0));
             for (int k = 0; k < kInst; ++k) { char id[16], nm[24]; std::snprintf(id, sizeof id, "genk%02d", k + 1); std::snprintf(nm, sizeof nm, "Gen Keep %02d", k + 1); addParam(mpc::choiceParam(id, nm, {"Change", "Keep"}, 0)); }
-            {   // 0.42: BEAT
-                std::vector<std::string> st; for (int i = 0; i < tk::syn::kNumStyles; ++i) st.push_back(tk::syn::styleName(i));
-                addParam(mpc::choiceParam("beatstyle", "Beat Style", st, 0));
-                addParam(mpc::choiceParam("beatbars", "Beat Bars", {"1 bar", "2 bars", "4 bars"}, 1));
-                addParam(mpc::floatParam("beatdens", "Beat Density", 0.0f, 100.0f, 50.0f, "%", 0));
-                addParam(mpc::floatParam("beatswing", "Beat Swing", 50.0f, 75.0f, 50.0f, "%", 0));
-                addParam(mpc::choiceParam("beatplay", "Beat Play", {"Off", "On"}, 0));
-                addParam(mpc::choiceParam("beatout", "Beat Out", {"Off", "On"}, 0));
-                addParam(mpc::boolParam("beatgo", "Beat Gen", false));
-                addParam(mpc::boolParam("beatexp", "Export MIDI", false));
-                disp(mpc::intParam("beatinfo", "Beat Info", 0, 100000, 0));
-                disp(mpc::intParam("probebt", "Probe Bt", 0, 1, 0));
-                for (int k = 0; k < kInst; ++k) { char id[16], nm[24]; std::snprintf(id, sizeof id, "beatk%02d", k + 1); std::snprintf(nm, sizeof nm, "Beat Keep %02d", k + 1); addParam(mpc::choiceParam(id, nm, {"Change", "Keep"}, 0)); }
-                for (int k = 0; k < kInst; ++k) { char id[16], nm[24]; std::snprintf(id, sizeof id, "beatl%02d", k + 1); std::snprintf(nm, sizeof nm, "Beat Line %02d", k + 1); disp(mpc::intParam(id, nm, 0, 100000, 0)); }
-            }
             for (bool& a : touchArmed_) a = true;
             for (auto& m : ccMap_) m.store(kNoParam);
         }
@@ -840,7 +819,6 @@ public:
             out.push_back((uint8_t)(n & 0xFF)); out.push_back((uint8_t)(n >> 8));
             out.insert(out.end(), f.begin(), f.begin() + (long)n);
         }
-        // (0.42: the BEAT lines follow the learnt CCs, "BT01", see below)
         // 0.19: learnt CCs, "LRN1", count, then (CC, parameter id) pairs; ids are permanent, indices are not used
         const uint8_t l[4] = {'L', 'R', 'N', '1'}; out.insert(out.end(), l, l + 4);
         std::vector<std::pair<int, int>> maps;
@@ -851,15 +829,6 @@ public:
             const std::string& id = param(m.second).id;
             out.push_back((uint8_t)m.first); out.push_back((uint8_t)std::min<size_t>(id.size(), 255));
             out.insert(out.end(), id.begin(), id.begin() + (long)std::min<size_t>(id.size(), 255));
-        }
-        // 0.42: BEAT lines: "BT01", then per pad bars, 64 velocities, 64 lengths
-        const uint8_t bt[4] = {'B', 'T', '0', '1'}; out.insert(out.end(), bt, bt + 4);
-        const int cur = beatCur_.load(std::memory_order_acquire);
-        for (int k = 0; k < kInst; ++k)
-        {
-            const tk::beat::Line& L = beat_[cur][k];
-            out.push_back((uint8_t)L.bars);
-            out.insert(out.end(), L.vel, L.vel + tk::beat::kMaxSteps); out.insert(out.end(), L.len, L.len + tk::beat::kMaxSteps);
         }
     }
     void loadExtraState(const uint8_t* data, size_t size) override
@@ -890,20 +859,7 @@ public:
                     for (int i = 0; i < numParams(); ++i) if (param(i).id == id) { ccMap_[cc].store(i); break; }
                 }
             }
-            if (pos + 4 <= size && std::memcmp(data + pos, "BT01", 4) == 0)
-            {   // 0.42: BEAT lines
-                pos += 4;
-                const int nxt = 1 - beatCur_.load(std::memory_order_acquire);
-                const size_t per = 1 + 2 * (size_t)tk::beat::kMaxSteps;
-                for (int k = 0; k < kInst && pos + per <= size; ++k)
-                {
-                    tk::beat::Line& L = beat_[nxt][k];
-                    L.bars = std::min(std::max((int)data[pos], 1), tk::beat::kMaxBars); ++pos;
-                    std::memcpy(L.vel, data + pos, tk::beat::kMaxSteps); pos += tk::beat::kMaxSteps;
-                    std::memcpy(L.len, data + pos, tk::beat::kMaxSteps); pos += tk::beat::kMaxSteps;
-                }
-                beatCur_.store(nxt, std::memory_order_release);
-            }
+            // 0.42 projects may end with the BEAT lines ("BT01"): ignored since 0.43
         }
         stateLoaded_.store(true, std::memory_order_release);
     }
@@ -984,18 +940,12 @@ public:
             fxPageOpened_.store(true, std::memory_order_release); out = " "; return true;
         }
         if (index >= kRulerT0 && index < kRulerT0 + kNumRulerT) { std::lock_guard<std::mutex> l(kitMx_); out = rulerText_[index - kRulerT0]; return true; }
-        if (index == kBeatInfo) { std::lock_guard<std::mutex> l(kitMx_); out = beatInfo_.empty() ? std::string("Beat Gen makes the lines") : beatInfo_; return true; }
-        if (index >= kBeatLine0 && index < kBeatLine0 + kInst)
-        {
-            const tk::beat::Line& L = beat_[beatCur_.load(std::memory_order_acquire)][index - kBeatLine0];
-            out = L.any() ? tk::beat::lineText(L) : std::string("-"); return true;
-        }
         if (index == kGenInfo) { std::lock_guard<std::mutex> l(kitMx_); out = genInfo_.empty() ? std::string("New Kit or Generate") : genInfo_; return true; }
         if (index == kXInfo) { std::lock_guard<std::mutex> l(kitMx_); out = xInfo_; return true; }
         if (index == kMidiOutState) { std::lock_guard<std::mutex> l(kitMx_); out = midiOutShown_.empty() ? std::string("off") : midiOutShown_; return true; }
-        if (index == kProbeG || index == kProbeMu || index == kProbeBt)   // 0.41: GEN / MUTE (0.42: BEAT) shown: the pads act on the page (see padMode_)
+        if (index == kProbeG || index == kProbeMu)   // 0.41: GEN / MUTE shown: the pads act on the page (see padMode_)
         {
-            page_.store(index == kProbeG ? pgGen : index == kProbeMu ? pgMute : pgBeat, std::memory_order_release);
+            page_.store(index == kProbeG ? pgGen : pgMute, std::memory_order_release);
             probeFetchMs_.store(nowMs(), std::memory_order_release);
             out = " "; return true;
         }
@@ -1261,20 +1211,10 @@ public:
             for (int k = 0; k < kInst; ++k) { std::memset(scrL_[k], 0, sizeof(float) * (size_t)m); std::memset(scrR_[k], 0, sizeof(float) * (size_t)m); voiced_[k] = false; }
         }
         int cursor = 0;
-        const int nb = collectBeat(n);   // 0.42: BEAT lines played by the plugin, merged with the incoming notes in time
-        int ib = 0;
-        for (int e = 0; e <= ctx.numMidiEvents; ++e)
+        for (int e = 0; e < ctx.numMidiEvents; ++e)
         {
-            const int at = e < ctx.numMidiEvents ? std::min(std::max(ctx.midi[e].sampleOffset, 0), n) : n;
-            for (; ib < nb && beatEv_[ib].off <= at && beatEv_[ib].off < n; ++ib)
-            {
-                const BeatEv& b = beatEv_[ib];
-                if (b.off > cursor) { render(outL, outR, cursor, b.off); cursor = b.off; }
-                evAt_ = b.off;
-                playBeat(b);
-            }
-            if (e == ctx.numMidiEvents) break;
             const mpc::MidiEvent& ev = ctx.midi[e];
+            const int at = std::min(std::max(ev.sampleOffset, 0), n);
             if (at > cursor) { render(outL, outR, cursor, at); cursor = at; }
             evAt_ = at;
             handleMidi(ev, takeLive(ev));
@@ -1962,8 +1902,7 @@ private:
     void processMidiOut(std::chrono::steady_clock::time_point now)
     {
         const bool table = get(kMidiOut) >= 0.5f;
-        const bool beatOut = get(kBeatOut) >= 0.5f;   // 0.42: the BEAT lines as notes
-        const bool want = table || beatOut || get(scIdx(0, scCcOn)) >= 0.5f || get(scIdx(1, scCcOn)) >= 0.5f;   // 0.38: the sidechains use the port too
+        const bool want = table || get(scIdx(0, scCcOn)) >= 0.5f || get(scIdx(1, scCcOn)) >= 0.5f;   // 0.38: the sidechains use the port too
         if (!want && midiOut_.isOpen()) { midiOut_.close(); midiOutText("off"); }
         if (!want) { if (midiOutShown_.empty()) midiOutText("off"); return; }
         if (!midiOut_.isOpen())
@@ -1973,12 +1912,6 @@ private:
             if (!midiOut_.open("MPCtakt", "MPCtakt Midi Out")) { midiOutText(midiOut_.state()); return; }
             for (int k = 0; k < kInst; ++k) for (int c = 0; c < 128; ++c) ccOutLast_[k][c].store(-1, std::memory_order_relaxed);
             midiOutPrimed_ = false;
-        }
-        for (unsigned rd = beatR_.load(std::memory_order_relaxed), wr = beatW_.load(std::memory_order_acquire); rd != wr; ++rd)
-        {   // 0.42: BEAT notes queued by the audio thread
-            const BeatOut& e = beatRing_[rd & 255];
-            if (beatOut) midiOut_.note(0, e.key, e.vel);
-            beatR_.store(rd + 1, std::memory_order_release);
         }
         if (!table) { midiOutPrimed_ = false; if (now >= midiOutTextAt_) { midiOutTextAt_ = now + std::chrono::milliseconds(500); midiOutText(midiOut_.state() + " (sidechain only), " + std::to_string(midiOut_.sent()) + " CC sent"); } return; }
         const bool dt = get(kCcMap) >= 0.5f;
@@ -2590,8 +2523,6 @@ private:
     const float* busForTest(int b) const { return busL_[b]; }
     unsigned scQueuedForTest() const { return scQWrite_.load(); }
     std::string scCcUseForTest(int g, int ch, int num) const { return scCcUse(g, ch, num); }
-    unsigned beatPlayedForTest() const { return beatPlayed_.load(); }
-    std::string beatLineForTest(int pad) const { const tk::beat::Line& L = beat_[beatCur_.load()][pad]; std::string t; for (int i = 0; i < L.bars * 16; ++i) t += L.vel[i] ? 'x' : '.'; return t; }
     std::string sampleFileForTest(int pad) const
     {
         std::lock_guard<std::mutex> l(const_cast<std::mutex&>(filesMx_));
@@ -3854,7 +3785,6 @@ private:
                 // reliably (0.41 toggled mutes on its own with notes in the step sequencer), so every note plays.
                 const int pmd = padMode_.load(std::memory_order_relaxed);
                 if (pmd == 1) genToggle_.fetch_xor(1u << k, std::memory_order_acq_rel);
-                else if (pmd == 3) beatToggle_.fetch_xor(1u << k, std::memory_order_acq_rel);
                 else { mutePressAt_[k] = samplesDone_ + (uint64_t)e.sampleOffset; mutePressed_ |= 1u << k; }
             }
             else if (k >= 0 && k < kInst) { trigger(k, e.velocity()); pendingPad_.store(k | bits, std::memory_order_release); }
@@ -4294,14 +4224,12 @@ private:
         const int pg = page_.load(std::memory_order_acquire);
         const int64_t t = nowMs();
         int mode = 0;
-        if (pg == pgGen || pg == pgMute || pg == pgBeat)
+        if (pg == pgGen || pg == pgMute)
         {
-            if (t - padProbeAskMs_ >= 400) { padProbeAskMs_ = t; queueNotify(pg == pgGen ? kProbeG : pg == pgMute ? kProbeMu : kProbeBt); }
-            if (t - probeFetchMs_.load(std::memory_order_acquire) < 1500) mode = pg == pgGen ? 1 : pg == pgMute ? 2 : 3;
+            if (t - padProbeAskMs_ >= 400) { padProbeAskMs_ = t; queueNotify(pg == pgGen ? kProbeG : kProbeMu); }
+            if (t - probeFetchMs_.load(std::memory_order_acquire) < 1500) mode = pg == pgGen ? 1 : 2;
         }
         padMode_.store(mode, std::memory_order_release);
-        const uint32_t bt = beatToggle_.exchange(0, std::memory_order_acq_rel);
-        for (int k = 0; k < kInst; ++k) if (bt & (1u << k)) { set(kBeatKeep0 + k, get(kBeatKeep0 + k) >= 0.5f ? 0.0f : 1.0f); notifyHostParameterChanged(kBeatKeep0 + k); }
         const uint32_t gt = genToggle_.exchange(0, std::memory_order_acq_rel), mt = muteToggle_.exchange(0, std::memory_order_acq_rel),
                        stg = soloToggle_.exchange(0, std::memory_order_acq_rel);
         for (int k = 0; k < kInst; ++k)
@@ -4310,120 +4238,6 @@ private:
             if (gt & (1u << k)) flip(kGenKeep0 + k);
             if (mt & (1u << k)) flip(xidx(xMute, k));
             if (stg & (1u << k)) flip(xidx(xSolo, k));
-        }
-    }
-    // 0.42: BEAT playback (audio thread). Steps are 16th notes on the host's grid (bar 1 starts at ppq 0, 4/4); odd
-    // steps are delayed by the swing. A note's length (Gate pads, MIDI out) ends it after len steps.
-    struct BeatEv { int off, k, vel, len; };
-    BeatEv beatEv_[kInst * 8];
-    int collectBeat(int n)
-    {
-        const double sr = std::max(8000.0, blockSr_);
-        const double spq = 60.0 / std::max(20.0, blockBpm_) * sr;
-        for (int k = 0; k < kInst; ++k)
-            if (beatOffAt_[k] && beatOffAt_[k] <= samplesDone_ + (uint64_t)n) { beatNoteOff(k); beatOffAt_[k] = 0; }
-        // 0.42.1: Beat Play (sound) and Beat Out (notes on the MIDI port) work apart: Out alone sends the notes silently,
-        // to record them in an MPC track without hearing them twice
-        if ((get(kBeatPlay) < 0.5f && get(kBeatOut) < 0.5f) || !blockPpqValid_ || !playing_.load(std::memory_order_relaxed)) return 0;
-        const int cur = beatCur_.load(std::memory_order_acquire);
-        const double swingQ = (std::min(75.0f, std::max(50.0f, get(kBeatSwing))) * 0.01 - 0.5) * 0.5;
-        const double ppq0 = blockPpq_, ppq1 = ppq0 + n / spq;
-        int count = 0;
-        for (int64_t g = (int64_t)std::floor(ppq0 * 4.0) - 1; g <= (int64_t)std::ceil(ppq1 * 4.0); ++g)
-        {
-            const double t = g / 4.0 + ((g & 1) ? swingQ : 0.0);
-            if (t < ppq0 || t >= ppq1) continue;
-            const int off = std::min(n - 1, std::max(0, (int)((t - ppq0) * spq)));
-            for (int k = 0; k < kInst && count < kInst * 8; ++k)
-            {
-                const tk::beat::Line& L = beat_[cur][k];
-                const int ls = std::max(1, L.bars) * tk::beat::kStepsPerBar;
-                const int i = (int)(((g % ls) + ls) % ls);
-                if (L.vel[i]) beatEv_[count++] = { off, k, L.vel[i], std::max<int>(1, L.len[i]) };
-            }
-        }
-        std::stable_sort(beatEv_, beatEv_ + count, [](const BeatEv& a, const BeatEv& b) { return a.off < b.off; });
-        return count;
-    }
-    void beatQueue(int key, int vel)
-    {
-        const unsigned w = beatW_.load(std::memory_order_relaxed);
-        if (w - beatR_.load(std::memory_order_acquire) >= 256) return;   // the worker is behind: drop
-        beatRing_[w & 255] = { (uint8_t)std::min(127, std::max(0, key)), (uint8_t)vel };
-        beatW_.store(w + 1, std::memory_order_release);
-    }
-    void beatNoteOff(int k)
-    {
-        for (int v = 0; v < kVoicesPerInst; ++v) if (voices_[k][v].active && voices_[k][v].gate) voices_[k][v].env.noteOff();
-        if (get(kBeatOut) >= 0.5f) beatQueue(base_ + k, 0);
-    }
-    void playBeat(const BeatEv& b)
-    {
-        if (beatOffAt_[b.k]) beatNoteOff(b.k);
-        if (get(kBeatPlay) >= 0.5f) trigger(b.k, b.vel);
-        beatPlayed_.fetch_add(1, std::memory_order_relaxed);
-        if (get(kBeatOut) >= 0.5f) beatQueue(base_ + b.k, b.vel);
-        const double stepSamples = 60.0 / std::max(20.0, blockBpm_) * std::max(8000.0, blockSr_) / 4.0;
-        beatOffAt_[b.k] = samplesDone_ + (uint64_t)b.off + (uint64_t)std::max(1.0, b.len * stepSamples - 32.0);
-    }
-    // 0.42: BEAT (worker): Beat Gen makes the lines of the pads not on Keep, Export MIDI writes a .mid file
-    int padType(int k)
-    {
-        std::string f;
-        { std::lock_guard<std::mutex> l(filesMx_); const int i = (int)std::lround(get(pidx(pSample, k))); if (i >= 1 && i <= (int)files_.size()) f = files_[(size_t)i - 1]; }
-        return tk::beat::guessType(f, (int)std::lround(get(kGen0 + k)));
-    }
-    void updateBeat()
-    {
-        if (took(psBeatGo))
-        {
-            const int cur = beatCur_.load(std::memory_order_acquire), nxt = 1 - cur;
-            tk::beat::Ctx c;
-            c.style = std::min(std::max((int)std::lround(get(kBeatStyle)), 0), tk::syn::kNumStyles - 1);
-            static const int barSet[3] = {1, 2, 4};
-            c.bars = barSet[std::min(std::max((int)std::lround(get(kBeatBars)), 0), 2)];
-            c.density = get(kBeatDens) * 0.01f;
-            const uint32_t seed = (uint32_t)std::time(nullptr) * 2654435761u + (++beatRun_) * 40503u;
-            int types[kInst]; for (int k = 0; k < kInst; ++k) types[k] = padType(k);
-            auto keepLine = [&](int k) {   // a kept line keeps its notes; with more bars it repeats
-                tk::beat::Line L = beat_[cur][k];
-                const int ob = std::max(1, L.bars);
-                for (int i = ob * 16; i < c.bars * 16; ++i) { L.vel[i] = L.vel[i % (ob * 16)]; L.len[i] = L.len[i % (ob * 16)]; }
-                L.bars = c.bars; return L;
-            };
-            int kickPad = -1;
-            for (int k = 0; k < kInst; ++k) if (types[k] == tk::syn::stKick) { kickPad = k; break; }
-            if (kickPad >= 0)
-            {
-                beat_[nxt][kickPad] = get(kBeatKeep0 + kickPad) >= 0.5f ? keepLine(kickPad) : tk::beat::makeLine(tk::syn::stKick, c, seed + (uint32_t)kickPad * 7919u);
-                c.kick = &beat_[nxt][kickPad];
-            }
-            int made = 0;
-            for (int k = 0; k < kInst; ++k)
-            {
-                if (k == kickPad) { made += get(kBeatKeep0 + k) < 0.5f; continue; }
-                if (get(kBeatKeep0 + k) >= 0.5f) { beat_[nxt][k] = keepLine(k); continue; }
-                beat_[nxt][k] = tk::beat::makeLine(types[k], c, seed + (uint32_t)k * 7919u);
-                ++made;
-            }
-            beatCur_.store(nxt, std::memory_order_release);
-            char b[96]; std::snprintf(b, sizeof b, "%s, %d bar%s: %d new line%s", tk::syn::styleName(c.style), c.bars, c.bars > 1 ? "s" : "", made, made == 1 ? "" : "s");
-            beatText(b);
-            for (int k = 0; k < kInst; ++k) { set(kBeatLine0 + k, (float)((beatSeq_ + k) % 100000)); notifyHostParameterChanged(kBeatLine0 + k); }
-        }
-        if (took(psBeatExport))
-        {
-            const int cur = beatCur_.load(std::memory_order_acquire);
-            bool use[kInst]; bool any = false;
-            for (int k = 0; k < kInst; ++k) { use[k] = beat_[cur][k].any(); any = any || use[k]; }
-            if (!any) { beatText("nothing to export: Beat Gen first"); return; }
-            const std::string dir = mpc::contentPath("Patterns");
-            tk::makeDir(dir);
-            char stamp[32]; { std::time_t t = std::time(nullptr); std::tm tmv; localtime_r(&t, &tmv); std::strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", &tmv); }
-            const int st = std::min(std::max((int)std::lround(get(kBeatStyle)), 0), tk::syn::kNumStyles - 1);
-            const std::string name = std::string(tk::syn::styleName(st)) + " " + stamp + ".mid";
-            const bool ok = tk::beat::writeMidi(dir + "/" + name, beat_[cur], use, kInst, base_, blockTempo_ > 20.0 ? blockTempo_ : tk::syn::styleBpm(st), get(kBeatSwing) * 0.01f);
-            beatText(ok ? "exported: Patterns/" + name : "could not write Patterns/" + name);
         }
     }
     // 0.42.1: drop folder. SDK plugins have no window of their own (the MPC draws them), so files cannot be dropped on
@@ -4511,16 +4325,11 @@ private:
     }
     std::chrono::steady_clock::time_point dropAt_{};
     bool dropMade_ = false;
-    void beatText(const std::string& t)
-    {
-        { std::lock_guard<std::mutex> l(kitMx_); beatInfo_ = t; }
-        beatSeq_ = (beatSeq_ + 1) % 100000; set(kBeatInfo, (float)beatSeq_); notifyHostParameterChanged(kBeatInfo);
-    }
     void updateGen(std::chrono::steady_clock::time_point now)
     {
         (void)now;
         updatePadMode();
-        if (!stateLoaded_.load(std::memory_order_acquire)) { updateBeat(); updateDrop(now); }
+        if (!stateLoaded_.load(std::memory_order_acquire)) updateDrop(now);
         if (stateLoaded_.load(std::memory_order_acquire)) return;
         const bool fresh = took(psGenNew);
         const bool go = took(psGenGo);
@@ -4906,7 +4715,7 @@ private:
     bool tsBaseline_ = false; std::chrono::steady_clock::time_point tsGuessUntil_{}, tsTextAt_{};
     std::string tsGuessText_, tsLastText_, tsLastRegion_, xInfo_; int tsSeq_ = 0, xSeq_ = 0;
     enum PageId { pgUnknown = 0, pgOther, pgWave, pgEnv, pgFilter, pgEq, pgLfo1, pgLfo2, pgLfo3, pgMixer, pgDelay, pgReverb, pgChorus,
-                  pgScA, pgScB, pgStretch, pgGen, pgMute, pgBeat };
+                  pgScA, pgScB, pgStretch, pgGen, pgMute };
     std::atomic<int> page_{pgUnknown};
     std::vector<int> notifyQ_; size_t notifyHead_ = 0; std::vector<char> notifyQueued_;
     std::chrono::steady_clock::time_point fxFlipAt_[2]{}, fxResend_{}, fxLiveAt_{}, fxTextAt_{}, fxCurveAt_{};
@@ -4975,17 +4784,7 @@ private:
     // 0.41: pages GEN and MUTE take the pads (audio thread reads padMode_: 0 play, 1 GEN, 2 MUTE; the worker sets it)
     std::atomic<int> padMode_{0};
     std::atomic<int64_t> probeFetchMs_{0};
-    std::atomic<uint32_t> genToggle_{0}, muteToggle_{0}, soloToggle_{0}, beatToggle_{0};
-    // 0.42: BEAT. Two buffers of 16 lines: the worker writes the one not in use, then flips beatCur_ (read by the audio
-    // thread). Notes for the MIDI port go through a ring (audio -> worker).
-    tk::beat::Line beat_[2][kInst];
-    std::atomic<int> beatCur_{0};
-    std::string beatInfo_; int beatSeq_ = 0; uint32_t beatRun_ = 0;
-    uint64_t beatOffAt_[kInst] = {};          // audio: sample clock of the pending note-off of a Gate line note
-    struct BeatOut { uint8_t key, vel; };
-    BeatOut beatRing_[256]; std::atomic<unsigned> beatW_{0}, beatR_{0};
-    int64_t lastBeatSteps_ = -1;
-    std::atomic<unsigned> beatPlayed_{0};
+    std::atomic<uint32_t> genToggle_{0}, muteToggle_{0}, soloToggle_{0};
     uint64_t mutePressAt_[16] = {};
     uint32_t mutePressed_ = 0;
     uint64_t samplesDone_ = 0;
@@ -5068,7 +4867,7 @@ private:
     // therefore counted as it arrives (parameterChanged, any thread): a press is 0 -> 1; a release does nothing, unless
     // the button stayed on for more than 1.5 s (it is latching: an old skin, a Q-Link, automation), then it counts too.
     // The worker takes the presses with took(); a state load or the first pass only records the count.
-    enum PushSlot { psKitLoad = 0, psKitSave, psLearn, psLearnClr, psUp, psOpen, psLoad, psFav, psClear, psRenKit, psRenBank, psTsGuess, psGenNew, psGenGo, psBeatGo, psBeatExport, kNumPush };
+    enum PushSlot { psKitLoad = 0, psKitSave, psLearn, psLearnClr, psUp, psOpen, psLoad, psFav, psClear, psRenKit, psRenBank, psTsGuess, psGenNew, psGenGo, kNumPush };
     static int pushSlot(int index)
     {
         switch (index)
@@ -5078,7 +4877,6 @@ private:
             case kBrwLoad: return psLoad; case kBrwFav: return psFav; case kBrwClear: return psClear;
             case kRenKit: return psRenKit; case kRenBank: return psRenBank; case kTsGuess: return psTsGuess;
             case kGenNew: return psGenNew; case kGenGo: return psGenGo;
-            case kBeatGo: return psBeatGo; case kBeatExport: return psBeatExport;
             default: return -1;
         }
     }

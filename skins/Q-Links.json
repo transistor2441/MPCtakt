@@ -353,29 +353,6 @@
         }
       },
       {
-        "Tab": 3,
-        "SubTab": 4,
-        "Bank Direction": "RowTopDown",
-        "Q-Links": {
-          "Q-Link 1": 2956,
-          "Q-Link 2": 2957,
-          "Q-Link 3": 2958,
-          "Q-Link 4": 2959,
-          "Q-Link 5": 2952,
-          "Q-Link 6": 2953,
-          "Q-Link 7": 2954,
-          "Q-Link 8": 2955,
-          "Q-Link 9": 2956,
-          "Q-Link 10": 2957,
-          "Q-Link 11": 2958,
-          "Q-Link 12": 2959,
-          "Q-Link 13": 2952,
-          "Q-Link 14": 2953,
-          "Q-Link 15": 2954,
-          "Q-Link 16": 2955
-        }
-      },
-      {
         "Tab": 4,
         "SubTab": 1,
         "Bank Direction": "RowTopDown",

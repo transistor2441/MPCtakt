@@ -1043,7 +1043,7 @@ def post032(tui, tabs, prm, done):
                 if get(get(e, "componentData"), "name") == "kit name":
                     set_(get(e, "bounds"), "bounds", "40 470 1200 56")
             comps.append(P(label("edit name", "Value", prm("Edit Name"), rect(40, 530, 1200, 50), 34.0, "ff4ce06a")))
-        if name not in ("WAVE", "AMP ENV", "STRETCH", "FILTER", "EQ", "LFO 1", "LFO 2", "LFO 3", "MIXER", "DELAY", "REVERB", "CHORUS", "SC A", "SC B", "GEN", "MUTE", "BEAT"):
+        if name not in ("WAVE", "AMP ENV", "STRETCH", "FILTER", "EQ", "LFO 1", "LFO 2", "LFO 3", "MIXER", "DELAY", "REVERB", "CHORUS", "SC A", "SC B", "GEN", "MUTE"):
             comps.append(P(label("probe o", "Value", prm("Probe O"), rect(1180, 2, 90, 30), 22.0, "00000000")))
 
 
@@ -1344,35 +1344,6 @@ def post041(tui, tabs, prm, done):
             set_(t, "qlinkBoundsData", rects)
             comps.extend(P(add))
             done.append("GEN one page")
-        if name == "BEAT":   # 0.42: settings on the left, the 16 lines (first bar) with Change / Keep on the right
-            left = {"Beat Style": (23, 34, "knobUniMenuS", 240, 66), "Beat Bars": (271, 34, "knobUniMenuS", 240, 66),
-                    "Beat Density": (23, 110, "knobUniS", 240, 66), "Beat Swing": (271, 110, "knobUniS", 240, 66)}
-            buttons = {"Beat Play": (23, 190), "Beat Out": (271, 190), "Beat Gen": (23, 300), "Export MIDI": (271, 300)}
-            for e in comps:
-                cd = get(e, "componentData"); nm = get(cd, "name")
-                if nm in left:
-                    x, y, ty, w, h = left[nm]
-                    set_(cd, "type", ty); set_(get(e, "bounds"), "bounds", rect(x, y, 172, h))
-                elif nm in buttons:
-                    x, y = buttons[nm]
-                    b = get(get(e, "bounds"), "bounds").split()
-                    set_(get(e, "bounds"), "bounds", rect(x, y, 236 if nm in ("Beat Gen", "Export MIDI") else 230, 90 if nm in ("Beat Gen", "Export MIDI") else 72))
-            add = [label("probe bt", "Value", prm("Probe Bt"), rect(1180, 596, 90, 30), 22.0, "00000000"),
-                   label("beat info", "Value", prm("Beat Info"), rect(23, 404, 500, 40), 22.0, "ff4ce06a"),
-                   text_label("beat help 1", "Pads: Change / Keep. Play: MPCtakt plays the lines.", rect(23, 450, 500, 32), 22.0),
-                   text_label("beat help 2", "Out: notes on MPCtakt Midi Out (record them).", rect(23, 484, 500, 32), 22.0),
-                   text_label("beat help 3", "Export MIDI: Content/Patterns/*.mid", rect(23, 518, 500, 32), 22.0)]
-            for i, k in enumerate(GEN_PADS):
-                row, col = divmod(i, 4)
-                x, y = GEN_X0 + col * GEN_DX, GEN_Y0 + row * GEN_DY
-                add += [label("bname %d" % k, "Value", prm("Pad Name %02d" % k), rect(x, y, 172, 26), 18.0, "ff9a9aa0"),
-                        label("bline %d" % k, "Value", prm("Beat Line %02d" % k), rect(x, y + 26, 172, 38), 22.0, "ffffffff"),
-                        entry("bkeep %d" % k, "Button", {"version": 2, "onImage": "tk_keep_on.png", "offImage": "tk_keep.png", "buttonId": 1,
-                                                        "numButtonsInGroup": 1, "handleName": prm("Beat Keep %02d" % k), "gestureBehaviour": "Instant"},
-                              rect(x, y + 68, 172, 48))]
-            set_(t, "qlinkBoundsData", ["13 26 440 158", "13 182 506 214"])
-            comps.extend(P(add))
-            done.append("BEAT page")
         if name == "MUTE":
             add = [label("probe mu", "Value", prm("Probe Mu"), rect(1180, 2, 90, 30), 22.0, "00000000")]
             for e in comps:
@@ -1716,7 +1687,7 @@ def main():
         # MPCtakt.cpp). 0.29: red while the finger is down (gestureBehaviour Hold), grey again when it lifts.
         pre041(tui, tabs, prm, done, params)
         push_names = ("Load Kit", "Save Kit", "MIDI Learn", "Clear Learn", "Up", "Open", "Load", "Fav", "Clear", "Rename Kit", "Rename Bank", "Guess BPM",
-                      "New Kit", "Generate", "Beat Gen", "Export MIDI")
+                      "New Kit", "Generate")
         push = {prm(n): n for n in push_names}
         buttons = {}
         npush = 0

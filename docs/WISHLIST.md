@@ -16,6 +16,8 @@ Efforts : **S** = 1 version, **M** = 2 à 3, **L** = 4 à 6, **XL** = plus de 6.
 | 0.32 | MIXER ; Drive Pre / Post ; courbes réelles du filtre et de l'EQ ; kits dans le navigateur ; renommage des kits et des banques |
 | 0.33 | SRR / BR ; 5 caractères de drive ; delay, reverb et chorus en envoi ; time-stretch (onglet STRETCH) ; boutons avec texte ; MIXER revu |
 | 0.34 | Envois vers les returns de la MPC (par bus) ; sorties des effets sur bus ; delay / chorus vers la reverb ; pages DELAY, REVERB, CHORUS avec images ; durée en mesures sur STRETCH |
+| 0.43 | BEAT retiré (un plugin ne peut pas écrire dans le séquenceur de la MPC) |
+| 0.42.1 | Version desktop (Mac, Windows) avec fenêtre à groupes et pages ; dossier de dépôt Content/Drop ; Gen Style / Gen Key par crans |
 | 0.42 | BEAT : générateur de rythme (une ligne par pad selon le style et l'instrument, Change / Keep, lecture synchronisée, notes en MIDI Out, export .mid) ; DIAG retiré |
 | 0.41 | Page GEN unique (appui pad = Change / Keep) ; onglet MUTE (tap = mute, appui long = solo) ; Speed du LFO qui suit Sync, Mult de retour ; Dly Time en un seul rotatif ; Rumble en one shot sans kick ; signatures de style et moteurs enrichis |
 | 0.40 | Générateur refait (modèles par type et par style, couches, chaîne de traitement) et Rumble ; listes maison ; LFO Free en Hz ; jumeaux séparés ; arrêt des boucles stretch |
@@ -29,8 +31,8 @@ Efforts : **S** = 1 version, **M** = 2 à 3, **L** = 4 à 6, **XL** = plus de 6.
 - Q-Links : la 0.38 (SubTab à partir de 0) décalait d'un onglet ; retour à 1 en 0.39, à vérifier dans un projet neuf.
 - Listes (clic molette / double tap) : en 0.40, notre propre liste (grand bouton + liste des choix + flèche sur le choix courant). À vérifier : place de la liste par rapport au grand bouton, lecture, mémoire.
 - Générateur : variété et respect des styles à juger à l'oreille ; Rumble (one shot) à essayer sur le temps.
-- Pages GEN, MUTE et BEAT : les pads agissent sur la page seulement transport arrêté (0.42) ; à vérifier qu'ils rejouent normalement en quittant la page ou l'écran du plugin.
-- BEAT (0.42) : rythmes par style à juger, Beat Play calé sur la grille, Beat Out enregistrable dans une piste, Export MIDI chargeable dans la MPC.
+- Pages GEN et MUTE : les pads agissent sur la page seulement transport arrêté (0.42) ; à vérifier qu'ils rejouent normalement en quittant la page ou l'écran du plugin.
+- Version desktop (0.42.1) : chargement dans le logiciel MPC (Mac), fenêtre et panneau Program Edit, dossier de dépôt.
 - DELAY : marques des répétitions régulières (96 colonnes) : à vérifier.
 - EQ + LFO : gain d'EQ sans effet après avoir mis un LFO sur EQ3 Freq (non reproduit hors MPC ; peut-être un Q-Link mal affecté).
 - Craquements à l'ouverture de WAVE / VOL ENV en lecture (file de notifications ajoutée en 0.32).
@@ -43,20 +45,20 @@ Efforts : **S** = 1 version, **M** = 2 à 3, **L** = 4 à 6, **XL** = plus de 6.
    sons en cours qui finissent, kit en attente affiché.
 2. **GEN, la suite** (M) : choisir le modèle par pad (909, 808, gabber...), quelques réglages par son (longueur, drive,
    espace), « Similar » pour refaire des variantes autour d'un son qu'on aime, verrouiller la tonalité du kit.
-3. **BEAT, la suite** (M) : voir et éditer les pas (toutes les mesures), variations (« Similar »), longueur des lignes par
-   pad, humanisation, mélodie des basses et accords selon la tonalité.
-4. **Recherche de samples similaires** (L) : voir docs/SIMILARITY.md ; le générateur GEN en est la porte d'entrée.
-5. **Filtre** : enveloppe de filtre et suivi de clavier (S à M).
-6. **Navigateur** : pool des samples du projet, historique, saut alphabétique (S à M).
-7. **Remplacement à chaud** plus poussé : fondu croisé, préparation de plusieurs changements (M, priorité faible).
-8. **Version desktop**, la suite (M) : la 0.42.1 livre les builds Mac et Windows, une fenêtre desktop (groupes et
+3. **Recherche de samples similaires** (L) : voir docs/SIMILARITY.md ; le générateur GEN en est la porte d'entrée.
+4. **Filtre** : enveloppe de filtre et suivi de clavier (S à M).
+5. **Navigateur** : pool des samples du projet, historique, saut alphabétique (S à M).
+6. **Remplacement à chaud** plus poussé : fondu croisé, préparation de plusieurs changements (M, priorité faible).
+7. **Version desktop**, la suite (M) : la 0.42.1 livre les builds Mac et Windows, une fenêtre desktop (groupes et
    pages en boutons, pages tactiles dessous) et le dossier de dépôt `Content/Drop`. Reste : une mise en page dessinée
    pour la souris (textes à 12 pt, moins de paramètres par vue, valeurs éditables en place), un panneau Program Edit
    « façade » (8 à 12 réglages), vérifier les chemins et les kits sur l'ordinateur, signature Apple si on veut
    partager le plugin.
-9. **Passe cosmétique** (M) : une identité visuelle cohérente sur toutes les pages (couleurs, typographie, alignements,
+8. **Passe cosmétique** (M) : une identité visuelle cohérente sur toutes les pages (couleurs, typographie, alignements,
    tailles, images d'effets), lisibilité des textes, revue des pages MIX (LEVEL, PITCH, PAN, GAIN) devenues en partie
    doublons du MIXER.
 
 ## Abandonné
+- Générateur de rythme BEAT (0.42, retiré en 0.43) : un plugin ne peut pas écrire dans le séquenceur de la MPC ; les
+  notes n'arrivaient dans le grid et le step sequencer que par un détour (Export MIDI ou enregistrement du port MIDI).
 - Découpage des boucles en tranches (slicing) : trop compliqué à déclencher avec le modèle « un pad = un son ».

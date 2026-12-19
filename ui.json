@@ -928,46 +928,6 @@
       ]
     },
     {
-      "name": "BEAT",
-      "key": "BROWSE",
-      "controls": [
-        {
-          "param": "Beat Style",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Beat Bars",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Beat Density",
-          "widget": "knob"
-        },
-        {
-          "param": "Beat Swing",
-          "widget": "knob"
-        },
-        {
-          "param": "Beat Play",
-          "widget": "switch"
-        },
-        {
-          "param": "Beat Out",
-          "widget": "switch"
-        },
-        {
-          "param": "Beat Gen",
-          "widget": "switch"
-        },
-        {
-          "param": "Export MIDI",
-          "widget": "switch"
-        }
-      ]
-    },
-    {
       "name": "MIXER",
       "key": "MIX",
       "controls": [
