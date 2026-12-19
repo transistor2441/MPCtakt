@@ -191,8 +191,11 @@ def button_png(out, name, text, w, h, pressed=False):
     fill = BRIGHT if pressed else (0x3a, 0x3a, 0x40, 0xff)
     edge = (0xff, 0xff, 0xff, 0xff) if pressed else (0x8a, 0x8a, 0x92, 0xff)
     d.rounded_rectangle([1, 1, w - 2, h - 2], radius=12, fill=fill, outline=edge, width=3)
-    fn = font(20 if len(text) > 10 else 23 if len(text) > 7 else 26)
+    size = 20 if len(text) > 10 else 23 if len(text) > 7 else 26
+    fn = font(size)
     tw = d.textlength(text, font=fn)
+    while tw > w - 14 and size > 14:   # 0.44: narrow keys: a smaller text rather than a cut one
+        size -= 1; fn = font(size); tw = d.textlength(text, font=fn)
     bb = d.textbbox((0, 0), text, font=fn)
     d.text(((w - tw) / 2, (h - (bb[3] + bb[1])) / 2), text, fill=(0xf0, 0xf0, 0xf0, 0xff), font=fn)
     im.save(os.path.join(out, name))
@@ -1362,6 +1365,121 @@ def post041(tui, tabs, prm, done):
             done.append("MUTE page")
 
 
+# ---- page SIMILAR (0.44): the nearest sounds of Cur Pad's reference on the left, the library's folders on the right ----
+SLX, SLY, SLW, SRH, SROWS = 16, 44, 796, 46, 8        # result list
+SPX, SPY, SPW, SPRH, SPROWS = 832, 44, 432, 46, 4     # folders list
+SIM_BTN = {"Sim Prev": "< PREV", "Sim Next": "NEXT >", "Sim Load": "LOAD", "Sim Ref": "SET REF", "Sim Undo": "UNDO",
+           "Sim Vary": "VARY KIT", "Src Add": "ADD", "Src Remove": "REMOVE", "Src On": "ON / OFF", "Src Scan": "SCAN"}
+
+
+def sim_pngs(out):
+    def lst(name, w, rows, rh):
+        im = Image.new("RGBA", (w, rows * rh), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+        for k in range(rows):
+            d.rectangle([0, k * rh, w - 1, (k + 1) * rh - 2], fill=(0x22, 0x22, 0x26, 0xff) if k % 2 == 0 else (0x1b, 0x1b, 0x1e, 0xff))
+        d.rectangle([0, 0, w - 1, rows * rh - 1], outline=(0x3a, 0x3a, 0x40, 0xff), width=1)
+        im.save(os.path.join(out, name))
+    def bar(name, w, h):
+        im = Image.new("RGBA", (w, h), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+        d.rounded_rectangle([1, 1, w - 2, h - 2], radius=6, fill=(0xd3, 0x11, 0x45, 0x55), outline=(0xff, 0x40, 0x70, 0xff), width=2)
+        im.save(os.path.join(out, name))
+    lst("tk_simbg.png", SLW, SROWS, SRH); bar("tk_simsel.png", SLW, SRH - 2)
+    lst("tk_srcbg.png", SPW, SPROWS, SPRH); bar("tk_srcsel.png", SPW, SPRH - 2)
+
+
+def sim_place():
+    bw, bh, bgap = 124, 76, 10
+    half = SPW // 2
+    return {"Sim Prev": (SLX + 0 * (bw + bgap), 462, bw, bh), "Sim Next": (SLX + 1 * (bw + bgap), 462, bw, bh),
+            "Sim Load": (SLX + 2 * (bw + bgap), 462, bw, bh), "Sim Ref": (SLX + 3 * (bw + bgap), 462, bw, bh),
+            "Sim Undo": (SLX + 4 * (bw + bgap), 462, bw, bh), "Sim Vary": (SLX + 5 * (bw + bgap), 462, bw + 2, bh),
+            "Timbre": (SLX, 550, 136, 70), "Tone": (SLX + 140, 550, 136, 70), "Shape": (SLX + 280, 550, 136, 70),
+            "Pitch Wt": (SLX + 420, 550, 136, 70), "Same Type": (SLX + 566, 550, 230, 72),
+            "Src Add": (SPX, 274, half - 4, 58), "Src Remove": (SPX + half + 4, 274, half - 4, 58),
+            "Src On": (SPX, 338, half - 4, 58), "Src Scan": (SPX + half + 4, 338, half - 4, 58),
+            "Per Folder": (SPX, 404, half - 4, 92), "Vary Amt": (SPX + half + 4, 404, half - 4, 92),
+            "Analyse": (SPX, 502, half - 4, 70), "Sim Browse": (SPX + half + 4, 502, half - 4, 70)}
+
+
+def pre044(tui, tabs, prm, done):
+    """0.44, before the push buttons are made: REMOVE, ON / OFF and Analyse beside the 16 Q-Link controls"""
+    def knob_entry(name, ktype, handle, r):
+        return P({"version": 2, "componentData": {"version": 1, "name": name, "type": ktype, "data": {"version": 1, "handleName": "Data"}},
+                  "handle remapping": {"version": 1, "map": [{"key": "Data", "value": handle}]},
+                  "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always",
+                             "boundsType": "Absolute", "bounds": r}})
+    reps = get(get(tui, "pageData"), "replacementStrings")
+    for name, values in (("Analyse", ["When Stopped", "Always"]),):
+        key = prm(name)
+        if not any(get(e, "key") == key for e in reps):
+            reps.append(P({"key": key, "value": values}))
+    for t in tabs:
+        if get(t, "tabName") != "SIMILAR":
+            continue
+        comps = get(get(t, "componentDefinition"), "componentsData")
+        place = sim_place()
+        comps.append(knob_entry("Src Remove", "toggle", prm("Src Remove"), rect(*place["Src Remove"])))
+        comps.append(knob_entry("Src On", "toggle", prm("Src On"), rect(*place["Src On"])))
+        comps.append(knob_entry("Analyse", "knobUniMenuS", prm("Analyse"), rect(*place["Analyse"])))
+        for e in comps:   # final sizes now: the push buttons' pictures are drawn from them
+            nm = get(get(e, "componentData"), "name")
+            if nm in place:
+                set_(get(e, "bounds"), "bounds", rect(*place[nm]))
+        done.append("SIMILAR +3")
+
+
+def post044(tui, tabs, prm, done):
+    """0.44: page SIMILAR laid out (after the push buttons): list, bar, texts, touch surfaces; the data wheel on the list"""
+    for t in tabs:
+        if get(t, "tabName") != "SIMILAR":
+            continue
+        comps = get(get(t, "componentDefinition"), "componentsData")
+        place = sim_place()
+        for e in comps:
+            cd = get(e, "componentData"); nm = get(cd, "name")
+            if nm in place:
+                set_(get(e, "bounds"), "bounds", rect(*place[nm]))
+                if get(cd, "type") in ("knobUni", "knobUniMenu"):
+                    set_(cd, "type", "knobUniMenuS" if get(cd, "type") == "knobUniMenu" else "knobUniS")
+            if nm == "Sim Browse":
+                set_(cd, "type", "knobSim")
+            else:
+                try:
+                    set_(get(e, "bounds"), "acceptsHWFocus", "No")
+                except KeyError:
+                    pass
+        add = [image("sim bg", "0", rect(SLX, SLY, SLW, SRH * SROWS), "tk_simbg.png"),
+               xypad("sim sel", FIXED_MID, prm("Sim Sel"), "tk_simsel.png", rect(SLX, SLY + 1, SLW, SRH * (SROWS - 1) + SRH - 2)),
+               label("sim query", "Value", prm("Sim Query"), rect(SLX, 4, SLW, 36), 24.0, "ffffffff"),
+               label("sim info", "Value", prm("Sim Info"), rect(SLX, 418, SLW, 38), 24.0, "ffffd34a"),
+               text_label("lib title", "LIBRARY", rect(SPX, 4, 160, 36), 26.0, "ffd31145"),
+               image("src bg", "0", rect(SPX, SPY, SPW, SPRH * SPROWS), "tk_srcbg.png"),
+               xypad("src sel", FIXED_MID, prm("Src Sel"), "tk_srcsel.png", rect(SPX, SPY + 1, SPW, SPRH * (SPROWS - 1) + SPRH - 2)),
+               label("src info", "Value", prm("Src Info"), rect(SPX, 232, SPW, 36), 21.0, "ff4ce06a"),
+               text_label("sim help 1", "Tap a line: listen. Tap again: load.", rect(SPX, 584, SPW, 30), 22.0)]
+        for k in range(SROWS):
+            add.append(label("sim line %d" % (k + 1), "Value", prm("Sim Row %d" % (k + 1)), rect(SLX + 8, SLY + SRH * k, SLW - 12, SRH), 26.0, "ffffffff"))
+        add.append(xypad("sim touch", "ResetOnGestureEnd/" + prm("SL X"), "ResetOnGestureEnd/" + prm("SL Y"), "tk_none.png", rect(SLX, SLY, SLW, SRH * SROWS)))
+        for k in range(SPROWS):
+            add.append(label("src line %d" % (k + 1), "Value", prm("Src Row %d" % (k + 1)), rect(SPX + 8, SPY + SPRH * k, SPW - 12, SPRH), 23.0, "ffffffff"))
+        add.append(xypad("src touch", "ResetOnGestureEnd/" + prm("SR X"), "ResetOnGestureEnd/" + prm("SR Y"), "tk_none.png", rect(SPX, SPY, SPW, SPRH * SPROWS)))
+        set_(t, "qlinkBoundsData", [])   # the Q-Link rows are scattered on this page: no rectangle rather than a wrong one
+        # under the buttons and knobs: the list and texts must not cover them, so they go first
+        for e in reversed(P(add)):
+            comps.insert(0, e)
+        done.append("SIMILAR page")
+    # knobSim = knobUni whose Enter (data-wheel push) toggles Sim Enter (load the line)
+    defs = get(get(get(tui, "pageData"), "componentDefinitions"), "localComponentDefinitions")
+    if not any(get(d, "key") == "knobSim" for d in defs):
+        uni = next(d for d in defs if get(d, "key") == "knobUniS")
+        kb = copy.deepcopy(uni)
+        set_(kb, "key", "knobSim")
+        for a in get(get(kb, "value"), "actions"):
+            if get(a, "onAction") == "Enter Pressed":
+                set_(a, "handler", "Toggle Switch"); set_(a, "handleName", prm("Sim Enter")); set_(a, "additionalData", "")
+        defs.append(kb)
+
+
 DESKTOP_SCALE = 0.75   # 0.42.1: the touch pages at 960 x 471 in the desktop plugin window (22 px text -> 16.5 px)
 
 
@@ -1686,8 +1804,9 @@ def main():
         # ResetOnGestureEnd (back to off when the finger lifts); the plugin acts on the press (see PushBtn in
         # MPCtakt.cpp). 0.29: red while the finger is down (gestureBehaviour Hold), grey again when it lifts.
         pre041(tui, tabs, prm, done, params)
+        pre044(tui, tabs, prm, done)
         push_names = ("Load Kit", "Save Kit", "MIDI Learn", "Clear Learn", "Up", "Open", "Load", "Fav", "Clear", "Rename Kit", "Rename Bank", "Guess BPM",
-                      "New Kit", "Generate")
+                      "New Kit", "Generate") + tuple(SIM_BTN)
         push = {prm(n): n for n in push_names}
         buttons = {}
         npush = 0
@@ -1706,8 +1825,9 @@ def main():
                         w, h = int(b[2]), int(b[3])
                         img = "tk_btn_%s.png" % push[v].lower().replace(" ", "_")
                         imgp = img.replace(".png", "_on.png")
-                        buttons[img] = (push[v], min(w - 24, 190), min(h - 20, 58), False)
-                        buttons[imgp] = (push[v], min(w - 24, 190), min(h - 20, 58), True)
+                        txt = SIM_BTN.get(push[v], push[v])
+                        buttons[img] = (txt, min(w - 24, 190), min(h - 20, 58), False)
+                        buttons[imgp] = (txt, min(w - 24, 190), min(h - 20, 58), True)
                         set_(cd, "type", "Button")
                         set_(cd, "data", P({"version": 2, "onImage": imgp, "offImage": img, "buttonId": 1,
                                             "numButtonsInGroup": 1, "handleName": "Data", "gestureBehaviour": "Hold"}))
@@ -1730,7 +1850,7 @@ def main():
         reps = get(get(tui, "pageData"), "replacementStrings")
         name_chars = " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_."   # = kNameChars in MPCtakt.cpp
         for name, values in (("Kit Prog", ["%03d" % k for k in range(1, 129)]), ("Kit Bank", ["%03d" % k for k in range(128)]),
-                             ("Browse", ["<  >"] * 128), ("Name Pos", [str(k) for k in range(1, 25)]),
+                             ("Browse", ["<  >"] * 128), ("Sim Browse", ["<  >"] * 128), ("Name Pos", [str(k) for k in range(1, 25)]),
                              ("Name Chr", ["(space)" if ch == " " else ch for ch in name_chars])):
             key = prm(name)
             if not any(get(e, "key") == key for e in reps):
@@ -1740,6 +1860,7 @@ def main():
         post034(tui, tabs, prm, done)
         post041(tui, tabs, prm, done)
         post039(tui, tabs, prm, done)
+        post044(tui, tabs, prm, done)
         add_rings(tui, tabs, prm, done)
         with open(tui_path, "w", encoding="utf-8") as f:
             f.write(dump(tui) + "\n")
@@ -1759,6 +1880,7 @@ def main():
         make_038_pngs(tmp)
         list_pngs(tmp)
         keep_pngs(tmp)
+        sim_pngs(tmp)
         for img, (text, w, h, on) in buttons.items():
             button_png(tmp, img, text.upper(), w, h, on)
         fill_qlinks(os.path.join(tmp, "Q-Links.json"), tui, idx)

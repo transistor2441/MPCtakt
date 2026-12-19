@@ -3,7 +3,7 @@
 16-pad drum sampler for the Akai MPC standalone (made on an MPC Live III), by transistor2441. VST2 built with the
 MPC Plugin Builder SDK 1.2.
 
-**Status: prototype 0.43** (December 2026). It plays and is tested on the MPC every version; see the history below
+**Status: prototype 0.44** (December 2026). It plays and is tested on the MPC every version; see the history below
 and `docs/WISHLIST.md` for what is waiting for a test on the machine.
 
 ## What it does
@@ -66,6 +66,34 @@ g++ -std=c++17 -O2 -Isrc tools/genkits.cpp -o genkits && ./genkits <Content fold
 - A soft clipper keeps the output below 0 dBFS; it is a safety net, not a limiter.
 
 # History
+
+## 0.44
+- **SIMILAR** (BROWSE key, new page): the sounds nearest to Cur Pad's sample, from a library of folders you choose.
+  - **Library** (right of the page): ADD takes the folder open (or the folder selected) in BROWSE; REMOVE (press twice)
+    takes it out with its sounds; ON / OFF keeps it but leaves it out of the search; SCAN looks for new and changed files
+    (twice within 3 s: analyses everything again). Analyse = When Stopped (default: the analysis waits while the
+    transport runs) or Always. A folder inside one already there is refused; one that holds others takes their place.
+  - **Analysis**: the first 2 s of each file after its onset, 66 numbers in 4 groups: Timbre (MFCC of the attack, body
+    and tail), Tone (brightness, noisiness, bands), Shape (length, attack, decay, level over time, bursts) and Pitch
+    (YIN pitch, how tonal, pitch drop, lowest peak). About 2 ms per file on a desktop CPU; on its own low-priority
+    thread. The index lives in `Content/Similar` (`index.bin`, `sources.json`): a file is analysed again only when its
+    size or date changes; the sounds of an unplugged drive stay (offline) and come back with it.
+  - **Types**: kick, snare, clap, hat, open hat, cymbal, tom, perc, bass, tonal, fx, vocal, loop, other, from the file
+    and folder names ("Kicks/BD 03" is a kick); a sound whose name says nothing gets the type of its 9 nearest named
+    sounds (the library labels itself), else a rule of thumb. Same Type On (default) keeps the list to the reference's
+    type (hats and open hats together).
+  - **List**: 96 sounds at most, nearest first, with a match % (100 = the same sound, 0 = as far as a typical sound of
+    the library); Per Folder (All, 1, 2, 3, 5; default 3) avoids ten variants of one pack in a row; copies of a file are
+    left out. Timbre, Tone, Shape, Pitch Wt weigh the four groups (100, 70, 70, 40 %).
+  - **Gestures**: each pad keeps a reference (its sample when the walk began). < PREV / NEXT > put the previous / next
+    sound on the pad (heard in the groove, like Live 12's "swap to similar sample"); a tap on a line plays it, a second
+    tap (or LOAD, or the data-wheel push) loads it; SET REF makes the pad's sound the new reference (to drift away);
+    VARY KIT gives every pad that is not Keep (GEN page) a near sound (Vary Amt: Close = ranks 1-3, Medium 3-10, Far
+    9-30, never the same sound on two pads); UNDO goes back (24 steps, by file path). A reference outside the library
+    (a GEN sound) works too: it is analysed on the spot.
+  - Tested on 356 real one-shots (808, Linn, acoustic kits): the 5 nearest are of the same kind 84 % of the time (89 %
+    with Same Type), and 77 % of the unnamed sounds get the right type from their named neighbours.
+- 2993 parameters (40 more, at the end: projects keep their values). 32 pages (the maximum).
 
 ## 0.43
 - **BEAT removed** (the rhythm generator of 0.42): its notes stayed in the plugin, and a plugin cannot write into the

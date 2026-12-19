@@ -16,6 +16,7 @@ Efforts : **S** = 1 version, **M** = 2 à 3, **L** = 4 à 6, **XL** = plus de 6.
 | 0.32 | MIXER ; Drive Pre / Post ; courbes réelles du filtre et de l'EQ ; kits dans le navigateur ; renommage des kits et des banques |
 | 0.33 | SRR / BR ; 5 caractères de drive ; delay, reverb et chorus en envoi ; time-stretch (onglet STRETCH) ; boutons avec texte ; MIXER revu |
 | 0.34 | Envois vers les returns de la MPC (par bus) ; sorties des effets sur bus ; delay / chorus vers la reverb ; pages DELAY, REVERB, CHORUS avec images ; durée en mesures sur STRETCH |
+| 0.44 | Page SIMILAR : recherche de samples similaires (bibliothèque de dossiers, analyse en tâche de fond, < PREV / NEXT >, VARY KIT, UNDO) |
 | 0.43 | BEAT retiré (un plugin ne peut pas écrire dans le séquenceur de la MPC) |
 | 0.42.1 | Version desktop (Mac, Windows) avec fenêtre à groupes et pages ; dossier de dépôt Content/Drop ; Gen Style / Gen Key par crans |
 | 0.42 | BEAT : générateur de rythme (une ligne par pad selon le style et l'instrument, Change / Keep, lecture synchronisée, notes en MIDI Out, export .mid) ; DIAG retiré |
@@ -32,6 +33,7 @@ Efforts : **S** = 1 version, **M** = 2 à 3, **L** = 4 à 6, **XL** = plus de 6.
 - Listes (clic molette / double tap) : en 0.40, notre propre liste (grand bouton + liste des choix + flèche sur le choix courant). À vérifier : place de la liste par rapport au grand bouton, lecture, mémoire.
 - Générateur : variété et respect des styles à juger à l'oreille ; Rumble (one shot) à essayer sur le temps.
 - Pages GEN et MUTE : les pads agissent sur la page seulement transport arrêté (0.42) ; à vérifier qu'ils rejouent normalement en quittant la page ou l'écran du plugin.
+- SIMILAR (0.44) : temps d'analyse sur la MPC, pertinence des voisins à l'oreille, gestes < PREV / NEXT > pendant la lecture.
 - Version desktop (0.42.1) : chargement dans le logiciel MPC (Mac), fenêtre et panneau Program Edit, dossier de dépôt.
 - DELAY : marques des répétitions régulières (96 colonnes) : à vérifier.
 - EQ + LFO : gain d'EQ sans effet après avoir mis un LFO sur EQ3 Freq (non reproduit hors MPC ; peut-être un Q-Link mal affecté).
@@ -45,7 +47,11 @@ Efforts : **S** = 1 version, **M** = 2 à 3, **L** = 4 à 6, **XL** = plus de 6.
    sons en cours qui finissent, kit en attente affiché.
 2. **GEN, la suite** (M) : choisir le modèle par pad (909, 808, gabber...), quelques réglages par son (longueur, drive,
    espace), « Similar » pour refaire des variantes autour d'un son qu'on aime, verrouiller la tonalité du kit.
-3. **Recherche de samples similaires** (L) : voir docs/SIMILARITY.md ; le générateur GEN en est la porte d'entrée.
+3. **Recherche de samples similaires, la suite** (M) : la 0.44 livre la page SIMILAR (bibliothèque de dossiers,
+   analyse en tâche de fond, types appris des noms, liste, < PREV / NEXT >, VARY KIT, UNDO). Reste : mesurer le temps
+   d'analyse sur la MPC, régler les poids à l'oreille sur ta bibliothèque (20 pads de référence), un bouton « Similar »
+   sur la page BROWSE (chercher autour du fichier sélectionné), filtrer par dossier, l'option neuronale (script sur
+   l'ordinateur) si l'écoute le demande.
 4. **Filtre** : enveloppe de filtre et suivi de clavier (S à M).
 5. **Navigateur** : pool des samples du projet, historique, saut alphabétique (S à M).
 6. **Remplacement à chaud** plus poussé : fondu croisé, préparation de plusieurs changements (M, priorité faible).

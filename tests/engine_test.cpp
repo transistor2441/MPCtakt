@@ -46,7 +46,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 2952, "2952 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 2993, "2993 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -1274,6 +1274,61 @@ int main()
       double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
       double per = ms / 300.0, budget = 128.0 / 44100.0 * 1000.0;
       CHECK(per < budget * 0.5, "64 simultaneous voices: %.3f ms per 128-frame block = %.1f%% of the %.2f ms budget (desktop CPU)", per, 100 * per / budget, budget); }
+
+    {   // 0.44: SIMILAR: a library of 30 generated sounds (kicks, snares, hats), half named, half not
+        std::system("rm -rf /tmp/mpctakt_simlib /home/claude/mpctakt/Content/Similar && mkdir -p /tmp/mpctakt_simlib/named /tmp/mpctakt_simlib/misc");
+        const int types[3] = {tk::syn::stKick, tk::syn::stSnare, tk::syn::stHatC};
+        for (int t = 0; t < 3; ++t) for (int k = 0; k < 10; ++k)
+        {
+            char nm[160];
+            if (k % 2 == 0) std::snprintf(nm, sizeof nm, "/tmp/mpctakt_simlib/named/%s %02d.wav", tk::syn::typeShort(types[t]), k);
+            else std::snprintf(nm, sizeof nm, "/tmp/mpctakt_simlib/misc/x%d%02d.wav", t, k);
+            tk::syn::writeWav(nm, tk::syn::render(types[t], k % tk::syn::kNumStyles, 77 + k, 44100.0, 36), 44100);
+        }
+        Rig r; settle();
+        auto push = [&](const char* id) { r.setP(id, 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(60)); r.setP(id, 0.0f); std::this_thread::sleep_for(std::chrono::milliseconds(120)); };
+        tk::sim::Library& lib = r.p.simLibForTest();
+        const std::string addMsg = lib.addSource("/tmp/mpctakt_simlib");
+        for (int k = 0; k < 400 && !(lib.idleForTest() && lib.sizeForTest() >= 30); ++k) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        CHECK(lib.sizeForTest() == 30, "0.44: the library analyses the folder (%d sounds; %s)", (int)lib.sizeForTest(), addMsg.c_str());
+        CHECK(lib.addSource("/tmp/mpctakt_simlib/named").find("inside") != std::string::npos, "0.44: a folder inside one of the library is refused");
+        // pad 1 gets a named kick; its list: kicks (Same Type on)
+        r.p.loadFileForTest(0, "/tmp/mpctakt_simlib/named/Kick 00.wav");
+        r.setP("curInst", 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(1800));
+        const int n = r.p.simListForTest(0);
+        int kicks = 0; for (int k = 0; k < n; ++k) kicks += r.p.simClsForTest(0, k) == tk::sim::cKick;
+        CHECK(n >= 5 && kicks == n && r.p.simClsForTest(0, -1) == tk::sim::cKick, "0.44: the list of a kick holds kicks only (%d of %d, unnamed ones learnt)", kicks, n);
+        const std::string ref = r.p.padPathForTest(0), first = r.p.simPathForTest(0, 0), second = r.p.simPathForTest(0, 1);
+        {
+            std::string row, q, info, src, add;
+            r.p.formatValue(r.idx("simrow1"), 0.0f, row); r.p.formatValue(r.idx("simquery"), 0.0f, q); r.p.formatValue(r.idx("siminfo"), 0.0f, info);
+            r.p.formatValue(r.idx("srcrow1"), 0.0f, src); r.p.formatValue(r.idx("srcinfo"), 0.0f, add);
+            CHECK(row.find('%') != std::string::npos && q.find("ref: Kick 00") != std::string::npos && info.find("30 sounds") != std::string::npos && src.find("ON") == 0 && add.find("ADD") == 0,
+                  "0.44: SIMILAR texts: '%s' | '%s' | '%s' | '%s' | '%s'", row.c_str(), q.c_str(), info.c_str(), src.c_str(), add.c_str());
+        }
+        push("snext");
+        const std::string afterNext = r.p.padPathForTest(0);
+        push("snext");
+        const std::string afterNext2 = r.p.padPathForTest(0);
+        CHECK(afterNext == first && afterNext2 == second && r.p.simPosForTest(0) == 1, "0.44: NEXT > puts the nearest, then the next one on the pad, the reference stays");
+        push("sprev"); push("sprev");
+        CHECK(r.p.padPathForTest(0) == ref && r.p.simPosForTest(0) == -1, "0.44: < PREV twice: back to the reference");
+        push("sundo");
+        CHECK(r.p.padPathForTest(0) == first, "0.44: UNDO goes back one step (%s)", r.p.padPathForTest(0).c_str());
+        // VARY KIT: pads 1..3 with a kick, a snare, a hat; pad 2 Keep
+        r.p.loadFileForTest(1, "/tmp/mpctakt_simlib/named/Snare 00.wav");
+        r.p.loadFileForTest(2, "/tmp/mpctakt_simlib/named/HatC 00.wav");
+        r.setP("genk02", 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        const std::string b1 = r.p.padPathForTest(0), b2 = r.p.padPathForTest(1), b3 = r.p.padPathForTest(2);
+        push("svary"); std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        const std::string a1 = r.p.padPathForTest(0), a2 = r.p.padPathForTest(1), a3 = r.p.padPathForTest(2);
+        CHECK(a1 != b1 && a2 == b2 && a3 != b3 && a3.find("/tmp/mpctakt_simlib/") == 0, "0.44: VARY KIT changes the pads that are not Keep (%s, %s)", a1.c_str(), a3.c_str());
+        push("sundo");
+        CHECK(r.p.padPathForTest(0) == b1 && r.p.padPathForTest(2) == b3, "0.44: UNDO puts the kit back");
+        r.setP("genk02", 0.0f);
+        CHECK(lib.removeSource("/tmp/mpctakt_simlib").find("removed") == 0 && lib.sizeForTest() == 0, "0.44: REMOVE takes the folder's sounds out of the library");
+        std::system("rm -rf /tmp/mpctakt_simlib /home/claude/mpctakt/Content/Similar");
+    }
 
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
     std::system("rm -f /home/claude/mpctakt/Content/browser.json");   // written by the browser of the instances above

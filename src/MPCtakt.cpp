@@ -26,6 +26,8 @@
 #include "tk_kit.h"
 #include "tk_audio.h"
 #include "tk_xpm.h"
+#include "tk_similar.h"
+#include <array>
 #include "tk_fx.h"
 #include "tk_sendfx.h"
 #include "tk_stretch.h"
@@ -128,7 +130,7 @@ constexpr int kEZoom     = kWYZoom + 1;                     // 801: ENV zoom x
 constexpr int kEPos      = kEZoom + 1;                      // 802: ENV view centre (fraction of the time span)
 constexpr int kEYZoom    = kEPos + 1;                       // 803: ENV zoom y (waveform only)
 constexpr int kHR        = kEYZoom + 1;                     // 804: handle R (end of the release), ENV view position
-constexpr int kTouchPads = 19;                              // WAVE: zoom x, zoom y, S, E; ENV: zoom x, zoom y, A, D, R, Sus, A/D/R curve; 13, 14: pan (0.16)
+constexpr int kTouchPads = 21;                              // WAVE: zoom x, zoom y, S, E; ENV: zoom x, zoom y, A, D, R, Sus, A/D/R curve; 13, 14: pan (0.16)
 constexpr int kTouch0    = kHR + 1;                         // 805..830: touch X / Y of surfaces 0..12 (ResetOnGestureEnd)
 constexpr int kEGWave0   = kTouch0 + 2 * 13;                 // 831..1022: ENV page waveform columns
 constexpr int kEGEnv0    = kEGWave0 + kWCols;               // 1023..1214: ENV page envelope columns
@@ -310,7 +312,28 @@ constexpr int kProbeG = kXColX0 + (kXCols - 90);                // 0.41: page GE
 constexpr int kProbeMu = kProbeG + 1;                             // 0.41: page MUTE shown (pads mute, long press solo)
 constexpr int kGenKeep0 = kProbeMu + 1;                           // 0.41: Gen Keep 01..16 (Change / Keep)
 // (0.42 had BEAT here, the rhythm generator, removed in 0.43: a plugin cannot write into the MPC's sequencer)
-constexpr int kNumParams = kGenKeep0 + 16;
+// 0.44: SIMILAR, the similar-sample search, and its library of folders (tk_similar.h)
+constexpr int kSimRows = 8, kSrcRows = 4;
+constexpr int kSimRow0 = kGenKeep0 + 16;                          // 8 displays: the nearest sounds of Cur Pad's reference
+constexpr int kSimSel = kSimRow0 + kSimRows;                      // display: bar on the selected line (1 = top)
+constexpr int kSimQuery = kSimSel + 1;                            // text: the reference, its type, the position
+constexpr int kSimInfo = kSimQuery + 1;                           // text: the library (or the last action)
+constexpr int kSimKnob = kSimInfo + 1;                            // Sim Browse: one step = one line
+constexpr int kSimEnter = kSimKnob + 1;                           // the data-wheel push on Sim Browse: load the line
+constexpr int kSimTouch = kSimEnter + 1;                          // 2: touch surface of the list (X, Y)
+constexpr int kSimPrev = kSimTouch + 2, kSimNext = kSimPrev + 1, kSimLoad = kSimPrev + 2, kSimVary = kSimPrev + 3,
+              kSimUndo = kSimPrev + 4, kSimRef = kSimPrev + 5;   // push buttons
+constexpr int kSimW0 = kSimRef + 1;                               // 4: Timbre, Tone, Shape, Pitch (0..100 %)
+constexpr int kSimType = kSimW0 + 4;                              // Same Type: Off / On
+constexpr int kSimFolder = kSimType + 1;                          // Per Folder: All, 1, 2, 3, 5
+constexpr int kSimAmt = kSimFolder + 1;                           // Vary: Close, Medium, Far
+constexpr int kSimScan = kSimAmt + 1;                             // Analyse: When Stopped / Always
+constexpr int kSrcRow0 = kSimScan + 1;                            // 4 displays: the library's folders
+constexpr int kSrcSel = kSrcRow0 + kSrcRows;                      // display: bar
+constexpr int kSrcTouch = kSrcSel + 1;                            // 2: touch surface of the folders
+constexpr int kSrcAdd = kSrcTouch + 2, kSrcRemove = kSrcAdd + 1, kSrcOn = kSrcAdd + 2, kSrcScan = kSrcAdd + 3;   // push
+constexpr int kSrcInfo = kSrcScan + 1;                            // text: what Add would add
+constexpr int kNumParams = kSrcInfo + 1;
 const char* const kLfoRateNames[] = { "8 bars", "4 bars", "2 bars", "1 bar", "1/2D", "1/2", "1/2T", "1/4D", "1/4", "1/4T",
                                       "1/8D", "1/8", "1/8T", "1/16D", "1/16", "1/16T", "1/32", "1/32T", "1/64" };
 const double kLfoRateBars[] = { 8, 4, 2, 1, 0.75, 0.5, 1.0 / 3, 0.375, 0.25, 1.0 / 6, 0.1875, 0.125, 1.0 / 12, 0.09375, 0.0625,
@@ -752,6 +775,34 @@ public:
             disp(mpc::intParam("probeg", "Probe G", 0, 1, 0));    // 0.41
             disp(mpc::intParam("probemu", "Probe Mu", 0, 1, 0));
             for (int k = 0; k < kInst; ++k) { char id[16], nm[24]; std::snprintf(id, sizeof id, "genk%02d", k + 1); std::snprintf(nm, sizeof nm, "Gen Keep %02d", k + 1); addParam(mpc::choiceParam(id, nm, {"Change", "Keep"}, 0)); }
+            {   // 0.44: SIMILAR
+                auto shown = [&](mpc::Param q) { q.automatable = false; addParam(q); };
+                for (int k = 0; k < kSimRows; ++k) { char id[16], nm[16]; std::snprintf(id, sizeof id, "simrow%d", k + 1); std::snprintf(nm, sizeof nm, "Sim Row %d", k + 1); shown(mpc::intParam(id, nm, 0, 100000, 0)); }
+                shown(mpc::floatParam("simsel", "Sim Sel", 0.0f, 1.0f, 1.0f, "", 4));
+                shown(mpc::intParam("simquery", "Sim Query", 0, 100000, 0));
+                shown(mpc::intParam("siminfo", "Sim Info", 0, 100000, 0));
+                addParam(mpc::intParam("simknob", "Sim Browse", 0, 127, 64));
+                shown(mpc::boolParam("simenter", "Sim Enter", false));
+                shown(mpc::floatParam("slx", "SL X", 0.0f, 1.0f, 0.0f, "", 4));
+                shown(mpc::floatParam("sly", "SL Y", 0.0f, 1.0f, 0.0f, "", 4));
+                for (const char* n : {"Sim Prev", "Sim Next", "Sim Load", "Sim Vary", "Sim Undo", "Sim Ref"})
+                { std::string id = "s" + tk::lower(std::string(n + 4)); addParam(mpc::boolParam(id.c_str(), n, false)); }
+                addParam(mpc::floatParam("simwt", "Timbre", 0.0f, 100.0f, 100.0f, "%", 0));
+                addParam(mpc::floatParam("simwn", "Tone", 0.0f, 100.0f, 70.0f, "%", 0));
+                addParam(mpc::floatParam("simws", "Shape", 0.0f, 100.0f, 70.0f, "%", 0));
+                addParam(mpc::floatParam("simwp", "Pitch Wt", 0.0f, 100.0f, 40.0f, "%", 0));
+                addParam(mpc::choiceParam("simtype", "Same Type", {"Off", "On"}, 1));
+                addParam(mpc::choiceParam("simfold", "Per Folder", {"All", "1", "2", "3", "5"}, 3));
+                addParam(mpc::choiceParam("simamt", "Vary Amt", {"Close", "Medium", "Far"}, 1));
+                addParam(mpc::choiceParam("simscan", "Analyse", {"When Stopped", "Always"}, 0));
+                for (int k = 0; k < kSrcRows; ++k) { char id[16], nm[16]; std::snprintf(id, sizeof id, "srcrow%d", k + 1); std::snprintf(nm, sizeof nm, "Src Row %d", k + 1); shown(mpc::intParam(id, nm, 0, 100000, 0)); }
+                shown(mpc::floatParam("srcsel", "Src Sel", 0.0f, 1.0f, 1.0f, "", 4));
+                shown(mpc::floatParam("srx", "SR X", 0.0f, 1.0f, 0.0f, "", 4));
+                shown(mpc::floatParam("sry", "SR Y", 0.0f, 1.0f, 0.0f, "", 4));
+                for (const char* n : {"Src Add", "Src Remove", "Src On", "Src Scan"})
+                { std::string id = "s" + tk::lower(std::string(n + 4)) + "x"; addParam(mpc::boolParam(id.c_str(), n, false)); }
+                shown(mpc::intParam("srcinfo", "Src Info", 0, 100000, 0));
+            }
             for (bool& a : touchArmed_) a = true;
             for (auto& m : ccMap_) m.store(kNoParam);
         }
@@ -769,6 +820,7 @@ public:
 
     ~MPCtakt() override
     {
+        lib_.stop();   // 0.44: the analysis thread first
         running_.store(false);
         if (worker_.joinable()) worker_.join();
         for (int i = 0; i < kInst; ++i) { delete published_[i].load(); }
@@ -999,6 +1051,15 @@ public:
             out = b; return true;
         }
         if (index >= kBrwRow0 && index < kBrwRow0 + kBrwRows) { out = brwRowText(index - kBrwRow0); return true; }
+        if ((index >= kSimRow0 && index < kSimRow0 + kSimRows) || index == kSimQuery || index == kSimInfo
+            || (index >= kSrcRow0 && index < kSrcRow0 + kSrcRows) || index == kSrcInfo)   // 0.44
+        {
+            std::lock_guard<std::mutex> l(simMx_);
+            const std::string& t = index == kSimQuery ? simQueryText_ : index == kSimInfo ? simInfoText_ : index == kSrcInfo ? srcInfoText_
+                                 : index >= kSrcRow0 ? srcRowText_[index - kSrcRow0] : simRowText_[index - kSimRow0];
+            out = t.empty() ? std::string(" ") : t;
+            return true;
+        }
         if (index >= kPlace0 && index < kPlace0 + kPlaces) { out = brwPlaceText(index - kPlace0); return true; }
         if (index == kBrwPath)
         {
@@ -2523,6 +2584,17 @@ private:
     const float* busForTest(int b) const { return busL_[b]; }
     unsigned scQueuedForTest() const { return scQWrite_.load(); }
     std::string scCcUseForTest(int g, int ch, int num) const { return scCcUse(g, ch, num); }
+    tk::sim::Library& simLibForTest() { return lib_; }   // 0.44
+    int simListForTest(int pad) const { return (int)simPad_[pad].list.size(); }
+    std::string simPathForTest(int pad, int k) const { return k >= 0 && k < (int)simPad_[pad].list.size() ? simPad_[pad].list[(size_t)k].path : std::string(); }
+    int simClsForTest(int pad, int k) const { return k < 0 ? simPad_[pad].refCls : k < (int)simPad_[pad].list.size() ? simPad_[pad].list[(size_t)k].cls : -1; }
+    int simPosForTest(int pad) const { return simPad_[pad].pos; }
+    std::string padPathForTest(int pad) { return padPath(pad); }
+    void loadFileForTest(int pad, const std::string& path)
+    {
+        const int k = addSamplePath(path); if (k <= 0) return;
+        set(gSamples, (float)files_.size()); set(pidx(pSample, pad), (float)k); notifyHostParameterChanged(pidx(pSample, pad));
+    }
     std::string sampleFileForTest(int pad) const
     {
         std::lock_guard<std::mutex> l(const_cast<std::mutex&>(filesMx_));
@@ -2573,6 +2645,7 @@ private:
                 processLearn();
                 processMidiOut(now);
                 processBrowser(now);
+                processSimilar(now);
                 {   // the instrument's name on WAVE / VOL ENV (0.23)
                     const int ci = std::min(std::max(curInst_.load(), 0), kInst - 1);
                     const int key = ci * 1000 + (int)std::lround(get(pidx(pSample, ci)));
@@ -2814,7 +2887,7 @@ private:
 
     // touch surfaces: pads 0..12 at kTouch0, 13..14 at kTouchB0 (added in 0.16)
     struct Touch { bool down = false, pressed = false, grabbed = false; int which = -1; float x = 0, y = 0, x0 = 0, y0 = 0, h0 = 0; double z0 = 0, v00 = 0, p0 = 0; };
-    static int touchIndex(int pad) { return pad < 13 ? kTouch0 + 2 * pad : pad < 15 ? kTouchB0 + 2 * (pad - 13) : pad == 15 ? kTouchL : pad == 16 ? kTouchP : pad == 17 ? kTouchU : kTouchG; }   // 15: BROWSE list (0.20), 16: places (0.21)
+    static int touchIndex(int pad) { return pad < 13 ? kTouch0 + 2 * pad : pad < 15 ? kTouchB0 + 2 * (pad - 13) : pad == 15 ? kTouchL : pad == 16 ? kTouchP : pad == 17 ? kTouchU : pad == 18 ? kTouchG : pad == 19 ? kSimTouch : kSrcTouch; }   // 19 / 20: SIMILAR (0.44)   // 15: BROWSE list (0.20), 16: places (0.21)
     void readTouch(int pad, Touch& t)
     {
         const float x = get(touchIndex(pad)), y = get(touchIndex(pad) + 1);
@@ -4240,6 +4313,395 @@ private:
             if (stg & (1u << k)) flip(xidx(xSolo, k));
         }
     }
+    // ---- 0.44: SIMILAR ---------------------------------------------------------------------------------------------
+    // Each pad keeps a reference (its sample when the walk began) and the sounds nearest to it. < PREV / NEXT > put the
+    // previous / next one on the pad (heard in the groove, as Live's "swap to similar sample"), a tap on a line plays it,
+    // a second tap (or LOAD, or the data-wheel push) puts it on the pad, SET REF makes the pad's sound the new reference,
+    // VARY KIT gives every pad that is not Keep (the GEN page's Keep) a near sound, UNDO goes back (24 steps).
+    struct SimRes { std::string path, name, folder; float match = 0.0f; int cls = -1; };
+    struct SimPad { std::string ref, lastSet; std::vector<SimRes> list; uint64_t key = 0; int pos = -1, refCls = -1, refSrc = 0; bool refOk = false; };
+    struct SimUndo { std::array<std::string, kInst> paths, refs; };
+
+    std::string padPath(int pad)
+    {
+        const int idx = (int)std::lround(get(pidx(pSample, pad)));
+        std::lock_guard<std::mutex> l(filesMx_);
+        if (idx <= 0 || idx > (int)files_.size()) return std::string();
+        const std::string& f = files_[(size_t)idx - 1];
+        return !f.empty() && f[0] == '/' ? f : samplesDir_ + "/" + f;
+    }
+    static std::string simShort(const std::string& path, int parts)   // the last folders of a path: "Drums/909"
+    {
+        std::string r = path;
+        size_t k = std::string::npos; int n = 0;
+        for (size_t i = path.size(); i-- > 0;) if (path[i] == '/' && ++n == parts) { k = i; break; }
+        if (k != std::string::npos) r = path.substr(k + 1);
+        return r.size() > 46 ? "..." + r.substr(r.size() - 43) : r;
+    }
+    static std::string simName(const std::string& path)
+    {
+        std::string b = baseName(path); const size_t d = b.find_last_of('.'); if (d != std::string::npos && d > 0) b = b.substr(0, d);
+        return b.size() > 34 ? b.substr(0, 33) + "~" : b;
+    }
+    tk::sim::Options simOptions(int refCls)
+    {
+        tk::sim::Options o;
+        for (int g = 0; g < 4; ++g) o.w[g] = std::max(0.0f, get(kSimW0 + g)) / 100.0f;
+        if (o.w[0] + o.w[1] + o.w[2] + o.w[3] <= 0.0f) o.w[0] = 1.0f;
+        o.cls = get(kSimType) >= 0.5f ? refCls : -1;
+        static const int pf[5] = {0, 1, 2, 3, 5};
+        o.perFolder = pf[std::min(std::max((int)std::lround(get(kSimFolder)), 0), 4)];
+        o.limit = 96;
+        return o;
+    }
+    uint64_t simKey()
+    {
+        uint64_t k = simGen_;
+        for (int g = 0; g < 4; ++g) k = k * 131 + (uint64_t)std::lround(get(kSimW0 + g));
+        k = k * 7 + (uint64_t)std::lround(get(kSimType)); k = k * 7 + (uint64_t)std::lround(get(kSimFolder));
+        return k;
+    }
+    // the pad's reference and list, again if the options, the library or the pad's sound (changed elsewhere) changed
+    void simRefresh(int pad, bool force)
+    {
+        SimPad& sp = simPad_[pad];
+        const std::string cur = padPath(pad);
+        if (cur.empty()) { if (!sp.ref.empty() || !sp.list.empty()) { sp = SimPad(); simDirty_ = true; } return; }
+        if (cur != sp.ref && cur != sp.lastSet) { sp.ref = cur; sp.lastSet.clear(); sp.key = 0; sp.pos = -1; }   // a new sound: the new reference
+        const uint64_t key = simKey();
+        if (force || key != sp.key)
+        {
+            sp.key = key; sp.list.clear(); sp.refOk = false;
+            if (simSounds_ > 0)
+            {
+                tk::sim::Query q;
+                sp.refOk = lib_.featuresOf(sp.ref, q);
+                if (sp.refOk)
+                {
+                    sp.refCls = q.f.cls; sp.refSrc = q.f.src;
+                    for (const auto& h : lib_.search(q, simOptions(q.f.cls)))
+                    {
+                        SimRes r; r.path = lib_.pathOf(h.entry);
+                        if (r.path.empty()) continue;
+                        r.name = simName(r.path); r.folder = simShort(parentOf(r.path), 2); r.match = h.match; r.cls = lib_.clsOf(h.entry);
+                        sp.list.push_back(std::move(r));
+                    }
+                }
+            }
+            simDirty_ = true;
+        }
+        int pos = -1;
+        if (cur != sp.ref) for (size_t k = 0; k < sp.list.size(); ++k) if (sp.list[k].path == cur) { pos = (int)k; break; }
+        if (pos != sp.pos) { sp.pos = pos; simDirty_ = true; }
+    }
+    void simMsg(const std::string& m, std::chrono::steady_clock::time_point now) { simMsg_ = m; simMsgUntil_ = now + std::chrono::seconds(4); simDirty_ = true; }
+    void srcMsg(const std::string& m, std::chrono::steady_clock::time_point now) { srcMsg_ = m; srcMsgUntil_ = now + std::chrono::seconds(4); simDirty_ = true; }
+    bool simPut(int pad, const std::string& path, std::chrono::steady_clock::time_point now)
+    {
+        if (path.empty()) { set(pidx(pSample, pad), 0.0f); notifyHostParameterChanged(pidx(pSample, pad)); return true; }
+        const int k = addSamplePath(path);
+        if (k <= 0) { simMsg("cannot load (list of samples full, or file missing)", now); return false; }
+        set(gSamples, (float)files_.size());
+        set(pidx(pSample, pad), (float)k); notifyHostParameterChanged(pidx(pSample, pad));
+        simPad_[pad].lastSet = path;
+        return true;
+    }
+    void simUndoPush()
+    {
+        SimUndo u;
+        for (int i = 0; i < kInst; ++i) { u.paths[(size_t)i] = padPath(i); u.refs[(size_t)i] = simPad_[i].ref; }
+        simUndo_.push_back(u);
+        if (simUndo_.size() > 24) simUndo_.erase(simUndo_.begin());
+    }
+    void simPreview(const std::string& path)
+    {
+        if (get(kAutoPrev) < 0.5f || path.empty()) return;
+        prevStop_.store(true);
+        if (Sample* smp = loadFile(path, kPrevMaxSec, nullptr))
+        {
+            smp->refs.fetch_add(1);
+            retired_.push_back({smp, std::chrono::steady_clock::now()});
+            if (Sample* old = prevNew_.exchange(smp)) old->refs.fetch_sub(1);
+        }
+    }
+    void simStep(int ci, int dir, std::chrono::steady_clock::time_point now)   // < PREV / NEXT >
+    {
+        simRefresh(ci, false);
+        SimPad& sp = simPad_[ci];
+        if (sp.list.empty()) { simMsg(sp.ref.empty() ? "this pad has no sample" : "no similar sound in the library", now); return; }
+        const int np = sp.pos + dir;
+        if (np >= (int)sp.list.size()) { simMsg("end of the list", now); return; }
+        if (np < -1) { simMsg("this is the reference", now); return; }
+        simUndoPush();
+        const std::string& p = np < 0 ? sp.ref : sp.list[(size_t)np].path;
+        if (!simPut(ci, p, now)) { simUndo_.pop_back(); return; }
+        sp.pos = np; simSel_ = std::max(np, 0);
+        char b[160];
+        if (np < 0) std::snprintf(b, sizeof b, "pad %02d: back to the reference", ci + 1);
+        else std::snprintf(b, sizeof b, "pad %02d <- %s  (%d / %d)", ci + 1, sp.list[(size_t)np].name.c_str(), np + 1, (int)sp.list.size());
+        simMsg(b, now);
+    }
+    void simLoadSel(int ci, std::chrono::steady_clock::time_point now)
+    {
+        simRefresh(ci, false);
+        SimPad& sp = simPad_[ci];
+        if (simSel_ < 0 || simSel_ >= (int)sp.list.size()) return;
+        simUndoPush();
+        if (!simPut(ci, sp.list[(size_t)simSel_].path, now)) { simUndo_.pop_back(); return; }
+        sp.pos = simSel_;
+        char b[160]; std::snprintf(b, sizeof b, "pad %02d <- %s  (%d / %d)", ci + 1, sp.list[(size_t)simSel_].name.c_str(), simSel_ + 1, (int)sp.list.size());
+        simMsg(b, now);
+    }
+    void simVary(std::chrono::steady_clock::time_point now)
+    {
+        static const int lo[3] = {0, 2, 8}, hi[3] = {3, 10, 30};
+        const int a = std::min(std::max((int)std::lround(get(kSimAmt)), 0), 2);
+        simUndoPush();
+        std::vector<std::string> used;
+        for (int i = 0; i < kInst; ++i) if (get(kGenKeep0 + i) >= 0.5f) used.push_back(padPath(i));
+        int changed = 0, kept = 0, none = 0;
+        for (int i = 0; i < kInst; ++i)
+        {
+            if (get(kGenKeep0 + i) >= 0.5f) { ++kept; continue; }
+            if (padPath(i).empty()) continue;
+            simRefresh(i, false);
+            SimPad& sp = simPad_[i];
+            std::vector<int> cand;
+            for (int k = lo[a]; k < std::min(hi[a], (int)sp.list.size()); ++k)
+                if (k != sp.pos && std::find(used.begin(), used.end(), sp.list[(size_t)k].path) == used.end()) cand.push_back(k);
+            if (cand.empty())   // a short list: anything not used yet
+                for (int k = 0; k < (int)sp.list.size(); ++k) if (k != sp.pos && std::find(used.begin(), used.end(), sp.list[(size_t)k].path) == used.end()) { cand.push_back(k); break; }
+            if (cand.empty()) { ++none; continue; }
+            simRng_ = simRng_ * 1664525u + 1013904223u;
+            const int k = cand[(simRng_ >> 8) % cand.size()];
+            if (simPut(i, sp.list[(size_t)k].path, now)) { sp.pos = k; used.push_back(sp.list[(size_t)k].path); ++changed; }
+        }
+        if (!changed) simUndo_.pop_back();
+        char b[160]; std::snprintf(b, sizeof b, "VARY KIT: %d pads changed%s%s", changed, kept ? ", Keep pads left alone" : "", none ? ", some have nothing near" : "");
+        simMsg(changed ? std::string(b) : std::string("VARY KIT: nothing to change (no library, or every pad is Keep)"), now);
+        simDirty_ = true;
+    }
+    void simUndoPop(std::chrono::steady_clock::time_point now)
+    {
+        if (simUndo_.empty()) { simMsg("nothing to undo", now); return; }
+        const SimUndo u = simUndo_.back(); simUndo_.pop_back();
+        int n = 0;
+        for (int i = 0; i < kInst; ++i)
+        {
+            if (padPath(i) != u.paths[(size_t)i]) { simPut(i, u.paths[(size_t)i], now); ++n; }
+            simPad_[i].ref = u.refs[(size_t)i]; simPad_[i].lastSet = u.paths[(size_t)i]; simPad_[i].key = 0;
+        }
+        char b[96]; std::snprintf(b, sizeof b, "undone (%d pad%s), %d more step%s", n, n == 1 ? "" : "s", (int)simUndo_.size(), simUndo_.size() == 1 ? "" : "s");
+        simMsg(b, now);
+    }
+    std::string srcCandidate()   // what ADD would add: the folder selected in BROWSE, else the folder open there
+    {
+        BrwEntry e;
+        if (brwSelected(e) && e.dir && e.kind == 0 && !e.path.empty()) return e.path;
+        std::lock_guard<std::mutex> l(brwMx_);
+        return brwDir_;
+    }
+    void simTexts(std::chrono::steady_clock::time_point now)
+    {
+        const int ci = std::min(std::max(curInst_.load(), 0), kInst - 1);
+        const SimPad& sp = simPad_[ci];
+        const tk::sim::Library::Status st = lib_.status();
+        const int n = (int)sp.list.size();
+        simSel_ = std::max(0, std::min(simSel_, std::max(0, n - 1)));
+        if (simSel_ < simTop_) simTop_ = simSel_;
+        if (simSel_ >= simTop_ + kSimRows) simTop_ = simSel_ - kSimRows + 1;
+        simTop_ = std::max(0, std::min(simTop_, std::max(0, n - kSimRows)));
+        std::array<std::string, kSimRows> rows;
+        if (n == 0)
+        {
+            if (simSources_ == 0) { rows[0] = "The library is empty. To fill it:"; rows[1] = "1. page BROWSE: open a folder of samples"; rows[2] = "2. here: ADD (right). The analysis starts,";
+                                    rows[3] = "   in the background, while the transport is stopped."; }
+            else if (sp.ref.empty()) rows[0] = "Pad " + std::to_string(ci + 1) + " has no sample: play or choose a pad with one.";
+            else if (simSounds_ == 0) rows[0] = "The library has no sound yet: analysis to come.";
+            else if (!sp.refOk) rows[0] = "Cannot read or analyse this pad's sample.";
+            else { rows[0] = "Nothing similar in the library."; if (get(kSimType) >= 0.5f) rows[1] = "Same Type Off widens the search to every type."; }
+        }
+        for (int k = 0; k < kSimRows && n > 0; ++k)
+        {
+            const int i = simTop_ + k;
+            if (i >= n) break;
+            const SimRes& r = sp.list[(size_t)i];
+            char b[200];
+            std::snprintf(b, sizeof b, "%s%2d  %3d%%  %s   (%s)%s%s", i == sp.pos ? ">" : " ", i + 1, (int)std::lround(r.match), r.name.c_str(), r.folder.c_str(),
+                          r.cls != sp.refCls && r.cls >= 0 ? "  " : "", r.cls != sp.refCls && r.cls >= 0 ? tk::sim::clsName(r.cls) : "");
+            rows[(size_t)k] = b;
+        }
+        std::string query;
+        if (!sp.ref.empty())
+        {
+            char b[200];
+            std::snprintf(b, sizeof b, "Pad %02d  ref: %s  (%s%s)   %s", ci + 1, simName(sp.ref).c_str(), sp.refCls >= 0 ? tk::sim::clsName(sp.refCls) : "?",
+                          sp.refSrc == tk::sim::csName ? "" : ", by ear", sp.pos < 0 ? "now: the reference" : ("now: " + std::to_string(sp.pos + 1) + " / " + std::to_string(n)).c_str());
+            query = b;
+        }
+        else query = "Pad " + std::to_string(ci + 1) + ": no sample";
+        std::string info;
+        if (now < simMsgUntil_) info = simMsg_;
+        else if (simSources_ == 0) info = "Library: no folder yet";
+        else if (st.scanning && st.todo == 0) info = "Library: looking for files (" + std::to_string(st.listed) + ")";
+        else if (st.scanning)
+            info = "Analysing " + std::to_string(st.done) + " / " + std::to_string(st.todo) + "  -  " + std::to_string(st.active) + " sounds"
+                 + (st.waiting ? "  -  waits: transport playing" : "");
+        else info = "Library: " + std::to_string(st.active) + " sounds in " + std::to_string(simSources_) + " folder" + (simSources_ > 1 ? "s" : "")
+                  + (st.offline ? "  (" + std::to_string(st.offline) + " offline)" : "");
+        // the library's folders
+        const int ns = (int)simSrc_.size();
+        srcSel_ = std::max(0, std::min(srcSel_, std::max(0, ns - 1)));
+        if (srcSel_ < srcTop_) srcTop_ = srcSel_;
+        if (srcSel_ >= srcTop_ + kSrcRows) srcTop_ = srcSel_ - kSrcRows + 1;
+        srcTop_ = std::max(0, std::min(srcTop_, std::max(0, ns - kSrcRows)));
+        std::array<std::string, kSrcRows> srows;
+        for (int k = 0; k < kSrcRows; ++k)
+        {
+            const int i = srcTop_ + k;
+            if (i >= ns) { if (ns == 0 && k == 0) srows[0] = "(no folder)"; break; }
+            const tk::sim::Source& so = simSrc_[(size_t)i];
+            char b[160];
+            std::snprintf(b, sizeof b, "%s  %s  %s", !so.mounted ? "--" : so.on ? "ON" : "OFF", simShort(so.path, 2).c_str(),
+                          !so.mounted ? "offline" : std::to_string(so.count).c_str());
+            srows[(size_t)k] = b;
+        }
+        std::string sinfo;
+        if (now < srcMsgUntil_) sinfo = srcMsg_;
+        else { const std::string c = srcCandidate(); sinfo = c.empty() ? "ADD: open a folder in BROWSE first" : "ADD: " + simShort(c, 3); }
+        // only what changed is announced (the MPC then asks the new text)
+        std::lock_guard<std::mutex> l(simMx_);
+        auto upd = [&](std::string& dst, const std::string& v, int index) { if (dst != v) { dst = v; set(index, (float)(++simSeq_ % 100000)); notifyHostParameterChanged(index); } };
+        for (int k = 0; k < kSimRows; ++k) upd(simRowText_[k], rows[(size_t)k], kSimRow0 + k);
+        upd(simQueryText_, query, kSimQuery); upd(simInfoText_, info, kSimInfo);
+        for (int k = 0; k < kSrcRows; ++k) upd(srcRowText_[k], srows[(size_t)k], kSrcRow0 + k);
+        upd(srcInfoText_, sinfo, kSrcInfo);
+        const float bar = n > 0 ? 1.0f - (float)(simSel_ - simTop_) / (float)(kSimRows - 1) : 1.0f;
+        if (std::fabs(get(kSimSel) - bar) > 1e-5f) { set(kSimSel, bar); notifyHostParameterChanged(kSimSel); }
+        const float sbar = ns > 0 ? 1.0f - (float)(srcSel_ - srcTop_) / (float)(kSrcRows - 1) : 1.0f;
+        if (std::fabs(get(kSrcSel) - sbar) > 1e-5f) { set(kSrcSel, sbar); notifyHostParameterChanged(kSrcSel); }
+    }
+    void processSimilar(std::chrono::steady_clock::time_point now)
+    {
+        simBusy_.store(playing_.load(std::memory_order_relaxed) && get(kSimScan) < 0.5f);
+        if (!simStarted_)
+        {
+            simStarted_ = true;
+            lib_.start(mpc::contentPath("Similar"),
+                       [](const std::string& path, double sec, tk::sim::Audio& a) {
+                           dsp::WavData w;
+                           if (!tk::loadAudio(path, w, sec) || w.numFrames() == 0) return false;
+                           a.sr = w.sampleRate; a.mono.assign(w.numFrames(), 0.0f);
+                           const float g = 1.0f / (float)w.numChannels();
+                           for (const auto& c : w.channels) for (size_t i = 0; i < a.mono.size() && i < c.size(); ++i) a.mono[i] += c[i] * g;
+                           return true; },
+                       [](const std::string& d) { return tk::listDir(d); },
+                       [this] { return simBusy_.load(); });
+        }
+        const float b[2] = {get(kSimEnter), 0.0f};
+        const int knob = (int)std::lround(get(kSimKnob));
+        if (stateLoaded_.load(std::memory_order_acquire) || !simBaseline_)
+        { simBaseline_ = true; simEnter_ = b[0]; pushSync(psSimPrev, psSrcScan); simKnobLast_ = knob; return; }
+        // the library: every 1.5 s (generation, folders, counts)
+        if (now - simPollAt_ > std::chrono::milliseconds(1500))
+        {
+            simPollAt_ = now;
+            const uint64_t g = lib_.generation();
+            const tk::sim::Library::Status st = lib_.status();
+            std::vector<tk::sim::Source> so = lib_.sources();
+            bool same = so.size() == simSrc_.size();
+            for (size_t k = 0; same && k < so.size(); ++k) same = so[k].path == simSrc_[k].path && so[k].on == simSrc_[k].on && so[k].count == simSrc_[k].count && so[k].mounted == simSrc_[k].mounted;
+            if (!same) { simSrc_.swap(so); simDirty_ = true; }
+            simSources_ = (int)simSrc_.size();
+            if (st.active != simSounds_) { simSounds_ = st.active; simDirty_ = true; }
+            if (g != simLibGen_) { simLibGen_ = g; simGen_ = g; simDirty_ = true; }
+            simDirty_ = true;   // the status line moves while analysing
+        }
+        const int ci = std::min(std::max(curInst_.load(), 0), kInst - 1);
+        if (ci != simCur_) { simCur_ = ci; simSel_ = std::max(simPad_[ci].pos, 0); simTop_ = 0; simDirty_ = true; }
+        simRefresh(ci, false);
+        if (took(psSimNext)) simStep(ci, +1, now);
+        if (took(psSimPrev)) simStep(ci, -1, now);
+        if (took(psSimLoad)) simLoadSel(ci, now);
+        if (b[0] != simEnter_) { simEnter_ = b[0]; simLoadSel(ci, now); }
+        if (took(psSimRef))
+        {
+            SimPad& sp = simPad_[ci]; const std::string cur = padPath(ci);
+            if (cur.empty()) simMsg("this pad has no sample", now);
+            else { sp.ref = cur; sp.lastSet.clear(); sp.key = 0; sp.pos = -1; simSel_ = 0; simRefresh(ci, true); simMsg("new reference: " + simName(cur), now); }
+        }
+        if (took(psSimVary)) simVary(now);
+        if (took(psSimUndo)) simUndoPop(now);
+        // the list: knob (one step = one line, plays it once it rests), touch (slide = scroll, tap = play, tap again = load)
+        const int nl = (int)simPad_[ci].list.size();
+        if (knob != simKnobLast_)
+        {
+            simSel_ = std::max(0, std::min(nl - 1, simSel_ + knob - simKnobLast_)); simKnobLast_ = knob; simKnobAt_ = now; simPrevPending_ = true; simDirty_ = true;
+        }
+        else if ((knob < 24 || knob > 103) && now - simKnobAt_ > std::chrono::milliseconds(500))
+        { set(kSimKnob, 64.0f); notifyHostParameterChanged(kSimKnob); simKnobLast_ = 64; }
+        if (simPrevPending_ && now - simKnobAt_ > std::chrono::milliseconds(250))
+        { simPrevPending_ = false; if (simSel_ < nl) simPreview(simPad_[ci].list[(size_t)simSel_].path); }
+        readTouch(19, simTouch_);
+        if (simTouch_.pressed) { simDrag_ = false; simPressRow_ = std::min(kSimRows - 1, std::max(0, (int)((1.0f - simTouch_.y) * kSimRows))); simTop0_ = simTop_; }
+        if (simTouch_.down)
+        {
+            const float rows = (simTouch_.y - simTouch_.y0) * (float)kSimRows;
+            if (!simDrag_ && std::fabs(rows) >= 0.6f) simDrag_ = true;
+            if (simDrag_)
+            {
+                const int top = std::max(0, std::min(std::max(0, nl - kSimRows), simTop0_ + (int)std::lround(rows)));
+                if (top != simTop_) { simTop_ = top; simSel_ = std::max(top, std::min(top + kSimRows - 1, simSel_)); simDirty_ = true; }
+            }
+        }
+        else if (simWasDown_ && !simDrag_)
+        {
+            const int idx = simTop_ + simPressRow_;
+            if (idx < nl)
+            {
+                if (idx == simSel_ && now - simTapAt_ < std::chrono::seconds(4)) simLoadSel(ci, now);   // the same line again: load
+                else { simSel_ = idx; simPreview(simPad_[ci].list[(size_t)idx].path); }
+                simTapAt_ = now; simDirty_ = true;
+            }
+        }
+        simWasDown_ = simTouch_.down;
+        // the library's folders
+        readTouch(20, srcTouch_);
+        if (!srcTouch_.down && srcWasDown_)
+        {
+            const int idx = srcTop_ + std::min(kSrcRows - 1, std::max(0, (int)((1.0f - srcTouch_.y0) * kSrcRows)));
+            if (idx < (int)simSrc_.size()) { srcSel_ = idx; simDirty_ = true; }
+        }
+        srcWasDown_ = srcTouch_.down;
+        const bool haveSel = srcSel_ >= 0 && srcSel_ < (int)simSrc_.size();
+        if (took(psSrcAdd))
+        {
+            const std::string c = srcCandidate();
+            if (c.empty()) srcMsg("open a folder in BROWSE first", now);
+            else { srcMsg(simShort(c, 2) + ": " + lib_.addSource(c), now); simPollAt_ = {}; }
+        }
+        if (took(psSrcRemove))
+        {
+            if (!haveSel) srcMsg("choose a folder (touch it) first", now);
+            else if (srcRemoveArm_ != simSrc_[(size_t)srcSel_].path || now - srcRemoveAt_ > std::chrono::seconds(4))
+            { srcRemoveArm_ = simSrc_[(size_t)srcSel_].path; srcRemoveAt_ = now; srcMsg("REMOVE again: " + simShort(srcRemoveArm_, 2) + " leaves the library", now); }
+            else { srcMsg(lib_.removeSource(srcRemoveArm_), now); srcRemoveArm_.clear(); simPollAt_ = {}; }
+        }
+        if (took(psSrcOn) && haveSel)
+        {
+            const tk::sim::Source& so = simSrc_[(size_t)srcSel_];
+            lib_.setSourceOn(so.path, !so.on);
+            srcMsg(simShort(so.path, 2) + (so.on ? ": off (kept, not searched)" : ": on"), now); simPollAt_ = {};
+        }
+        if (took(psSrcScan))
+        {
+            const bool full = now - srcScanAt_ < std::chrono::seconds(3);   // twice: analyse everything again
+            srcScanAt_ = now; lib_.requestScan(full);
+            srcMsg(full ? "analysing every file again" : "looking for new and changed files (SCAN twice: everything)", now);
+        }
+        if (simDirty_ || now - simTextAt_ > std::chrono::milliseconds(500)) { simDirty_ = false; simTextAt_ = now; simTexts(now); }
+    }
+
     // 0.42.1: drop folder. SDK plugins have no window of their own (the MPC draws them), so files cannot be dropped on
     // the plugin itself; instead, files dropped (in the Finder, the Explorer, or the MPC's browser) into Content/Drop
     // are taken in: samples go on the pads from Cur Pad on (in name order), an MPC program (.xpm, alone or in its
@@ -4814,6 +5276,23 @@ private:
     std::mutex filesMx_;                                // appends to files_ / names_ (browser, state, kits)
     // browser (0.20)
     std::mutex brwMx_;                                  // brwList_, brwDir_, brwInfo_, brwTop_ (formatValue reads them)
+    // 0.44: SIMILAR (worker thread; the texts under simMx_ for formatValue)
+    std::mutex simMx_;
+    std::string simRowText_[kSimRows], simQueryText_, simInfoText_, srcRowText_[kSrcRows], srcInfoText_;
+    uint32_t simSeq_ = 0;
+    SimPad simPad_[kInst];
+    std::vector<SimUndo> simUndo_;
+    std::vector<tk::sim::Source> simSrc_;
+    int simSel_ = 0, simTop_ = 0, simTop0_ = 0, simPressRow_ = 0, simCur_ = -1, simKnobLast_ = 64, srcSel_ = 0, srcTop_ = 0;
+    int simSources_ = 0, simSounds_ = 0;
+    uint64_t simGen_ = 0, simLibGen_ = 0;
+    uint32_t simRng_ = 12345u;
+    bool simStarted_ = false, simBaseline_ = false, simDirty_ = true, simDrag_ = false, simWasDown_ = false, srcWasDown_ = false, simPrevPending_ = false;
+    float simEnter_ = 0.0f;
+    std::string simMsg_, srcMsg_, srcRemoveArm_;
+    std::chrono::steady_clock::time_point simMsgUntil_{}, srcMsgUntil_{}, simPollAt_{}, simKnobAt_{}, simTapAt_{}, simTextAt_{}, srcRemoveAt_{}, srcScanAt_{};
+    Touch simTouch_, srcTouch_;
+    std::atomic<bool> simBusy_{false};
     std::vector<BrwEntry> brwList_;
     std::string brwDir_, brwInfo_;                      // brwDir_ "" = places
     int   brwSelIdx_ = 0, brwTop_ = 0, brwKnobLast_ = 64, brwSeq_ = 0;
@@ -4867,7 +5346,8 @@ private:
     // therefore counted as it arrives (parameterChanged, any thread): a press is 0 -> 1; a release does nothing, unless
     // the button stayed on for more than 1.5 s (it is latching: an old skin, a Q-Link, automation), then it counts too.
     // The worker takes the presses with took(); a state load or the first pass only records the count.
-    enum PushSlot { psKitLoad = 0, psKitSave, psLearn, psLearnClr, psUp, psOpen, psLoad, psFav, psClear, psRenKit, psRenBank, psTsGuess, psGenNew, psGenGo, kNumPush };
+    enum PushSlot { psKitLoad = 0, psKitSave, psLearn, psLearnClr, psUp, psOpen, psLoad, psFav, psClear, psRenKit, psRenBank, psTsGuess, psGenNew, psGenGo,
+                    psSimPrev, psSimNext, psSimLoad, psSimVary, psSimUndo, psSimRef, psSrcAdd, psSrcRemove, psSrcOn, psSrcScan, kNumPush };
     static int pushSlot(int index)
     {
         switch (index)
@@ -4877,6 +5357,9 @@ private:
             case kBrwLoad: return psLoad; case kBrwFav: return psFav; case kBrwClear: return psClear;
             case kRenKit: return psRenKit; case kRenBank: return psRenBank; case kTsGuess: return psTsGuess;
             case kGenNew: return psGenNew; case kGenGo: return psGenGo;
+            case kSimPrev: return psSimPrev; case kSimNext: return psSimNext; case kSimLoad: return psSimLoad; case kSimVary: return psSimVary;
+            case kSimUndo: return psSimUndo; case kSimRef: return psSimRef; case kSrcAdd: return psSrcAdd; case kSrcRemove: return psSrcRemove;
+            case kSrcOn: return psSrcOn; case kSrcScan: return psSrcScan;
             default: return -1;
         }
     }
@@ -4901,6 +5384,7 @@ private:
     std::chrono::steady_clock::time_point flipUntil_{}, rebuildQuiet_{};
     bool  flipping_ = false;
     std::chrono::steady_clock::time_point flipAt_[2]{}, recheckAt_{};
+    tk::sim::Library lib_;   // 0.44: last, so it is destroyed (its thread stopped) before what its callbacks use
 };
 
 #ifndef MPCTAKT_NO_ENTRY

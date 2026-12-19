@@ -928,6 +928,78 @@
       ]
     },
     {
+      "name": "SIMILAR",
+      "key": "BROWSE",
+      "controls": [
+        {
+          "param": "Sim Browse",
+          "widget": "knob"
+        },
+        {
+          "param": "Timbre",
+          "widget": "knob"
+        },
+        {
+          "param": "Tone",
+          "widget": "knob"
+        },
+        {
+          "param": "Shape",
+          "widget": "knob"
+        },
+        {
+          "param": "Pitch Wt",
+          "widget": "knob"
+        },
+        {
+          "param": "Same Type",
+          "widget": "switch"
+        },
+        {
+          "param": "Per Folder",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Vary Amt",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Sim Prev",
+          "widget": "switch"
+        },
+        {
+          "param": "Sim Next",
+          "widget": "switch"
+        },
+        {
+          "param": "Sim Load",
+          "widget": "switch"
+        },
+        {
+          "param": "Sim Ref",
+          "widget": "switch"
+        },
+        {
+          "param": "Sim Undo",
+          "widget": "switch"
+        },
+        {
+          "param": "Sim Vary",
+          "widget": "switch"
+        },
+        {
+          "param": "Src Add",
+          "widget": "switch"
+        },
+        {
+          "param": "Src Scan",
+          "widget": "switch"
+        }
+      ]
+    },
+    {
       "name": "MIXER",
       "key": "MIX",
       "controls": [
