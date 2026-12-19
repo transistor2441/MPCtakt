@@ -1096,6 +1096,15 @@ int main()
                 Rig r2; settle(); r2.p.loadExtraState(blob.data(), blob.size());
                 CHECK(r2.p.beatLineForTest(0) == r.p.beatLineForTest(0) && r2.p.beatLineForTest(3) == r.p.beatLineForTest(3), "0.42: the lines are saved with the project");
             }
+            {   // 0.42.1: drop folder: samples on the pads from Cur Pad, an MPC program becomes the kit; files move to Dropped
+                std::system("mkdir -p /home/claude/mpctakt/Content/Drop && cp '/home/claude/mpctakt/Content/Samples/02 Snare.wav' '/home/claude/mpctakt/Content/Drop/a drop.wav' && cp '/home/claude/mpctakt/Content/Samples/03 Clap.wav' '/home/claude/mpctakt/Content/Drop/b drop.wav' && touch -d '-10 seconds' /home/claude/mpctakt/Content/Drop/*");
+                r.setP("curInst", 5.0f); std::this_thread::sleep_for(std::chrono::milliseconds(2600));
+                const std::string p5 = r.p.sampleFileForTest(4), p6 = r.p.sampleFileForTest(5);
+                std::string left; { FILE* pp = popen("ls /home/claude/mpctakt/Content/Drop | wc -l", "r"); char buf[16] = {}; if (pp) { size_t q = fread(buf, 1, 15, pp); left.assign(buf, q); pclose(pp); } }
+                CHECK(p5.find("/Dropped/") != std::string::npos && p5.find("a drop.wav") != std::string::npos && p6.find("b drop.wav") != std::string::npos && left.find('0') == 0,
+                      "0.42.1: dropped samples go on pads 5 and 6 (%s, %s)", p5.c_str(), p6.c_str());
+                std::system("rm -rf /home/claude/mpctakt/Content/Drop /home/claude/mpctakt/Content/Dropped");
+            }
             {   // 0.41: Dly Time is one knob: ms (Free) or a note value (Sync)
                 std::string a, b; r.setP("dlysync", 1.0f); r.p.formatValue(r.idx("dlyms"), 219.0f, a); r.setP("dlysync", 0.0f); r.p.formatValue(r.idx("dlyms"), 219.0f, b); r.setP("dlysync", 1.0f);
                 CHECK(a == "1/8D" && (b.empty() || b.find("219") == 0), "0.41: Dly Time 219: Sync %s, Free '%s' (ms)", a.c_str(), b.c_str());

@@ -10,7 +10,7 @@
   "category": "Synth",
   "file32": "VST/mpctakt-arm32.so",
   "file64": "VST/mpctakt-arm64.so",
-  "description": "MPCtakt 0.42: 16-instrument drum sampler for MPC with a layered synthesis sound generator (10 styles, rumble, 35 kits), a rhythm generator (lines per pad, MIDI export), filter, 4-band EQ, 3 LFOs, sends (delay, reverb with 5 types, chorus, 4 send outputs, effects saved in kits), MIDI-triggered sidechains A/B (CC, pad and return ducking), experimental MIDI out (ALSA port) and time-stretch per pad, sample browser and preview, MPC program (.xpm) import, kits (Program Change / Bank Select), MIDI CC and Learn, waveform and envelope pages, 16 buses (MPCtakt Out), Start/End, ADSR, choke, mute/solo.",
+  "description": "MPCtakt 0.42.1: 16-instrument drum sampler for MPC with a layered synthesis sound generator (10 styles, rumble, 35 kits), a rhythm generator (lines per pad, MIDI export), filter, 4-band EQ, 3 LFOs, sends (delay, reverb with 5 types, chorus, 4 send outputs, effects saved in kits), MIDI-triggered sidechains A/B (CC, pad and return ducking), experimental MIDI out (ALSA port) and time-stretch per pad, sample browser and preview, MPC program (.xpm) import, drop folder, desktop version (macOS, Windows), kits (Program Change / Bank Select), MIDI CC and Learn, waveform and envelope pages, 16 buses (MPCtakt Out), Start/End, ADSR, choke, mute/solo.",
   "author": "transistor2441",
   "url": "",
   "license": "MIT",

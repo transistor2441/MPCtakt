@@ -20,6 +20,14 @@
 #endif
 #pragma GCC diagnostic ignored "-Wshadow"
 #endif
+#if defined(_WIN32)
+// 0.42.1: windows.h first. stb_vorbis redefines __forceinline and L/C/R; included after it, the Windows
+// headers emit MapViewOfFile2 out of line (link error) and break on bit-field names.
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
 #define DR_FLAC_IMPLEMENTATION
 #define DR_FLAC_NO_OGG
 #include "third_party/dr_flac.h"
@@ -29,6 +37,9 @@
 #include "third_party/dr_wav.h"
 #define STB_VORBIS_NO_PUSHDATA_API
 #include "third_party/stb_vorbis.c"
+#undef L   // 0.42.1: stb_vorbis leaves L, C, R defined; windows.h (desktop Windows builds) uses them as field names
+#undef C
+#undef R
 // stb_image only for its zlib inflater (MPC program files, .xpm, are gzip): no image format is compiled in
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_PNG

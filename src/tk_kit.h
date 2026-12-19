@@ -21,9 +21,12 @@
 #include <memory>
 #include <string>
 #include <vector>
-#if !defined(_WIN32)
+#if !defined(_WIN32) || defined(__MINGW32__)   // 0.42.1: MinGW (desktop Windows builds) has both
 #include <dirent.h>
 #include <sys/stat.h>
+#endif
+#if defined(_WIN32)
+#include <direct.h>
 #endif
 
 namespace tk {
@@ -162,6 +165,9 @@ inline bool makeDir(const std::string& path)
 #if !defined(_WIN32)
     struct stat st; if (stat(path.c_str(), &st) == 0) return S_ISDIR(st.st_mode);
     return mkdir(path.c_str(), 0755) == 0;
+#elif defined(__MINGW32__)
+    struct stat st; if (stat(path.c_str(), &st) == 0) return S_ISDIR(st.st_mode);
+    return _mkdir(path.c_str()) == 0;
 #else
     (void)path; return false;
 #endif
@@ -169,7 +175,7 @@ inline bool makeDir(const std::string& path)
 inline std::vector<std::string> listDir(const std::string& path)
 {
     std::vector<std::string> v;
-#if !defined(_WIN32)
+#if !defined(_WIN32) || defined(__MINGW32__)
     if (DIR* d = opendir(path.c_str())) { while (dirent* e = readdir(d)) if (e->d_name[0] != '.') v.push_back(e->d_name); closedir(d); }
 #else
     (void)path;

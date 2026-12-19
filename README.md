@@ -3,7 +3,7 @@
 16-pad drum sampler for the Akai MPC standalone (made on an MPC Live III), by transistor2441. VST2 built with the
 MPC Plugin Builder SDK 1.2.
 
-**Status: prototype 0.42** (December 2026). It plays and is tested on the MPC every version; see the history below
+**Status: prototype 0.42.1** (December 2026). It plays and is tested on the MPC every version; see the history below
 and `docs/WISHLIST.md` for what is waiting for a test on the machine.
 
 ## What it does
@@ -66,6 +66,27 @@ g++ -std=c++17 -O2 -Isrc tools/genkits.cpp -o genkits && ./genkits <Content fold
 - A soft clipper keeps the output below 0 dBFS; it is a safety net, not a limiter.
 
 # History
+
+## 0.42.1
+- **Desktop version** (MPC software on a computer): the plugin folder now also holds `VST/macOS-arm64`,
+  `VST/macOS-intel64` (`MPCtakt.vst`), `VST/windows-intel64` and `VST/windows-arm64` (`mpctakt.dll`), for MPCtakt and
+  MPCtakt Out. Install the same folder in the desktop software's `VST2 Plugins` folder (on a Mac
+  `~/Documents/MPC 3/VST2 Plugins` by default). The Mac bundles are signed ad hoc only; the Windows DLLs are unsigned.
+- **Desktop layouts** (`GUI-Popout.json` for the plugin window, 960 x 573 on screen; `GUI-ProgramEdit.json` for the
+  Program Edit panel, 602 x 359): one window with the six groups (PAD, FX, BROWSE, MIX, ROUTE, SETUP) as buttons along
+  the top, the open group's pages as a second row, and the touch page under them. The lists open as pop-up menus. A
+  layout drawn for the mouse comes with the cosmetic pass.
+- **Drop folder** `Content/Drop`: a plugin made with the SDK has no window of its own (the MPC draws its pages), so
+  files cannot be dragged onto it. Drop them in this folder instead (in the Finder or the MPC's browser): within a
+  second or two MPCtakt takes them and moves them to `Content/Dropped/<date>/`. A kit `.json` is loaded; an MPC
+  program `.xpm` (alone, or in a folder with its samples) is imported; audio files go on the pads from Cur Pad on, in
+  name order. The result shows on the BROWSE page.
+- **Beat Out** works without Beat Play: the notes go out on "MPCtakt Midi Out" without MPCtakt playing them, to
+  record them in an MPC track and edit them in the grid and step sequencer.
+- GEN: Gen Style and Gen Key step through their choices (they turned like continuous knobs).
+- Windows builds: `localtime_r`, `dirent` and `_mkdir` replacements; `windows.h` included before the decoders
+  (stb_vorbis redefines `__forceinline`, `L`, `C`, `R`).
+- MIDI out (ALSA) stays MPC-only: on a computer the port is not opened.
 
 ## 0.42
 - **BEAT** (BROWSE key), a rhythm generator: one note line per pad (16 steps per bar, 1, 2 or 4 bars) made from

@@ -1280,8 +1280,16 @@ GEN_X0, GEN_DX, GEN_Y0, GEN_DY = 540, 185, 34, 124   # 0.41: GEN: the 16 pad cel
 GEN_PADS = [13, 14, 15, 16, 9, 10, 11, 12, 5, 6, 7, 8, 1, 2, 3, 4]
 
 
-def pre041(tui, tabs, prm, done):
+def pre041(tui, tabs, prm, done, params=None):
     """0.41, before the push buttons are made: GEN gets Style, Key, New Kit and Generate beside its 16 type knobs"""
+    # 0.42.1: Style and Key added here have no replacementStrings from the generator: without them the MPC turns them
+    # in 1/100ths (not step by step) and they open no list. Add them from the parameters' choices.
+    reps = get(get(tui, "pageData"), "replacementStrings")
+    for pp in params or []:
+        if pp.get("name") in ("Gen Style", "Gen Key") and pp.get("choices"):
+            key = prm(pp["name"])
+            if not any(get(e, "key") == key for e in reps):
+                reps.append(P({"key": key, "value": list(pp["choices"])}))
     def knob_entry(name, ktype, handle, r):
         return P({"version": 2, "componentData": {"version": 1, "name": name, "type": ktype, "data": {"version": 1, "handleName": "Data"}},
                   "handle remapping": {"version": 1, "map": [{"key": "Data", "value": handle}]},
@@ -1381,6 +1389,111 @@ def post041(tui, tabs, prm, done):
             set_(t, "qlinkBoundsData", ["%d %d %d %d" % (13, 34 + r * 146, 1258, 118) for r in range(4)])
             comps.extend(P(add))
             done.append("MUTE page")
+
+
+DESKTOP_SCALE = 0.75   # 0.42.1: the touch pages at 960 x 471 in the desktop plugin window (22 px text -> 16.5 px)
+
+
+DK_GW, DK_GH = 210, 64      # group buttons (PAD, FX, ...), design px
+DK_SW, DK_SH = 156, 56      # page buttons of the open group
+DK_TOP = DK_GH + 8 + DK_SH + 8   # the touch page starts here
+
+
+def desktop_tab_art(out, w, h, name):
+    """on: a lighter panel with an accent bar at the bottom; off: transparent but for a hairline (the caption, drawn
+    before the button, shows through both)"""
+    on = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(on)
+    d.rounded_rectangle((2, 2, w - 3, h - 3), 10, fill=(255, 255, 255, 34))
+    d.rectangle((14, h - 7, w - 15, h - 3), fill=(0xd3, 0x11, 0x45, 255))
+    on.save(os.path.join(out, name + "_on.png"))
+    off = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    ImageDraw.Draw(off).rectangle((14, h - 4, w - 15, h - 3), fill=(255, 255, 255, 40))
+    off.save(os.path.join(out, name + "_off.png"))
+
+
+def desktop_tabs(prefix, selector, labels, w, h, img, size):
+    """captions, then over each a GuiButton of the radio group Local/<n>/<selector> (gui_builder.tabs())"""
+    n = len(labels)
+    out = []
+    for i, lab in enumerate(labels):
+        rect = "%d 0 %d %d" % (i * w, w, h)
+        t = text_label("%s cap %d" % (prefix, i), lab, rect, size, "ffe6e6e6")
+        data = get(get(t, "componentData"), "data")
+        set_(get(data, "textStyle"), "justification", "horizontallyCentred verticallyCentred")
+        set_(get(get(data, "textStyle"), "font"), "style", "SemiBold")
+        out.append(t)
+        out.append(entry("%s tab %d" % (prefix, i), "GuiButton",
+                         {"version": 2, "onImage": img + "_on.png", "offImage": img + "_off.png", "buttonId": i,
+                          "numButtonsInGroup": n, "handleName": "Local/%d/%s" % (n, selector),
+                          "gestureBehaviour": "Instant"}, rect))
+    return out
+
+
+def shown_for(e, selector, n, i):
+    b = get(e, "bounds")
+    set_(b, "version", 2)
+    b.append(("additionalInvalidatingHandles", ["IndexedEnabling/%d/%d/Local/%d/%s" % (i, n, n, selector)]))
+    return e
+
+
+def write_desktop_gui(tui_path, out_path, done, scale=DESKTOP_SCALE, groups=None):
+    """0.42.1: a desktop layout for the MPC software (docs/desktop-gui.md): ONE tab (several would be laid side by
+    side), the six function-key groups as buttons along the top, the open group's pages as a second row, and under
+    them the touch page itself. The lists go back to the menu overlay, which the desktop opens as a pop-up menu (our
+    list overlays are touch-only: the desktop never opens the knob overlay). A layout drawn for the mouse comes with
+    the cosmetic pass."""
+    g = load_pairs(tui_path)
+    pd = get(g, "pageData")
+    defs = get(get(pd, "componentDefinitions"), "localComponentDefinitions")
+    def walk(o):
+        if isinstance(o, Pairs):
+            for i, (k, v) in enumerate(o):
+                if k == "additionalData" and isinstance(v, str) and (v.startswith("list ov ") or v.startswith("knob overlay")):
+                    o[i] = (k, "menu overlay")
+                else:
+                    walk(v)
+        elif isinstance(o, list):
+            for x in o:
+                walk(x)
+    walk(defs)
+    skins = os.path.dirname(out_path)
+    desktop_tab_art(skins, DK_GW, DK_GH, "dk_group")
+    desktop_tab_art(skins, DK_SW, DK_SH, "dk_page")
+    tabs = get(pd, "tabs")
+    by_group = {}
+    for t in tabs:
+        by_group.setdefault(get(t, "fnKeyIndex"), []).append(t)
+    keys = sorted(by_group)
+    names = groups or ["G%d" % k for k in keys]
+    W, H = 1280, DK_TOP + 628
+    root = desktop_tabs("group", "group", names, DK_GW, DK_GH, "dk_group", 30.0)
+    for gi, k in enumerate(keys):
+        pages = sorted(by_group[k], key=lambda t: get(t, "fnKeySubIndex"))
+        sel = "page%d" % gi
+        kids = desktop_tabs("g%d" % gi, sel, [get(t, "tabName") for t in pages], DK_SW, DK_SH, "dk_page", 26.0)
+        for pi, t in enumerate(pages):
+            cname = "page %d-%d %s" % (gi, pi, get(t, "tabName"))
+            defs.append(P({"key": cname, "value": get(t, "componentDefinition")}))
+            e = entry(cname, cname, {"version": 1, "handleName": "Data"}, "0 %d 1280 628" % (DK_SH + 8))
+            kids.append(shown_for(e, sel, len(pages), pi))
+        gname = "group %d %s" % (gi, names[gi])
+        defs.append(P({"key": gname, "value": {"version": 2, "actions": [],
+                                                "backgroundData": {"version": 1, "focussed": {"version": 1, "colour": "0", "image": ""},
+                                                                   "unfocussed": {"version": 1, "colour": "0", "image": ""}},
+                                                "componentsData": kids}}))
+        e = entry(gname, gname, {"version": 1, "handleName": "Data"}, "0 %d 1280 %d" % (DK_GH + 8, H - DK_GH - 8))
+        root.append(shown_for(e, "group", len(keys), gi))
+    defs.append(P({"key": "MPCtakt desktop", "value": {"version": 2, "actions": [],
+                                                       "backgroundData": {"version": 1, "focussed": {"version": 1, "colour": "ff141415", "image": ""},
+                                                                          "unfocussed": {"version": 1, "colour": "ff141415", "image": ""}},
+                                                       "componentsData": root}}))
+    set_(pd, "tabs", [P({"version": 3, "tabName": "MPCtakt", "fnKeyIndex": 0, "fnKeySubIndex": 0, "qlinkBoundsData": [],
+                         "componentName": "MPCtakt desktop", "initialSize": "0 0 %d %d" % (W, H), "scale": scale})])
+    with open(out_path, "w", encoding="utf-8") as f:
+        f.write(dump(g) + "\n")
+    done.append("%s (desktop, %d groups, %d pages, %d x %d at %.2f)" % (os.path.basename(out_path), len(keys), len(tabs),
+                                                                       W * scale, H * scale, scale))
 
 
 def post039(tui, tabs, prm, done):
@@ -1601,7 +1714,7 @@ def main():
         # 0.28: action buttons are plain push buttons: an image Button (no switch look) whose handle is wrapped in
         # ResetOnGestureEnd (back to off when the finger lifts); the plugin acts on the press (see PushBtn in
         # MPCtakt.cpp). 0.29: red while the finger is down (gestureBehaviour Hold), grey again when it lifts.
-        pre041(tui, tabs, prm, done)
+        pre041(tui, tabs, prm, done, params)
         push_names = ("Load Kit", "Save Kit", "MIDI Learn", "Clear Learn", "Up", "Open", "Load", "Fav", "Clear", "Rename Kit", "Rename Bank", "Guess BPM",
                       "New Kit", "Generate", "Beat Gen", "Export MIDI")
         push = {prm(n): n for n in push_names}
@@ -1659,6 +1772,12 @@ def main():
         add_rings(tui, tabs, prm, done)
         with open(tui_path, "w", encoding="utf-8") as f:
             f.write(dump(tui) + "\n")
+        # plugin window at 0.75; Program Edit panel at 0.57 (its height is fixed at about 359 px)
+        # plugin window at 0.75 (960 x 567 on screen); Program Edit panel scaled to its fixed height of about 359 px
+        grp = ["PAD", "FX", "BROWSE", "MIX", "ROUTE", "SETUP"]
+        write_desktop_gui(tui_path, os.path.join(os.path.dirname(tui_path), "GUI-Popout.json"), done, groups=grp)
+        write_desktop_gui(tui_path, os.path.join(os.path.dirname(tui_path), "GUI-ProgramEdit.json"), done,
+                          round(359.0 / (DK_TOP + 628), 3), groups=grp)
         make_small_knobs(tmp)
         make_tiny_knobs(tmp)
         for img, (top, big, w, h, lit) in sw_images.items():

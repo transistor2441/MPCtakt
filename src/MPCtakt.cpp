@@ -33,6 +33,9 @@
 #include "tk_sidechain.h"
 #include "tk_synth.h"
 #include "tk_beat.h"
+#if defined(_WIN32)
+static inline struct tm* localtime_r(const time_t* t, struct tm* out) { return localtime_s(out, t) == 0 ? out : nullptr; }   // 0.42.1: desktop (Windows)
+#endif
 #include <ctime>
 #include "dsp/wav.h"
 #include "../common/mpctakt_bus.h"
@@ -49,8 +52,9 @@
 #include <thread>
 #include <vector>
 
-#if !defined(_WIN32)
+#if !defined(_WIN32) || defined(__MINGW32__)
   #include <dirent.h>
+  #include <sys/stat.h>
 #endif
 
 namespace {
@@ -1489,7 +1493,7 @@ private:
             if (!cfg.empty()) root = cfg;
         }
         samplesDir_ = root;
-#if !defined(_WIN32)
+#if !defined(_WIN32) || defined(__MINGW32__)
         if (DIR* d = opendir(root.c_str()))
         {
             std::vector<std::string> list;
@@ -1531,7 +1535,7 @@ private:
     static std::string parentOf(const std::string& p) { const size_t k = p.find_last_of('/'); return (k == std::string::npos || k == 0) ? std::string() : p.substr(0, k); }
     static bool isDir(const std::string& p)
     {
-#if !defined(_WIN32)
+#if !defined(_WIN32) || defined(__MINGW32__)
         struct stat st; return stat(p.c_str(), &st) == 0 && S_ISDIR(st.st_mode);
 #else
         (void)p; return false;
@@ -4318,7 +4322,9 @@ private:
         const double spq = 60.0 / std::max(20.0, blockBpm_) * sr;
         for (int k = 0; k < kInst; ++k)
             if (beatOffAt_[k] && beatOffAt_[k] <= samplesDone_ + (uint64_t)n) { beatNoteOff(k); beatOffAt_[k] = 0; }
-        if (get(kBeatPlay) < 0.5f || !blockPpqValid_ || !playing_.load(std::memory_order_relaxed)) return 0;
+        // 0.42.1: Beat Play (sound) and Beat Out (notes on the MIDI port) work apart: Out alone sends the notes silently,
+        // to record them in an MPC track without hearing them twice
+        if ((get(kBeatPlay) < 0.5f && get(kBeatOut) < 0.5f) || !blockPpqValid_ || !playing_.load(std::memory_order_relaxed)) return 0;
         const int cur = beatCur_.load(std::memory_order_acquire);
         const double swingQ = (std::min(75.0f, std::max(50.0f, get(kBeatSwing))) * 0.01 - 0.5) * 0.5;
         const double ppq0 = blockPpq_, ppq1 = ppq0 + n / spq;
@@ -4354,7 +4360,7 @@ private:
     void playBeat(const BeatEv& b)
     {
         if (beatOffAt_[b.k]) beatNoteOff(b.k);
-        trigger(b.k, b.vel);
+        if (get(kBeatPlay) >= 0.5f) trigger(b.k, b.vel);
         beatPlayed_.fetch_add(1, std::memory_order_relaxed);
         if (get(kBeatOut) >= 0.5f) beatQueue(base_ + b.k, b.vel);
         const double stepSamples = 60.0 / std::max(20.0, blockBpm_) * std::max(8000.0, blockSr_) / 4.0;
@@ -4420,6 +4426,91 @@ private:
             beatText(ok ? "exported: Patterns/" + name : "could not write Patterns/" + name);
         }
     }
+    // 0.42.1: drop folder. SDK plugins have no window of their own (the MPC draws them), so files cannot be dropped on
+    // the plugin itself; instead, files dropped (in the Finder, the Explorer, or the MPC's browser) into Content/Drop
+    // are taken in: samples go on the pads from Cur Pad on (in name order), an MPC program (.xpm, alone or in its
+    // folder with its samples) becomes the kit, an MPCtakt kit (.json) is loaded. Taken files move to
+    // Content/Dropped/<date>/, where the kit then finds them. Checked every second; a file still being copied (changed
+    // in the last 2 s) waits.
+    void updateDrop(std::chrono::steady_clock::time_point now)
+    {
+        if (now < dropAt_) return;
+        dropAt_ = now + std::chrono::seconds(1);
+        const std::string drop = mpc::contentPath("Drop");
+        if (!dropMade_) { tk::makeDir(drop); dropMade_ = true; }
+        std::vector<std::string> names = tk::listDir(drop);
+        if (names.empty()) return;
+        std::sort(names.begin(), names.end());
+        const std::time_t tnow = std::time(nullptr);
+        auto settled = [&](const std::string& p) {
+            struct stat st; if (stat(p.c_str(), &st) != 0) return false;
+            if (tnow - st.st_mtime < 2) return false;
+            if (S_ISDIR(st.st_mode)) for (const std::string& n : tk::listDir(p)) { struct stat s2; if (stat((p + "/" + n).c_str(), &s2) == 0 && tnow - s2.st_mtime < 2) return false; }
+            return true;
+        };
+        char stamp[32]; { std::time_t t = std::time(nullptr); std::tm tmv; localtime_r(&t, &tmv); std::strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", &tmv); }
+        const std::string dest = mpc::contentPath("Dropped") + "/" + stamp;
+        bool madeDest = false;
+        auto moveIn = [&](const std::string& name) -> std::string {
+            if (!madeDest) { tk::makeDir(mpc::contentPath("Dropped")); tk::makeDir(dest); madeDest = true; }
+            const std::string to = dest + "/" + name;
+            return std::rename((drop + "/" + name).c_str(), to.c_str()) == 0 ? to : std::string();
+        };
+        std::vector<std::string> audio;
+        std::string msg;
+        for (const std::string& n : names)
+        {
+            const std::string p = drop + "/" + n;
+            if (!settled(p)) continue;
+            if (isDir(p))
+            {
+                std::vector<std::string> inner = tk::listDir(p); std::sort(inner.begin(), inner.end());
+                std::string xpm; for (const std::string& f : inner) if (isXpm(f)) { xpm = f; break; }
+                const std::string to = moveIn(n); if (to.empty()) continue;
+                if (!xpm.empty())
+                {
+                    int nf = 0, nt = 0; const KitState st = importXpm(to + "/" + xpm, &nf, &nt);
+                    char b[128]; std::snprintf(b, sizeof b, st == ksBadFile ? "dropped %s: not a readable MPC program" : "dropped %s: %d of %d samples", xpm.c_str(), nf, nt); msg = b;
+                }
+                else for (const std::string& f : inner) if (tk::isAudioFile(f)) audio.push_back(to + "/" + f);
+                continue;
+            }
+            const std::string ext = tk::extOf(n);
+            if (ext == "xpm")
+            {
+                const std::string to = moveIn(n); if (to.empty()) continue;
+                int nf = 0, nt = 0; const KitState st = importXpm(to, &nf, &nt);
+                char b[128]; std::snprintf(b, sizeof b, st == ksBadFile ? "dropped %s: not a readable MPC program" : "dropped %s: %d of %d samples (drop its folder for all)", n.c_str(), nf, nt); msg = b;
+            }
+            else if (ext == "json")
+            {
+                const std::string to = moveIn(n); if (to.empty()) continue;
+                kitPrev_.clear();
+                const KitState st = loadKitFile(to);
+                msg = "dropped " + n + (st == ksBadFile ? ": not an MPCtakt kit" : st == ksMissing ? ": kit loaded, samples missing" : ": kit loaded");
+            }
+            else if (tk::isAudioFile(n)) { const std::string to = moveIn(n); if (!to.empty()) audio.push_back(to); }
+        }
+        if (!audio.empty())
+        {
+            const int c0 = std::min(std::max(curInst_.load(), 0), kInst - 1);
+            int put = 0;
+            for (size_t i = 0; i < audio.size() && c0 + put < kInst; ++i)
+            {
+                const int k = addSamplePath(audio[i]);
+                if (k <= 0) break;
+                set(gSamples, (float)files_.size());
+                set(pidx(pSample, c0 + put), (float)k); notifyHostParameterChanged(pidx(pSample, c0 + put));
+                ++put;
+            }
+            char b[96]; std::snprintf(b, sizeof b, put == 1 ? "dropped: 1 sample on pad %02d" : "dropped: %d samples on pads %02d to %02d", put, c0 + 1, c0 + put);
+            msg = b;
+        }
+        if (!msg.empty()) { std::lock_guard<std::mutex> l(brwMx_); brwInfo_ = msg; }
+        if (!msg.empty()) brwShow(false);
+    }
+    std::chrono::steady_clock::time_point dropAt_{};
+    bool dropMade_ = false;
     void beatText(const std::string& t)
     {
         { std::lock_guard<std::mutex> l(kitMx_); beatInfo_ = t; }
@@ -4429,7 +4520,7 @@ private:
     {
         (void)now;
         updatePadMode();
-        if (!stateLoaded_.load(std::memory_order_acquire)) updateBeat();
+        if (!stateLoaded_.load(std::memory_order_acquire)) { updateBeat(); updateDrop(now); }
         if (stateLoaded_.load(std::memory_order_acquire)) return;
         const bool fresh = took(psGenNew);
         const bool go = took(psGenGo);

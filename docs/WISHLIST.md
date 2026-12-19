@@ -49,9 +49,11 @@ Efforts : **S** = 1 version, **M** = 2 à 3, **L** = 4 à 6, **XL** = plus de 6.
 5. **Filtre** : enveloppe de filtre et suivi de clavier (S à M).
 6. **Navigateur** : pool des samples du projet, historique, saut alphabétique (S à M).
 7. **Remplacement à chaud** plus poussé : fondu croisé, préparation de plusieurs changements (M, priorité faible).
-8. **Version desktop** (M) : le même plugin dans le logiciel MPC sur Mac (Apple silicon et Intel) et Windows. Le SDK 1.2
-   sait le faire (`build.py --desktop`, bundles `.vst` signés ad hoc, `mpc_local.py install` pour l'essayer) ; il faut
-   aussi des mises en page desktop (GUI.json) et vérifier les chemins (samples, kits, Patterns) sur l'ordinateur.
+8. **Version desktop**, la suite (M) : la 0.42.1 livre les builds Mac et Windows, une fenêtre desktop (groupes et
+   pages en boutons, pages tactiles dessous) et le dossier de dépôt `Content/Drop`. Reste : une mise en page dessinée
+   pour la souris (textes à 12 pt, moins de paramètres par vue, valeurs éditables en place), un panneau Program Edit
+   « façade » (8 à 12 réglages), vérifier les chemins et les kits sur l'ordinateur, signature Apple si on veut
+   partager le plugin.
 9. **Passe cosmétique** (M) : une identité visuelle cohérente sur toutes les pages (couleurs, typographie, alignements,
    tailles, images d'effets), lisibilité des textes, revue des pages MIX (LEVEL, PITCH, PAN, GAIN) devenues en partie
    doublons du MIXER.
