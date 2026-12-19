@@ -16,6 +16,7 @@ Efforts : **S** = 1 version, **M** = 2 à 3, **L** = 4 à 6, **XL** = plus de 6.
 | 0.32 | MIXER ; Drive Pre / Post ; courbes réelles du filtre et de l'EQ ; kits dans le navigateur ; renommage des kits et des banques |
 | 0.33 | SRR / BR ; 5 caractères de drive ; delay, reverb et chorus en envoi ; time-stretch (onglet STRETCH) ; boutons avec texte ; MIXER revu |
 | 0.34 | Envois vers les returns de la MPC (par bus) ; sorties des effets sur bus ; delay / chorus vers la reverb ; pages DELAY, REVERB, CHORUS avec images ; durée en mesures sur STRETCH |
+| 0.42 | BEAT : générateur de rythme (une ligne par pad selon le style et l'instrument, Change / Keep, lecture synchronisée, notes en MIDI Out, export .mid) ; DIAG retiré |
 | 0.41 | Page GEN unique (appui pad = Change / Keep) ; onglet MUTE (tap = mute, appui long = solo) ; Speed du LFO qui suit Sync, Mult de retour ; Dly Time en un seul rotatif ; Rumble en one shot sans kick ; signatures de style et moteurs enrichis |
 | 0.40 | Générateur refait (modèles par type et par style, couches, chaîne de traitement) et Rumble ; listes maison ; LFO Free en Hz ; jumeaux séparés ; arrêt des boucles stretch |
 | 0.39 | Générateur de sons par synthèse (onglets GEN et GEN PADS, 10 styles) et 35 kits générés ; types de reverb (Room, Hall, Plate, Spring, Shimmer) ; LFO Sync par crans (pointées, triolets) et bouton Free / Sync ; Dly Time / Dly Ms selon Sync ; sidechain : voyant, tête de lecture, Min / Max, conflits de CC ; vumètres sur WAVE, FILTER, EQ ; images d'effets à 96 colonnes ; chaîne FX redessinée ; VOL ENV devient AMP ENV ; Q-Links SubTab à partir de 1 |
@@ -41,8 +42,8 @@ Efforts : **S** = 1 version, **M** = 2 à 3, **L** = 4 à 6, **XL** = plus de 6.
    sons en cours qui finissent, kit en attente affiché.
 2. **GEN, la suite** (M) : choisir le modèle par pad (909, 808, gabber...), quelques réglages par son (longueur, drive,
    espace), « Similar » pour refaire des variantes autour d'un son qu'on aime, verrouiller la tonalité du kit.
-3. **Générateur de notes** (M à L) : MPCtakt joue lui-même un motif généré selon le style, ou l'envoie en notes sur son port
-   MIDI pour l'enregistrer dans une piste.
+3. **BEAT, la suite** (M) : voir et éditer les pas (toutes les mesures), variations (« Similar »), longueur des lignes par
+   pad, humanisation, mélodie des basses et accords selon la tonalité.
 4. **Recherche de samples similaires** (L) : voir docs/SIMILARITY.md ; le générateur GEN en est la porte d'entrée.
 5. **Filtre** : enveloppe de filtre et suivi de clavier (S à M).
 6. **Navigateur** : pool des samples du projet, historique, saut alphabétique (S à M).

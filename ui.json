@@ -928,6 +928,46 @@
       ]
     },
     {
+      "name": "BEAT",
+      "key": "BROWSE",
+      "controls": [
+        {
+          "param": "Beat Style",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Beat Bars",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Beat Density",
+          "widget": "knob"
+        },
+        {
+          "param": "Beat Swing",
+          "widget": "knob"
+        },
+        {
+          "param": "Beat Play",
+          "widget": "switch"
+        },
+        {
+          "param": "Beat Out",
+          "widget": "switch"
+        },
+        {
+          "param": "Beat Gen",
+          "widget": "switch"
+        },
+        {
+          "param": "Export MIDI",
+          "widget": "switch"
+        }
+      ]
+    },
+    {
       "name": "MIXER",
       "key": "MIX",
       "controls": [
@@ -1931,69 +1971,6 @@
           "param": "Redraw",
           "widget": "knob",
           "overlay": "menu"
-        }
-      ]
-    },
-    {
-      "name": "DIAG",
-      "key": "SETUP",
-      "controls": [
-        {
-          "param": "Last Sel",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Ofs0 Play",
-          "widget": "knob"
-        },
-        {
-          "param": "OfsX Play",
-          "widget": "knob"
-        },
-        {
-          "param": "Off0 Play",
-          "widget": "knob"
-        },
-        {
-          "param": "OffX Play",
-          "widget": "knob"
-        },
-        {
-          "param": "On Tick",
-          "widget": "knob"
-        },
-        {
-          "param": "Tick Dist",
-          "widget": "knob"
-        },
-        {
-          "param": "Pressure",
-          "widget": "knob"
-        },
-        {
-          "param": "Live Notes",
-          "widget": "knob"
-        },
-        {
-          "param": "Seq Notes",
-          "widget": "knob"
-        },
-        {
-          "param": "PC In",
-          "widget": "knob"
-        },
-        {
-          "param": "CC In",
-          "widget": "knob"
-        },
-        {
-          "param": "Last CC",
-          "widget": "knob"
-        },
-        {
-          "param": "Probes",
-          "widget": "knob"
         }
       ]
     }

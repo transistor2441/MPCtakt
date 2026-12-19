@@ -3,7 +3,7 @@
 16-pad drum sampler for the Akai MPC standalone (made on an MPC Live III), by transistor2441. VST2 built with the
 MPC Plugin Builder SDK 1.2.
 
-**Status: prototype 0.41** (December 2026). It plays and is tested on the MPC every version; see the history below
+**Status: prototype 0.42** (December 2026). It plays and is tested on the MPC every version; see the history below
 and `docs/WISHLIST.md` for what is waiting for a test on the machine.
 
 ## What it does
@@ -31,10 +31,10 @@ and `docs/WISHLIST.md` for what is waiting for a test on the machine.
 | --- | --- |
 | PAD | EDIT, WAVE, AMP ENV, STRETCH |
 | FX | FILTER, EQ, FX, LFO 1, LFO 2, LFO 3, SC A, SC B |
-| BROWSE | BROWSE, KITS, GEN |
+| BROWSE | BROWSE, KITS, GEN, BEAT |
 | MIX | MIXER, DELAY, REVERB, CHORUS, LEVEL, PITCH, PAN, GAIN |
 | ROUTE | MUTE, OUT, CHOKE, MONO, SAMPLE, DUCK |
-| SETUP | MIDI, MAIN, DIAG |
+| SETUP | MIDI, MAIN |
 
 The pages follow **Cur Pad** (the last pad played, or the Cur Pad knob). The 16 Q-Links follow each tab.
 
@@ -66,6 +66,21 @@ g++ -std=c++17 -O2 -Isrc tools/genkits.cpp -o genkits && ./genkits <Content fold
 - A soft clipper keeps the output below 0 dBFS; it is a safety net, not a limiter.
 
 # History
+
+## 0.42
+- **BEAT** (BROWSE key), a rhythm generator: one note line per pad (16 steps per bar, 1, 2 or 4 bars) made from
+  Beat Style (the 10 styles) and the pad's instrument (read from its file name: kick, BD, snare, clap, hat open / OH,
+  hat / HH, rim, tom, ride, crash, rumble, bass, chord, stab, pad, riser, FX, perc ...; otherwise its GEN type).
+  Kicks first (four on the floor, two-step, one drop, boom bap, electro ...); basses and rumbles placed around them;
+  snares with ghost notes, hats with accents, Euclidean percussion, offbeat chords and skanks; fills in the last bar.
+  Beat Density adds or removes notes, Beat Swing delays the odd 16ths (50-75 %).
+- The page: settings on the left, the 16 lines on the right (first bar: X accent, o note, . rest) with a
+  Change / Keep button each; on this page a **pad press toggles Change / Keep**. **Beat Gen** remakes the lines on
+  Change. **Beat Play**: MPCtakt plays the lines on the host's grid while the transport runs (Gate pads hold for the
+  note's length). **Beat Out**: the notes also go out on "MPCtakt Midi Out" (note Base Note + pad, channel 1), to be
+  recorded in an MPC track. **Export MIDI** writes `Content/Patterns/<style> <date>.mid` (type 0, 96 ticks per
+  quarter, swing included) to load in the MPC.
+- The lines are saved with the project. Page DIAG removed (the MPC allows 32 tabs).
 
 ## 0.41
 - **GEN in one page**: Style, Key, New Kit, Generate and the 16 pad types as small knobs laid out like the pads, each

@@ -76,6 +76,21 @@ public:
         if (r >= 0) ++sent_;
         return r >= 0;
     }
+    // 0.42: a note on (velocity > 0) or note off (velocity 0) on channel 0..15
+    bool note(int channel, int key, int velocity)
+    {
+        if (!seq_) return false;
+        Event e; std::memset(&e, 0, sizeof e);
+        e.type = velocity > 0 ? kEvNoteOn : kEvNoteOff; e.queue = kQueueDirect;
+        e.source.port = (uint8_t)port_;
+        e.dest.client = kAddrSubscribers; e.dest.port = kAddrUnknown;
+        e.data.raw[0] = (uint8_t)(channel & 15); e.data.raw[1] = (uint8_t)(key & 127);
+        e.data.raw[2] = (uint8_t)(velocity < 0 ? 0 : velocity > 127 ? 127 : velocity);
+        const int r = output_(seq_, &e);
+        if (r >= 0) ++notes_;
+        return r >= 0;
+    }
+    unsigned notes() const { return notes_; }
     unsigned sent() const { return sent_; }
 
 private:
@@ -93,7 +108,7 @@ private:
     static constexpr int kOpenOutput = 1, kNonBlock = 1;
     static constexpr unsigned kCapRead = 1u << 0, kCapSubsRead = 1u << 5;
     static constexpr unsigned kTypeMidiGeneric = 1u << 1, kTypeSoftware = 1u << 17, kTypeApplication = 1u << 20;
-    static constexpr uint8_t kEvController = 10, kQueueDirect = 253, kAddrSubscribers = 254, kAddrUnknown = 253;
+    static constexpr uint8_t kEvNoteOn = 6, kEvNoteOff = 7, kEvController = 10, kQueueDirect = 253, kAddrSubscribers = 254, kAddrUnknown = 253;
 
     using FnOpen = int (*)(void**, const char*, int, int);
     using FnClose = int (*)(void*);
@@ -101,7 +116,7 @@ private:
     using FnCreatePort = int (*)(void*, const char*, unsigned, unsigned);
     using FnOutput = int (*)(void*, Event*);
     using FnClientId = int (*)(void*);
-    void* lib_ = nullptr; void* seq_ = nullptr; int port_ = 0; unsigned sent_ = 0;
+    void* lib_ = nullptr; void* seq_ = nullptr; int port_ = 0; unsigned sent_ = 0, notes_ = 0;
     FnOpen seqOpen_ = nullptr; FnClose seqClose_ = nullptr; FnSetName setName_ = nullptr;
     FnCreatePort createPort_ = nullptr; FnOutput output_ = nullptr; FnClientId clientId_ = nullptr;
     std::string state_ = "off";

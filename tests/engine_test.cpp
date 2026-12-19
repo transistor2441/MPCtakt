@@ -46,7 +46,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 2952, "2952 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 2994, "2994 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -1055,6 +1055,38 @@ int main()
                 r.clear(); r.run(4410, { noteOn(0, 120) }); const bool plays = r.peak(0, 4410) > 1e-3;
                 CHECK(silent && kept && muted && solo && plays, "0.41: GEN pad -> Keep %d (silent %d); MUTE tap -> mute %d, hold -> solo %d; other page plays %d", kept, silent, muted, solo, plays);
                 r.setP("genk03", 0.0f); r.setP("mute05", 0.0f); r.setP("solo06", 0.0f);
+            }
+            {   // 0.42: BEAT: lines per pad from the style and the instrument, Keep, playback on the host grid, export, state
+                r.setP("smp01", 1.0f); r.setP("smp02", 2.0f); r.setP("smp04", 4.0f);   // 01 Kick, 02 Snare, 04 HatC
+                std::this_thread::sleep_for(std::chrono::milliseconds(200));
+                r.setP("beatstyle", 0.0f); r.setP("beatbars", 1.0f); press("beatgo");
+                std::string bi; for (int w = 0; w < 30 && bi.find("new line") == std::string::npos; ++w) { std::this_thread::sleep_for(std::chrono::milliseconds(100)); r.p.formatValue(r.idx("beatinfo"), 0.0f, bi); }
+                std::string l1; r.p.formatValue(r.idx("beatl01"), 0.0f, l1); std::string l2; r.p.formatValue(r.idx("beatl02"), 0.0f, l2);
+                const std::string k32 = r.p.beatLineForTest(0);
+                CHECK(l1.substr(0, 12) == "X...X...X..." && l2.substr(0, 13) == "....X.......X" && k32.size() == 32, "0.42: Beat Gen (Techno, 2 bars): kick %s, snare %s ('%s')", l1.c_str(), l2.c_str(), bi.c_str());
+                r.setP("beatk01", 1.0f); r.setP("beatstyle", 3.0f); bi.clear(); press("beatgo");
+                for (int w = 0; w < 30 && bi.find("Drum") == std::string::npos; ++w) { std::this_thread::sleep_for(std::chrono::milliseconds(100)); r.p.formatValue(r.idx("beatinfo"), 0.0f, bi); }
+                CHECK(r.p.beatLineForTest(0) == k32 && bi.find("15 new") != std::string::npos, "0.42: Keep keeps the kick line ('%s')", bi.c_str());
+                r.setP("beatk01", 0.0f); r.setP("beatstyle", 0.0f); r.setP("beatbars", 0.0f); bi.clear(); press("beatgo");
+                for (int w = 0; w < 30 && bi.find("Techno, 1 bar") == std::string::npos; ++w) { std::this_thread::sleep_for(std::chrono::milliseconds(100)); r.p.formatValue(r.idx("beatinfo"), 0.0f, bi); }
+                // one bar at 120 BPM on the host grid: the kick line plays its notes
+                const std::string kl = r.p.beatLineForTest(0); int want = 0; for (char ch : kl) want += ch == 'x';
+                const unsigned p0 = r.p.beatPlayedForTest();
+                r.setP("beatplay", 1.0f); r.playing = true; r.ppqValid = true; r.bpm = 120.0; r.ppq = 0.0;
+                const double spq = 0.5 * 44100.0;
+                for (int blk = 0; blk < (int)(4 * spq / 128); ++blk) { r.clear(); r.run(128); r.ppq += 128.0 / spq; }
+                const unsigned played = r.p.beatPlayedForTest() - p0;
+                int allNotes = 0; for (int k = 0; k < 16; ++k) { const std::string t = r.p.beatLineForTest(k); for (char ch : t) allNotes += ch == 'x'; }
+                CHECK((int)played == allNotes && want >= 4, "0.42: Beat Play: one bar plays %u notes (the lines hold %d, kick %d)", played, allNotes, want);
+                r.setP("beatplay", 0.0f); r.playing = false; r.ppqValid = false;
+                press("beatexp"); bi.clear();
+                for (int w = 0; w < 30 && bi.find("exported") == std::string::npos; ++w) { std::this_thread::sleep_for(std::chrono::milliseconds(100)); r.p.formatValue(r.idx("beatinfo"), 0.0f, bi); }
+                std::string mid; { FILE* pp = popen("cat /home/claude/mpctakt/Content/Patterns/*.mid 2>/dev/null | head -c 4", "r"); char buf[8] = {}; if (pp) { size_t q = fread(buf, 1, 4, pp); mid.assign(buf, q); pclose(pp); } }
+                CHECK(bi.find("exported: Patterns/Techno") == 0 && mid == "MThd", "0.42: Export MIDI writes a .mid ('%s')", bi.c_str());
+                std::system("rm -rf /home/claude/mpctakt/Content/Patterns");
+                std::vector<uint8_t> blob; r.p.saveExtraState(blob);
+                Rig r2; settle(); r2.p.loadExtraState(blob.data(), blob.size());
+                CHECK(r2.p.beatLineForTest(0) == r.p.beatLineForTest(0) && r2.p.beatLineForTest(3) == r.p.beatLineForTest(3), "0.42: the lines are saved with the project");
             }
             {   // 0.41: Dly Time is one knob: ms (Free) or a note value (Sync)
                 std::string a, b; r.setP("dlysync", 1.0f); r.p.formatValue(r.idx("dlyms"), 219.0f, a); r.setP("dlysync", 0.0f); r.p.formatValue(r.idx("dlyms"), 219.0f, b); r.setP("dlysync", 1.0f);
