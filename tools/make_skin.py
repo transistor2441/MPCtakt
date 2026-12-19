@@ -1377,7 +1377,7 @@ def post041(tui, tabs, prm, done):
                     add.append(entry("solo %d" % k, "Button", {"version": 2, "onImage": "tk_mx_s_on.png", "offImage": "tk_mx_s.png", "buttonId": 1,
                                                              "numButtonsInGroup": 1, "handleName": prm("Solo %02d" % k), "gestureBehaviour": "Instant"},
                                      rect(x + 238, y + 46, 70, 48)))
-            add.append(text_label("mute help", "Pads: tap = mute, hold = solo.", rect(700, 2, 470, 30), 22.0))
+            add.append(text_label("mute help", "Stopped: tap = mute, hold = solo", rect(700, 2, 470, 30), 22.0))
             set_(t, "qlinkBoundsData", ["%d %d %d %d" % (13, 34 + r * 146, 1258, 118) for r in range(4)])
             comps.extend(P(add))
             done.append("MUTE page")

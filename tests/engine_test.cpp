@@ -1051,6 +1051,14 @@ int main()
                 r.p.formatValue(r.idx("probemu"), 0.0f, o);
                 r.clear(); r.run(2205, { noteOn(5, 120) }); r.run(22050); r.run(2205, { noteOff(5) }); std::this_thread::sleep_for(std::chrono::milliseconds(150));
                 const bool solo = r.p.get(r.idx("solo06")) >= 0.5f && r.p.get(r.idx("mute06")) < 0.5f;
+                r.setP("mute05", 0.0f); r.setP("solo06", 0.0f);
+                { std::vector<mpc::MidiEvent> offs; for (int k = 0; k < 16; ++k) offs.push_back(noteOff(k)); r.run(64, offs); r.run(44100 * 3); }
+                {   // 0.42: transport running: the notes play and the mutes stay as they are (sequencer notes)
+                    r.p.formatValue(r.idx("probemu"), 0.0f, o); std::this_thread::sleep_for(std::chrono::milliseconds(150));
+                    r.playing = true; r.clear(); r.run(4410, { noteOn(6, 120, 37) }); r.run(2205, { noteOff(6, 11) });
+                    const bool playsWhileRunning = r.peak(0, 4410) > 1e-3; r.playing = false; std::this_thread::sleep_for(std::chrono::milliseconds(150));
+                    CHECK(playsWhileRunning && r.p.get(r.idx("mute07")) < 0.5f, "0.42: MUTE page, transport running: the note plays, no mute toggled");
+                }
                 r.p.formatValue(r.idx("probeo"), 0.0f, o); std::this_thread::sleep_for(std::chrono::milliseconds(150));
                 r.clear(); r.run(4410, { noteOn(0, 120) }); const bool plays = r.peak(0, 4410) > 1e-3;
                 CHECK(silent && kept && muted && solo && plays, "0.41: GEN pad -> Keep %d (silent %d); MUTE tap -> mute %d, hold -> solo %d; other page plays %d", kept, silent, muted, solo, plays);

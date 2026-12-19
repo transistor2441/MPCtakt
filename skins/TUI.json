@@ -89724,7 +89724,7 @@
                   },
                   "type": "Text",
                   "handleName": "Data",
-                  "text": "Pads: tap = mute, hold = solo."
+                  "text": "Stopped: tap = mute, hold = solo"
                 }
               },
               "handle remapping": {

@@ -3844,8 +3844,10 @@ private:
             {   // Pad Load (0.21): this hit loads the selected file into the pad (silent); the next hits play it
                 padLoadHit_.store(k, std::memory_order_release); pendingPad_.store(k | bits, std::memory_order_release);
             }
-            else if (k >= 0 && k < kInst && padMode_.load(std::memory_order_acquire) != 0 && (bits || (playing && padsAtZero && zero && !onTick)))
-            {   // 0.41: page GEN: the pad toggles Change / Keep; page MUTE: the press is timed (short = mute, long = solo), silent
+            else if (k >= 0 && k < kInst && padMode_.load(std::memory_order_acquire) != 0 && !playing)
+            {   // 0.41: page GEN: the pad toggles Change / Keep; page MUTE: the press is timed (short = mute, long = solo), silent.
+                // 0.42: only with the transport stopped: while it runs, the sequencer's notes cannot be told from pad hits
+                // reliably (0.41 toggled mutes on its own with notes in the step sequencer), so every note plays.
                 const int pmd = padMode_.load(std::memory_order_relaxed);
                 if (pmd == 1) genToggle_.fetch_xor(1u << k, std::memory_order_acq_rel);
                 else if (pmd == 3) beatToggle_.fetch_xor(1u << k, std::memory_order_acq_rel);

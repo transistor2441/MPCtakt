@@ -81,6 +81,9 @@ g++ -std=c++17 -O2 -Isrc tools/genkits.cpp -o genkits && ./genkits <Content fold
   recorded in an MPC track. **Export MIDI** writes `Content/Patterns/<style> <date>.mid` (type 0, 96 ticks per
   quarter, swing included) to load in the MPC.
 - The lines are saved with the project. Page DIAG removed (the MPC allows 32 tabs).
+- **Pads on GEN, MUTE and BEAT act on the page only with the transport stopped.** While it runs, the sequencer's notes
+  cannot be told reliably from pad hits (0.41 toggled mutes on its own with notes in the step sequencer): every note
+  plays, and the on-screen Mute / Solo and Change / Keep buttons still work.
 
 ## 0.41
 - **GEN in one page**: Style, Key, New Kit, Generate and the 16 pad types as small knobs laid out like the pads, each
