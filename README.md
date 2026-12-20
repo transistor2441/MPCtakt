@@ -86,8 +86,8 @@ g++ -std=c++17 -O2 -Isrc tools/genkits.cpp -o genkits && ./genkits <Content fold
   pressure alone no longer selects (a sequence recorded on the pads plays its pressure back: the page switched by itself).
 - **MIXER**: the whole height, bigger texts (name, level, pan, gain, output), big MUTE and SOLO; "+0.0 dB dB" fixed.
   The LEVEL, PITCH, PAN and GAIN pages are gone (28 pages).
-- **SDK 1.2 display**: a Sounds mode tile and a Track Edit icon (`browser_images/`); texts under 22 px enlarged where
-  there was room; KITS Q-Link frames computed from the controls.
+- **SDK 1.2 display** (checked again: MPCtakt is built on the latest SDK, 1.2): texts under 22 px enlarged where there
+  was room; KITS Q-Link frames computed from the controls; no caption over a button any more.
 - 2999 parameters.
 
 ## 0.44.2

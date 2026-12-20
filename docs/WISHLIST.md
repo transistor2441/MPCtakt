@@ -16,7 +16,7 @@ Efforts : **S** = 1 version, **M** = 2 à 3, **L** = 4 à 6, **XL** = plus de 6.
 | 0.32 | MIXER ; Drive Pre / Post ; courbes réelles du filtre et de l'EQ ; kits dans le navigateur ; renommage des kits et des banques |
 | 0.33 | SRR / BR ; 5 caractères de drive ; delay, reverb et chorus en envoi ; time-stretch (onglet STRETCH) ; boutons avec texte ; MIXER revu |
 | 0.34 | Envois vers les returns de la MPC (par bus) ; sorties des effets sur bus ; delay / chorus vers la reverb ; pages DELAY, REVERB, CHORUS avec images ; durée en mesures sur STRETCH |
-| 0.45 | SIMILAR (molette, durée, temps d'analyse, types voice, rim, shaker, crash, ride, 808, riser, impact, texture), SAME KIT, choix du pad en lecture, MIXER agrandi, vignette et icône |
+| 0.45 | SIMILAR (molette, durée, temps d'analyse, types voice, rim, shaker, crash, ride, 808, riser, impact, texture), SAME KIT, choix du pad en lecture, MIXER agrandi |
 | 0.44.2 | SIMILAR : barre de progression et temps restant ; analyse allégée pour les grosses bibliothèques |
 | 0.44.1 | ADD prend le dossier ouvert avec tous ses sous-dossiers ; Speed du LFO et Dly Time en Sync : une valeur de note par cran |
 | 0.44 | Page SIMILAR : recherche de samples similaires (bibliothèque de dossiers, analyse en tâche de fond, < PREV / NEXT >, VARY KIT, UNDO) |
