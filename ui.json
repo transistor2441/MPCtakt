@@ -838,6 +838,18 @@
         {
           "param": "Rename Bank",
           "widget": "switch"
+        },
+        {
+          "param": "Same Kit",
+          "widget": "switch"
+        },
+        {
+          "param": "Same Via",
+          "widget": "switch"
+        },
+        {
+          "param": "Same Scope",
+          "widget": "switch"
         }
       ]
     },
@@ -952,6 +964,10 @@
           "widget": "knob"
         },
         {
+          "param": "Length",
+          "widget": "knob"
+        },
+        {
           "param": "Same Type",
           "widget": "switch"
         },
@@ -991,10 +1007,6 @@
         },
         {
           "param": "Src Add",
-          "widget": "switch"
-        },
-        {
-          "param": "Src Scan",
           "widget": "switch"
         }
       ]
@@ -1143,286 +1155,6 @@
         },
         "empty",
         "empty"
-      ]
-    },
-    {
-      "name": "LEVEL",
-      "key": "MIX",
-      "controls": [
-        {
-          "param": "Level 13",
-          "widget": "knob"
-        },
-        {
-          "param": "Level 14",
-          "widget": "knob"
-        },
-        {
-          "param": "Level 15",
-          "widget": "knob"
-        },
-        {
-          "param": "Level 16",
-          "widget": "knob"
-        },
-        {
-          "param": "Level 09",
-          "widget": "knob"
-        },
-        {
-          "param": "Level 10",
-          "widget": "knob"
-        },
-        {
-          "param": "Level 11",
-          "widget": "knob"
-        },
-        {
-          "param": "Level 12",
-          "widget": "knob"
-        },
-        {
-          "param": "Level 05",
-          "widget": "knob"
-        },
-        {
-          "param": "Level 06",
-          "widget": "knob"
-        },
-        {
-          "param": "Level 07",
-          "widget": "knob"
-        },
-        {
-          "param": "Level 08",
-          "widget": "knob"
-        },
-        {
-          "param": "Level 01",
-          "widget": "knob"
-        },
-        {
-          "param": "Level 02",
-          "widget": "knob"
-        },
-        {
-          "param": "Level 03",
-          "widget": "knob"
-        },
-        {
-          "param": "Level 04",
-          "widget": "knob"
-        }
-      ]
-    },
-    {
-      "name": "PITCH",
-      "key": "MIX",
-      "controls": [
-        {
-          "param": "Pitch 13",
-          "widget": "knob"
-        },
-        {
-          "param": "Pitch 14",
-          "widget": "knob"
-        },
-        {
-          "param": "Pitch 15",
-          "widget": "knob"
-        },
-        {
-          "param": "Pitch 16",
-          "widget": "knob"
-        },
-        {
-          "param": "Pitch 09",
-          "widget": "knob"
-        },
-        {
-          "param": "Pitch 10",
-          "widget": "knob"
-        },
-        {
-          "param": "Pitch 11",
-          "widget": "knob"
-        },
-        {
-          "param": "Pitch 12",
-          "widget": "knob"
-        },
-        {
-          "param": "Pitch 05",
-          "widget": "knob"
-        },
-        {
-          "param": "Pitch 06",
-          "widget": "knob"
-        },
-        {
-          "param": "Pitch 07",
-          "widget": "knob"
-        },
-        {
-          "param": "Pitch 08",
-          "widget": "knob"
-        },
-        {
-          "param": "Pitch 01",
-          "widget": "knob"
-        },
-        {
-          "param": "Pitch 02",
-          "widget": "knob"
-        },
-        {
-          "param": "Pitch 03",
-          "widget": "knob"
-        },
-        {
-          "param": "Pitch 04",
-          "widget": "knob"
-        }
-      ]
-    },
-    {
-      "name": "PAN",
-      "key": "MIX",
-      "controls": [
-        {
-          "param": "Pan 13",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 14",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 15",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 16",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 09",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 10",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 11",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 12",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 05",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 06",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 07",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 08",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 01",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 02",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 03",
-          "widget": "knob"
-        },
-        {
-          "param": "Pan 04",
-          "widget": "knob"
-        }
-      ]
-    },
-    {
-      "name": "GAIN",
-      "key": "MIX",
-      "controls": [
-        {
-          "param": "Gain 13",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 14",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 15",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 16",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 09",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 10",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 11",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 12",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 05",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 06",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 07",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 08",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 01",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 02",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 03",
-          "widget": "knob"
-        },
-        {
-          "param": "Gain 04",
-          "widget": "knob"
-        }
       ]
     },
     {

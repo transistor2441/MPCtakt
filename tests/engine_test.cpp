@@ -46,7 +46,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 2994, "2994 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 2999, "2999 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -224,12 +224,15 @@ int main()
         CHECK(cur() == 4, "pressure is ignored until pads were seen to send it while stopped (cur %d)", cur());
         r.playing = false; a.data[1] = 3; r.run(128, { a }); wait();
         r.playing = true;  a.data[1] = 6; r.run(128, { a }); wait(); }
-      CHECK(cur() == 7, "playing: poly pressure on note 6 selects instrument 7 (cur %d)", cur());
+      CHECK(cur() == 4, "0.45: playing: pressure alone does not select (a sequence plays its pressure back) (cur %d)", cur());
       // a sequencer note at block offset 0 that sits exactly on a 960 PPQN tick is not followed
       r.ppqValid = true; r.bpm = 120.0; r.ppq = 8.0 + 3.0 / 960.0;
       r.run(128, { noteOn(13, 100, 0) }); wait();
-      CHECK(cur() == 7, "offset 0 on a sequencer tick: ignored (cur %d)", cur());
-      CHECK((int)std::lround(r.p.get(r.idx("onTick"))) == 1, "On Tick counter");
+      CHECK(cur() == 4, "offset 0 on a sequencer tick: ignored (cur %d)", cur());
+      { mpc::MidiEvent a; a.sampleOffset = 0; a.data[0] = 0xA0; a.data[1] = 6; a.data[2] = 50; a.size = 3;
+        r.ppq = 9.0; r.run(128, { noteOn(6, 100, 0) }); r.run(128, { a }); wait();
+        CHECK(cur() == 7, "0.45: a pad hit on a tick, confirmed by its pressure at offset 0, selects (cur %d)", cur()); }
+      CHECK((int)std::lround(r.p.get(r.idx("onTick"))) == 2, "On Tick counter");
       r.ppq = 8.0 + 3.4 / 960.0;
       r.run(128, { noteOn(13, 100, 0) }); wait();
       CHECK(cur() == 14 && (int)std::lround(r.p.get(r.idx("lastWhy"))) == 2, "offset 0 between ticks: followed, Last Sel = Ofs 0 (cur %d)", cur()); }
@@ -1349,9 +1352,28 @@ int main()
         CHECK(a1 != b1 && a2 == b2 && a3 != b3 && a3.find("/tmp/mpctakt_simlib/") == 0, "0.44: VARY KIT changes the pads that are not Keep (%s, %s)", a1.c_str(), a3.c_str());
         push("sundo");
         CHECK(r.p.padPathForTest(0) == b1 && r.p.padPathForTest(2) == b3, "0.44: UNDO puts the kit back");
+        {   // 0.45: KITS > SAME KIT, by Similar with the settings reset (pad 2 Keep), then by Generate, sounds only
+            r.setP("lvl01", 0.3f); r.setP("lvl03", 0.31f); r.setP("samevia", 1.0f); r.setP("samescope", 1.0f);
+            std::this_thread::sleep_for(std::chrono::milliseconds(200));
+            const std::string p1 = r.p.padPathForTest(0), p2 = r.p.padPathForTest(1);
+            push("samekit"); std::this_thread::sleep_for(std::chrono::milliseconds(300));
+            std::string info; r.p.formatValue(r.idx("sameinfo"), 0.0f, info);
+            CHECK(r.p.padPathForTest(0) != p1 && r.p.padPathForTest(1) == p2 && std::fabs(r.p.get(r.idx("lvl01")) - 0.8f) < 0.01f && info.find("pads new") != std::string::npos,
+                  "0.45: SAME KIT (Similar, + Settings): new sounds, settings back to default, Keep pad untouched ('%s')", info.c_str());
+            r.setP("lvl01", 0.33f); r.setP("samevia", 0.0f); r.setP("samescope", 0.0f); std::this_thread::sleep_for(std::chrono::milliseconds(200));
+            push("samekit"); std::this_thread::sleep_for(std::chrono::milliseconds(800));
+            CHECK(r.p.padPathForTest(0).find("/Gen/") != std::string::npos && std::fabs(r.p.get(r.idx("lvl01")) - 0.33f) < 0.01f && r.p.padPathForTest(1) == p2,
+                  "0.45: SAME KIT (Generate, Sounds): generated sounds, settings kept (%s)", r.p.padPathForTest(0).c_str());
+        }
+        CHECK(tk::sim::clsOfPath("/x/Vocals/Chop 01.wav") == tk::sim::cVoice && tk::sim::clsOfPath("/x/Rimshot 2.wav") == tk::sim::cRim
+              && tk::sim::clsOfPath("/x/Crash 1.wav") == tk::sim::cCrash && tk::sim::clsOfPath("/x/808 Long.wav") == tk::sim::c808
+              && tk::sim::clsMatch(tk::sim::cCymbal, tk::sim::cRide) && !tk::sim::clsMatch(tk::sim::cCrash, tk::sim::cRide),
+              "0.45: types voice, rim, crash, 808; Same Type: a cymbal finds rides, a crash does not");
+        { const double sec = tk::sim::fileSecOf("/tmp/mpctakt_simlib/named/Kick 00.wav");
+          CHECK(sec > 0.05 && sec < 10.0, "0.45: Length: a WAV's duration from its header (%.2f s)", sec); }
         r.setP("genk02", 0.0f);
         CHECK(lib.removeSource("/tmp/mpctakt_simlib").find("removed") == 0 && lib.sizeForTest() == 0, "0.44: REMOVE takes the folder's sounds out of the library");
-        std::system("rm -rf /tmp/mpctakt_simlib /home/claude/mpctakt/Content/Similar");
+        std::system("rm -rf /tmp/mpctakt_simlib /home/claude/mpctakt/Content/Similar /home/claude/mpctakt/Content/Samples/Gen");
     }
 
     std::this_thread::sleep_for(std::chrono::milliseconds(100));

@@ -3,7 +3,7 @@
 16-pad drum sampler for the Akai MPC standalone (made on an MPC Live III), by transistor2441. VST2 built with the
 MPC Plugin Builder SDK 1.2.
 
-**Status: prototype 0.44.2** (December 2026). It plays and is tested on the MPC every version; see the history below
+**Status: prototype 0.45** (December 2026). It plays and is tested on the MPC every version; see the history below
 and `docs/WISHLIST.md` for what is waiting for a test on the machine.
 
 ## What it does
@@ -66,6 +66,29 @@ g++ -std=c++17 -O2 -Isrc tools/genkits.cpp -o genkits && ./genkits <Content fold
 - A soft clipper keeps the output below 0 dBFS; it is a safety net, not a limiter.
 
 # History
+
+## 0.45
+- **SIMILAR**: the data wheel scrolls the list (the list itself takes the focus, framed); the analysis keeps how long it
+  took ("last: 12 034 files in 41 min, 20 ms each", kept in `sources.json`) and shows the time spent while it runs;
+  **Length** (5th weight, 50 %): the file's whole duration read from its header (WAV, AIFF, FLAC, OGG; MP3 from its
+  bit rate), compared in log scale.
+- **Types**: "vocal" is now **voice** (vox, vocal, voice, chant, choir, adlib ...), and **rim**, **shaker**, **crash**,
+  **ride**, **808**, **riser**, **impact**, **texture** are new. Same Type takes a type with its general one or its
+  precise ones (a crash finds crashes and cymbals; a cymbal finds cymbals, crashes and rides; hats and open hats).
+- **No new analysis needed**: the index (version 2) records the version of the rules from names; a new one sorts the
+  sounds again when the plugin starts (names, rules, neighbours' votes), and the lengths an older index lacks are read
+  from the files' headers by the next pass (quick). Only a change of the analysis itself analyses everything again.
+- **KITS > SAME KIT**: a new kit like this one, by **Generate** (GEN, its style and types) or **Similar** (the library,
+  Vary Amt), changing the **Sounds** only or the **Sounds + Settings** (the changed pads' settings back to their
+  defaults; Generate then sets its own levels and envelopes). Keep pads (GEN) are left alone.
+- **Pads while playing**: a note at a block start that is not on a tick of the 960 PPQN grid is followed at once (it
+  cannot come from the sequencer), also with Pad Rule Safe; one on a tick waits for its release or its pressure; the
+  pressure alone no longer selects (a sequence recorded on the pads plays its pressure back: the page switched by itself).
+- **MIXER**: the whole height, bigger texts (name, level, pan, gain, output), big MUTE and SOLO; "+0.0 dB dB" fixed.
+  The LEVEL, PITCH, PAN and GAIN pages are gone (28 pages).
+- **SDK 1.2 display**: a Sounds mode tile and a Track Edit icon (`browser_images/`); texts under 22 px enlarged where
+  there was room; KITS Q-Link frames computed from the controls.
+- 2999 parameters.
 
 ## 0.44.2
 - SIMILAR, big libraries: a **progress bar** under the list (an empty track while the files are listed, then the share

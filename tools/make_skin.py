@@ -664,6 +664,14 @@ def make_fx_pngs(out):
             tw = db_.textlength(txt, font=font(20))
             db_.text(((70 - tw) / 2, 11), txt, fill=(0x10, 0x10, 0x10, 0xff) if on else (0xee, 0xee, 0xee, 0xff), font=font(20))
             b.save(os.path.join(out, "tk_mx_%s%s.png" % (nm, "_on" if on else "")))
+            # 0.45: the MIXER's own, bigger
+            b = Image.new("RGBA", (74, 60), (0, 0, 0, 0)); db_ = ImageDraw.Draw(b)
+            db_.rounded_rectangle([0, 0, 73, 59], radius=8, fill=on_col if on else (0x3a, 0x3a, 0x40, 0xff), outline=(0x88, 0x88, 0x8c, 0xff), width=1)
+            fz = 25
+            while db_.textlength(txt, font=font(fz, True)) > 68 and fz > 16: fz -= 1
+            tw = db_.textlength(txt, font=font(fz, True))
+            db_.text(((74 - tw) / 2, (60 - fz) / 2 - 3), txt, fill=(0x10, 0x10, 0x10, 0xff) if on else (0xee, 0xee, 0xee, 0xff), font=font(fz, True))
+            b.save(os.path.join(out, "tk_mxb_%s%s.png" % (nm, "_on" if on else "")))
     for on in (False, True):   # LFO Sync: a button that says its state
         b = Image.new("RGBA", (190, 58), (0, 0, 0, 0)); dbb = ImageDraw.Draw(b)
         dbb.rounded_rectangle([1, 1, 188, 56], radius=12, fill=ACC if on else (0x3a, 0x3a, 0x40, 0xff), outline=(0xff, 0xff, 0xff, 0xff) if on else (0x8a, 0x8a, 0x92, 0xff), width=3)
@@ -729,7 +737,7 @@ def page_fx(prm, name):
 
 # ---- MIXER (0.32, 0.33): 16 strips -------------------------------------------------------------------------------
 MXW = 80
-MX_METER_Y, MX_METER_H = 70, 200
+MX_METER_Y, MX_METER_H = 42, 198   # 0.45: the whole height (0..628), bigger texts
 
 
 def tiny_knob(name, kind, handle, r):
@@ -743,22 +751,45 @@ def page_mixer(prm):
     c = [label("probe", "Value", prm("Probe M"), rect(1180, 2, 90, 30), 22.0, "00000000")]
     for k in range(16):
         x, n = k * MXW, "%02d" % (k + 1)
-        c += [image("strip bg %d" % k, "ff1a1a1c" if k % 2 == 0 else "ff202024", rect(x + 1, 36, MXW - 2, 542)),
-              label("name %d" % k, "Value", prm("Pad Name " + n), rect(x + 2, 38, MXW - 4, 28), 18.0, "ffffffff"),
+        c += [image("strip bg %d" % k, "ff1a1a1c" if k % 2 == 0 else "ff202024", rect(x + 1, 0, MXW - 2, 628)),
+              label("name %d" % k, "Value", prm("Pad Name " + n), rect(x + 2, 4, MXW - 4, 34), 22.0, "ffffffff"),
               strip("meter %d" % k, "tk_meter.png", METER_FRAMES, prm("Meter " + n), rect(x + 8, MX_METER_Y, 14, MX_METER_H)),
               image("fader track %d" % k, "0", rect(x + 44, MX_METER_Y, 8, MX_METER_H), "tk_ftrack.png"),
               xypad("fader %d" % k, FIXED_MID, prm("Level " + n), "tk_fcap.png", rect(x + 24, MX_METER_Y - 9, 48, MX_METER_H + 18)),
-              label("level %d" % k, "Value", prm("Level " + n), rect(x + 2, 272, MXW - 4, 26), 22.0, "ffbdbdbd"),
-              tiny_knob("pan %d" % k, "knobTinyBi", prm("Pan " + n), rect(x + 2, 300, 76, 66)),
-              tiny_knob("gain %d" % k, "knobTinyBi", prm("Gain " + n), rect(x + 2, 368, 76, 66)),
-              entry("mute %d" % k, "Button", {"version": 2, "onImage": "tk_mx_m_on.png", "offImage": "tk_mx_m.png", "buttonId": 1,
+              label("level %d" % k, "Value", prm("Level " + n), rect(x + 2, 246, MXW - 4, 30), 26.0, "ffdedede"),
+              tiny_knob("pan %d" % k, "knobMixBi", prm("Pan " + n), rect(x + 2, 278, 76, 78)),
+              tiny_knob("gain %d" % k, "knobMixBi", prm("Gain " + n), rect(x + 2, 358, 76, 78)),
+              entry("mute %d" % k, "Button", {"version": 2, "onImage": "tk_mxb_m_on.png", "offImage": "tk_mxb_m.png", "buttonId": 1,
                                              "numButtonsInGroup": 1, "handleName": prm("Mute " + n), "gestureBehaviour": "Instant"},
-                    rect(x + 5, 438, 70, 48)),
-              entry("solo %d" % k, "Button", {"version": 2, "onImage": "tk_mx_s_on.png", "offImage": "tk_mx_s.png", "buttonId": 1,
+                    rect(x + 3, 440, 74, 60)),
+              entry("solo %d" % k, "Button", {"version": 2, "onImage": "tk_mxb_s_on.png", "offImage": "tk_mxb_s.png", "buttonId": 1,
                                              "numButtonsInGroup": 1, "handleName": prm("Solo " + n), "gestureBehaviour": "Instant"},
-                    rect(x + 5, 490, 70, 48)),
-              tiny_knob("out %d" % k, "textMenu", prm("Out " + n), rect(x + 2, 542, 76, 34))]
+                    rect(x + 3, 504, 74, 60)),
+              tiny_knob("out %d" % k, "textMenuBig", prm("Out " + n), rect(x + 2, 570, 76, 54))]
     return c
+
+
+def mixer_defs(defs):
+    """0.45: the MIXER's knobs with bigger values: pan / gain (value 22 px under the knob), output (24 px)"""
+    have = {get(d, "key") for d in defs}
+    if "knobMixBi" not in have:
+        kb = copy.deepcopy(next(d for d in defs if get(d, "key") == "knobTinyBi")); set_(kb, "key", "knobMixBi")
+        for e in get(get(kb, "value"), "componentsData"):
+            cd = get(e, "componentData")
+            if get(cd, "name") == "focus": set_(get(e, "bounds"), "bounds", "0 0 76 78")
+            if get(cd, "name") == "knob": set_(get(e, "bounds"), "bounds", "13 0 50 50")
+            if get(cd, "name") == "value":
+                set_(get(e, "bounds"), "bounds", "0 50 76 28")
+                set_(get(get(get(cd, "data"), "textStyle"), "font"), "height", 24.0)
+        defs.append(kb)
+    if "textMenuBig" not in have:
+        tm = copy.deepcopy(next(d for d in defs if get(d, "key") == "textMenu")); set_(tm, "key", "textMenuBig")
+        for e in get(get(tm, "value"), "componentsData"):
+            cd = get(e, "componentData")
+            set_(get(e, "bounds"), "bounds", "0 0 76 54")
+            if get(cd, "name") == "value":
+                f = get(get(get(cd, "data"), "textStyle"), "font"); set_(f, "height", 24.0); set_(f, "style", "SemiBold")
+        defs.append(tm)
 
 
 def page_wave(prm):
@@ -1032,7 +1063,7 @@ def post032(tui, tabs, prm, done):
         elif name == "MIXER":
             add = page_mixer(prm)
             comps.extend(P(add))
-            set_(t, "qlinkBoundsData", ["%d 34 320 546" % (320 * b) for b in range(4)])
+            set_(t, "qlinkBoundsData", ["%d 0 320 628" % (320 * b) for b in range(4)])
             done.append("MIXER +%d" % len(add))
         elif name == "STRETCH":   # 0.38: the waveform (as on WAVE) with a ruler: time from Start, or bar.beat.tick when stretched
             add = page_stretch(prm)
@@ -1042,10 +1073,30 @@ def post032(tui, tabs, prm, done):
             comps.append(P(label("inst", "Value", prm("Inst Name"), rect(GX, 0, 700, 33), 26.0, "ffffffff")))
             comps.append(P(image("chain", "0", rect(40, 36, 1200, 150), "tk_chain.png")))   # 0.38: order of the effects
         elif name == "KITS":
+            # 0.45: the names a little higher; under them SAME KIT, how (Generate / Similar), what (Sounds / + Settings)
             for e in comps:
-                if get(get(e, "componentData"), "name") == "kit name":
-                    set_(get(e, "bounds"), "bounds", "40 470 1200 56")
-            comps.append(P(label("edit name", "Value", prm("Edit Name"), rect(40, 530, 1200, 50), 34.0, "ff4ce06a")))
+                nm = get(get(e, "componentData"), "name")
+                if nm == "kit name":
+                    set_(get(e, "bounds"), "bounds", "40 466 1200 40")
+                place = {"Same Kit": "40 550 260 72", "Same Via": "320 548 300 78", "Same Scope": "640 548 320 78"}
+                if nm in place:
+                    set_(get(e, "bounds"), "bounds", place[nm])
+                    cd = get(e, "componentData")
+                    if get(cd, "type") in ("knobUniMenu", "knobUni"):
+                        set_(cd, "type", get(cd, "type") + "S")
+            comps.append(P(label("edit name", "Value", prm("Edit Name"), rect(40, 504, 1200, 30), 26.0, "ff4ce06a")))
+            comps.append(P(label("same info", "Value", prm("Same Info"), rect(980, 554, 290, 66), 22.0, "ffffd34a")))
+            rows = [("Kit Bank", "Kit Prog", "Load Kit", "Save Kit"), ("PC Rx", "Kit FX", "Kit State", "Auto Load"),
+                    ("Name Pos", "Name Chr", "Rename Kit", "Rename Bank"), ("Same Kit", "Same Via", "Same Scope")]
+            bb = {get(get(e, "componentData"), "name"): [int(v) for v in get(get(e, "bounds"), "bounds").split()] for e in comps}
+            rects = []
+            for row in rows:
+                bs = [bb[n] for n in row if n in bb]
+                x0 = min(b[0] for b in bs) - 10; y0 = min(b[1] for b in bs) - 10
+                x1 = max(b[0] + b[2] for b in bs) + 10; y1 = max(b[1] + b[3] for b in bs) + 10
+                x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, 1280), min(y1, 628)
+                rects.append("%d %d %d %d" % (x0, y0, x1 - x0, y1 - y0))
+            set_(t, "qlinkBoundsData", rects)
         if name not in ("WAVE", "AMP ENV", "STRETCH", "FILTER", "EQ", "LFO 1", "LFO 2", "LFO 3", "MIXER", "DELAY", "REVERB", "CHORUS", "SC A", "SC B", "GEN", "MUTE"):
             comps.append(P(label("probe o", "Value", prm("Probe O"), rect(1180, 2, 90, 30), 22.0, "00000000")))
 
@@ -1398,17 +1449,19 @@ def sim_pngs(out):
 
 
 def sim_place():
-    bw, bh, bgap = 124, 76, 10
+    """0.45: left = the list, its keys, Same Type / Per Folder / Vary Amt / Analyse; right = the library, then the 5 weights"""
+    bw, bh, bgap = 124, 66, 10
     half = SPW // 2
-    return {"Sim Prev": (SLX + 0 * (bw + bgap), 462, bw, bh), "Sim Next": (SLX + 1 * (bw + bgap), 462, bw, bh),
-            "Sim Load": (SLX + 2 * (bw + bgap), 462, bw, bh), "Sim Ref": (SLX + 3 * (bw + bgap), 462, bw, bh),
-            "Sim Undo": (SLX + 4 * (bw + bgap), 462, bw, bh), "Sim Vary": (SLX + 5 * (bw + bgap), 462, bw + 2, bh),
-            "Timbre": (SLX, 550, 136, 70), "Tone": (SLX + 140, 550, 136, 70), "Shape": (SLX + 280, 550, 136, 70),
-            "Pitch Wt": (SLX + 420, 550, 136, 70), "Same Type": (SLX + 566, 550, 230, 72),
+    return {"Sim Prev": (SLX + 0 * (bw + bgap), 458, bw, bh), "Sim Next": (SLX + 1 * (bw + bgap), 458, bw, bh),
+            "Sim Load": (SLX + 2 * (bw + bgap), 458, bw, bh), "Sim Ref": (SLX + 3 * (bw + bgap), 458, bw, bh),
+            "Sim Undo": (SLX + 4 * (bw + bgap), 458, bw, bh), "Sim Vary": (SLX + 5 * (bw + bgap), 458, bw + 2, bh),
+            "Same Type": (SLX, 542, 230, 72), "Per Folder": (SLX + 244, 528, 180, 90), "Vary Amt": (SLX + 432, 528, 180, 90),
+            "Analyse": (SLX + 620, 548, 176, 70),
             "Src Add": (SPX, 274, half - 4, 58), "Src Remove": (SPX + half + 4, 274, half - 4, 58),
             "Src On": (SPX, 338, half - 4, 58), "Src Scan": (SPX + half + 4, 338, half - 4, 58),
-            "Per Folder": (SPX, 404, half - 4, 92), "Vary Amt": (SPX + half + 4, 404, half - 4, 92),
-            "Analyse": (SPX, 502, half - 4, 70), "Sim Browse": (SPX + half + 4, 502, half - 4, 70)}
+            "Timbre": (SPX, 406, half - 4, 70), "Tone": (SPX + half + 4, 406, half - 4, 70),
+            "Shape": (SPX, 478, half - 4, 70), "Pitch Wt": (SPX + half + 4, 478, half - 4, 70),
+            "Length": (SPX, 550, half - 4, 70), "Sim Browse": (SPX + half + 4, 550, half - 4, 70)}
 
 
 def pre044(tui, tabs, prm, done):
@@ -1431,6 +1484,7 @@ def pre044(tui, tabs, prm, done):
         comps.append(knob_entry("Src Remove", "toggle", prm("Src Remove"), rect(*place["Src Remove"])))
         comps.append(knob_entry("Src On", "toggle", prm("Src On"), rect(*place["Src On"])))
         comps.append(knob_entry("Analyse", "knobUniMenuS", prm("Analyse"), rect(*place["Analyse"])))
+        comps.append(knob_entry("Src Scan", "toggle", prm("Src Scan"), rect(*place["Src Scan"])))   # 0.45: off the Q-Links (Length took its place)
         for e in comps:   # final sizes now: the push buttons' pictures are drawn from them
             nm = get(get(e, "componentData"), "name")
             if nm in place:
@@ -1462,13 +1516,12 @@ def post044(tui, tabs, prm, done):
                xypad("sim sel", FIXED_MID, prm("Sim Sel"), "tk_simsel.png", rect(SLX, SLY + 1, SLW, SRH * (SROWS - 1) + SRH - 2)),
                label("sim query", "Value", prm("Sim Query"), rect(SLX, 4, SLW, 36), 24.0, "ffffffff"),
                strip("sim prog", "tk_simprog.png", 41, prm("Sim Prog"), rect(SLX, SLY + SRH * SROWS + 2, SLW, 8)),
-               label("sim info", "Value", prm("Sim Info"), rect(SLX, 424, SLW, 34), 23.0, "ffffd34a"),
+               label("sim info", "Value", prm("Sim Info"), rect(SLX, 422, SLW, 34), 22.0, "ffffd34a"),
                text_label("lib title", "LIBRARY", rect(SPX, 4, 160, 36), 26.0, "ffd31145"),
                image("src bg", "0", rect(SPX, SPY, SPW, SPRH * SPROWS), "tk_srcbg.png"),
                xypad("src sel", FIXED_MID, prm("Src Sel"), "tk_srcsel.png", rect(SPX, SPY + 1, SPW, SPRH * (SPROWS - 1) + SPRH - 2)),
-               label("src info", "Value", prm("Src Info"), rect(SPX, 232, SPW, 36), 21.0, "ff4ce06a"),
-               text_label("sim help 1", "ADD: the folder open in BROWSE, all levels.", rect(SPX, 572, SPW, 26), 20.0),
-               text_label("sim help 2", "Tap a line: listen. Tap again: load.", rect(SPX, 598, SPW, 26), 20.0)]
+               label("src info", "Value", prm("Src Info"), rect(SPX, 232, SPW, 36), 22.0, "ff4ce06a"),
+               ]
         for k in range(SROWS):
             add.append(label("sim line %d" % (k + 1), "Value", prm("Sim Row %d" % (k + 1)), rect(SLX + 8, SLY + SRH * k, SLW - 12, SRH), 26.0, "ffffffff"))
         add.append(xypad("sim touch", "ResetOnGestureEnd/" + prm("SL X"), "ResetOnGestureEnd/" + prm("SL Y"), "tk_none.png", rect(SLX, SLY, SLW, SRH * SROWS)))
@@ -1479,9 +1532,31 @@ def post044(tui, tabs, prm, done):
         # under the buttons and knobs: the list and texts must not cover them, so they go first
         for e in reversed(P(add)):
             comps.insert(0, e)
+        # 0.45: the data wheel's focus is the list itself: "Sim List" (a frame the size of the list, the only control
+        # that takes the focus) sits under the touch surface; the small Sim Browse knob stays, for the finger
+        touch_at = next(i for i, e in enumerate(comps) if get(get(e, "componentData"), "name") == "sim sel")
+        comps.insert(touch_at, P({"version": 2, "componentData": {"version": 1, "name": "Sim List", "type": "knobList", "data": {"version": 1, "handleName": "Data"}},
+                                  "handle remapping": {"version": 1, "map": [{"key": "Data", "value": prm("Sim Browse")}]},
+                                  "bounds": {"version": 1, "acceptsHWFocus": "Yes", "showWhenDataModelInvalid": "Show", "whenVisible": "Always",
+                                             "boundsType": "Absolute", "bounds": rect(SLX, SLY, SLW, SRH * SROWS)}}))
+        for e in comps:
+            if get(get(e, "componentData"), "name") == "Sim Browse":
+                set_(get(e, "bounds"), "acceptsHWFocus", "No")
         done.append("SIMILAR page")
     # knobSim = knobUni whose Enter (data-wheel push) toggles Sim Enter (load the line)
     defs = get(get(get(tui, "pageData"), "componentDefinitions"), "localComponentDefinitions")
+    if not any(get(d, "key") == "knobList" for d in defs):   # 0.45: only the focus frame, as large as the list
+        uni = next(d for d in defs if get(d, "key") == "knobUniS")
+        kl = copy.deepcopy(uni); set_(kl, "key", "knobList")
+        v = get(kl, "value")
+        for a in get(v, "actions"):
+            if get(a, "onAction") == "Enter Pressed":
+                set_(a, "handler", "Toggle Switch"); set_(a, "handleName", prm("Sim Enter")); set_(a, "additionalData", "")
+        keep = [e for e in get(v, "componentsData") if get(get(e, "componentData"), "name") == "focus"]
+        for e in keep:
+            set_(get(e, "bounds"), "bounds", "0 0 %d %d" % (SLW, SRH * SROWS))
+        set_(v, "componentsData", keep)
+        defs.append(kl)
     if not any(get(d, "key") == "knobSim" for d in defs):
         uni = next(d for d in defs if get(d, "key") == "knobUniS")
         kb = copy.deepcopy(uni)
@@ -1774,7 +1849,7 @@ def main():
         for t in tabs:
             if get(t, "tabName") == "KITS":
                 comps = get(get(t, "componentDefinition"), "componentsData")
-                comps.append(P(label("kit name", "Value", prm("Kit Name"), rect(40, 372, 1200, 64), 44.0, "ffffffff")))
+                comps.append(P(label("kit name", "Value", prm("Kit Name"), rect(40, 372, 1200, 64), 36.0, "ffffffff")))
                 done.append("KITS +1")
             if get(t, "tabName") == "BROWSE":
                 comps = get(get(t, "componentDefinition"), "componentsData")
@@ -1818,7 +1893,7 @@ def main():
         pre041(tui, tabs, prm, done, params)
         pre044(tui, tabs, prm, done)
         push_names = ("Load Kit", "Save Kit", "MIDI Learn", "Clear Learn", "Up", "Open", "Load", "Fav", "Clear", "Rename Kit", "Rename Bank", "Guess BPM",
-                      "New Kit", "Generate") + tuple(SIM_BTN)
+                      "New Kit", "Generate", "Same Kit") + tuple(SIM_BTN)
         push = {prm(n): n for n in push_names}
         buttons = {}
         npush = 0
@@ -1870,6 +1945,7 @@ def main():
         post032(tui, tabs, prm, done)
         sw_images = post033(tui, tabs, prm, {pp["index"]: pp for pp in params}, done)
         post034(tui, tabs, prm, done)
+        mixer_defs(get(get(get(tui, "pageData"), "componentDefinitions"), "localComponentDefinitions"))   # 0.45 (needs post033/034's defs)
         post041(tui, tabs, prm, done)
         post039(tui, tabs, prm, done)
         post044(tui, tabs, prm, done)

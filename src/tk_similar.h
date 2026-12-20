@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <functional>
 #include <mutex>
 #include <string>
@@ -42,16 +43,35 @@ namespace tk { namespace sim {
 constexpr double kPi = 3.14159265358979323846;
 constexpr int kDim = 66;
 constexpr int kG0 = 0, kG1 = 36, kG2 = 50, kG3 = 62;          // first number of each group
-constexpr int kNumGroups = 4;
+constexpr int kNumGroups = 4;                                // groups of the 66 numbers
+constexpr int kNumW = 5;                                     // weights: the 4 groups + Length (0.45: the file's duration)
 constexpr uint32_t kFeatVer = 1;                             // analysis version: a new one analyses everything again
 constexpr double kHeadSec = 2.0;                             // analysed after the onset
 
-enum Cls { cKick = 0, cSnare, cClap, cHat, cOpenHat, cCymbal, cTom, cPerc, cBass, cTonal, cFx, cVocal, cLoop, cOther, kNumCls };
+// 0.45: voice (was "vocal"), and new types appended (the numbers stored in an index keep their meaning)
+enum Cls { cKick = 0, cSnare, cClap, cHat, cOpenHat, cCymbal, cTom, cPerc, cBass, cTonal, cFx, cVoice, cLoop, cOther,
+           cRim, cShaker, cCrash, cRide, c808, cRiser, cImpact, cTexture, kNumCls };
+constexpr uint32_t kClsVer = 2;   // the rules from names: a new version sorts the index again (no new analysis)
 inline const char* clsName(int c)
 {
     static const char* n[kNumCls] = {"kick", "snare", "clap", "hat", "open hat", "cymbal", "tom", "perc", "bass", "tonal",
-                                     "fx", "vocal", "loop", "other"};
+                                     "fx", "voice", "loop", "other", "rim", "shaker", "crash", "ride", "808", "riser",
+                                     "impact", "texture"};
     return c >= 0 && c < kNumCls ? n[c] : "?";
+}
+// the general type a precise one belongs to (crash -> cymbal, 808 -> bass, riser -> fx ...), else itself
+inline int clsParent(int c)
+{
+    switch (c) { case cCrash: case cRide: return cCymbal; case cRim: case cShaker: return cPerc; case c808: return cBass;
+                 case cRiser: case cImpact: case cTexture: return cFx; case cOpenHat: return cHat; default: return c; }
+}
+// Same Type: the same type, its general type, or one of its precise types (a crash finds crashes and cymbals; a
+// cymbal finds cymbals, crashes and rides; hats and open hats go together)
+inline bool clsMatch(int ref, int c)
+{
+    if (ref < 0 || c == ref) return true;
+    if (clsParent(ref) == c || clsParent(c) == ref) return true;
+    return (ref == cHat && c == cOpenHat) || (ref == cOpenHat && c == cHat);
 }
 enum ClsSrc : uint8_t { csRule = 0, csName = 1, csLearnt = 2 };
 
@@ -94,24 +114,32 @@ inline int clsOfName(const std::string& name)
         for (const auto& x : w) for (const char* k : keys) { const size_t n = std::strlen(k); if (x.size() >= n && x.compare(0, n, k) == 0) return true; }
         return false; };
     std::string joined; for (const auto& x : w) joined += x;
-    // the most specific first: "open hat" before "hat", "kick" before "808", "snare" before "rim"
+    // the most specific first: "open hat" before "hat", "kick" before "808", "rim" before "snare"
     if (has({"oh", "ohh", "ohat", "hho"}) || joined.find("openhat") != std::string::npos || joined.find("openhh") != std::string::npos
         || (has({"open"}) && pre({"hat", "hh", "hihat"}))) return cOpenHat;
     if (pre({"kick", "kik", "kck", "bassdrum", "bdrum"}) || has({"bd", "bds", "kd"})) return cKick;
+    if (pre({"rim", "sidestick", "crossstick"}) || has({"rs", "stick"})) return cRim;
     if (pre({"snare", "snr"}) || has({"sd", "sn", "sds"})) return cSnare;
     if (pre({"clap", "clp", "handclap"}) || has({"cp"})) return cClap;
     if (pre({"hihat", "hat", "chh", "closedhat"}) || has({"hh", "ch", "chat", "hats"})) return cHat;
-    if (pre({"crash", "ride", "cymbal", "cym", "splash", "china"}) || has({"cy", "rd", "cr"})) return cCymbal;
+    if (pre({"crash", "splash", "china"}) || has({"cr"})) return cCrash;
+    if (pre({"ride"}) || has({"rd"})) return cRide;
+    if (pre({"cymbal", "cym"}) || has({"cy"})) return cCymbal;
     if (pre({"tom"}) || has({"lt", "mt", "ht", "toms", "floortom"})) return cTom;
-    if (pre({"perc", "conga", "bongo", "shaker", "shake", "tamb", "cowbell", "clave", "rim", "woodblock", "block", "snap",
-             "triangle", "guiro", "cabasa", "timbal", "agogo", "maraca", "click", "tick", "knock", "fing"}) || has({"rs", "cb", "wood"}))
+    if (pre({"shaker", "shake", "tamb", "maraca", "cabasa", "egg"})) return cShaker;
+    if (pre({"perc", "conga", "bongo", "cowbell", "clave", "woodblock", "block", "snap", "triangle", "guiro", "timbal",
+             "agogo", "click", "tick", "knock", "fing"}) || has({"cb", "wood"}))
         return cPerc;
-    if (pre({"vox", "vocal", "voice", "chant", "shout", "acapella", "spoken", "phrase"})) return cVocal;
-    if (pre({"riser", "sweep", "impact", "whoosh", "uplift", "downlift", "noise", "fx", "sfx", "reverse", "rev", "glitch", "zap", "laser", "boom", "hit"}))
-        return cFx;
+    if (pre({"vox", "vocal", "voice", "chant", "shout", "acapella", "spoken", "phrase", "adlib", "speech", "talk", "choir", "sing"}) || has({"vx"}))
+        return cVoice;
+    if (pre({"riser", "rise", "sweep", "whoosh", "uplift", "downlift", "buildup", "build", "fall"})) return cRiser;
+    if (pre({"impact", "boom", "slam", "thud", "drop", "hit"})) return cImpact;
+    if (pre({"texture", "atmo", "ambien", "drone", "field", "foley", "noise"})) return cTexture;
+    if (pre({"fx", "sfx", "reverse", "rev", "glitch", "zap", "laser"})) return cFx;
     if (pre({"loop", "break", "groove", "beat", "fill"}) || has({"bpm"})) return cLoop;
-    if (pre({"bass", "sub", "reese", "808"})) return cBass;
-    if (pre({"chord", "stab", "pad", "key", "piano", "synth", "lead", "pluck", "arp", "organ", "bell", "string", "brass", "rhodes", "epiano", "drone", "atmo", "texture"}))
+    if (pre({"808"})) return c808;
+    if (pre({"bass", "sub", "reese"})) return cBass;
+    if (pre({"chord", "stab", "pad", "key", "piano", "synth", "lead", "pluck", "arp", "organ", "bell", "string", "brass", "rhodes", "epiano"}))
         return cTonal;
     return -1;
 }
@@ -135,7 +163,7 @@ inline int clsOfPath(const std::string& path)
 // ---- reading the head of a file -------------------------------------------------------------------------------------
 // A WAV is read up to maxSec only (the SDK's reader takes the whole file: a long loop on an SD card is slow).
 // Other formats (and WAVs this reader does not know) go through the plugin's decoders, given as a function.
-struct Audio { double sr = 44100.0; std::vector<float> mono; };
+struct Audio { double sr = 44100.0; std::vector<float> mono; double totalSec = -1.0; };   // totalSec: the whole file (WAV header)
 using DecodeFn = std::function<bool(const std::string& path, double maxSec, Audio& out)>;
 
 inline bool readWavHead(const std::string& path, double maxSec, Audio& out)
@@ -173,6 +201,7 @@ inline bool readWavHead(const std::string& path, double maxSec, Audio& out)
             const size_t got = std::fread(d.data(), 1, d.size(), f);
             frames = got / ((size_t)bytes * (size_t)ch);
             std::fclose(f);
+            out.totalSec = (double)(len / ((size_t)bytes * (size_t)ch)) / (double)rate;
             out.sr = rate; out.mono.assign(frames, 0.0f);
             const float g = 1.0f / (float)ch;
             for (size_t i = 0; i < frames; ++i)
@@ -199,8 +228,87 @@ inline bool readWavHead(const std::string& path, double maxSec, Audio& out)
     return false;
 }
 
+// the duration of a whole file from its header (0.45), without decoding it: WAV, AIFF, FLAC, OGG; MP3 from its
+// first frame's bit rate (exact for constant bit rates). -1 when it cannot be told.
+inline double fileSecOf(const std::string& path)
+{
+    FILE* f = std::fopen(path.c_str(), "rb"); if (!f) return -1.0;
+    uint8_t h[4096]; const size_t n = std::fread(h, 1, sizeof h, f);
+    std::fseek(f, 0, SEEK_END); const long size = std::ftell(f);
+    auto be32 = [](const uint8_t* p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; };
+    auto le32 = [](const uint8_t* p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; };
+    double sec = -1.0;
+    if (n >= 12 && std::memcmp(h, "RIFF", 4) == 0 && std::memcmp(h + 8, "WAVE", 4) == 0)
+    {
+        Audio a; std::fclose(f); f = nullptr;
+        if (readWavHead(path, 0.001, a)) sec = a.totalSec;
+    }
+    else if (n >= 12 && std::memcmp(h, "FORM", 4) == 0 && (std::memcmp(h + 8, "AIFF", 4) == 0 || std::memcmp(h + 8, "AIFC", 4) == 0))
+    {
+        for (size_t p = 12; p + 26 <= n;)
+        {
+            const uint32_t len = be32(h + p + 4);
+            if (std::memcmp(h + p, "COMM", 4) == 0)
+            {
+                const uint32_t frames = be32(h + p + 10);
+                const uint8_t* e = h + p + 16;   // 80-bit IEEE extended sample rate
+                const int ex = ((e[0] & 0x7F) << 8 | e[1]) - 16383;
+                uint64_t m = 0; for (int i = 0; i < 8; ++i) m = m << 8 | e[2 + i];
+                const double rate = std::ldexp((double)m, ex - 63);
+                if (rate > 1000.0) sec = frames / rate;
+                break;
+            }
+            p += 8 + len + (len & 1);
+        }
+    }
+    else if (n >= 42 && std::memcmp(h, "fLaC", 4) == 0)
+    {
+        const uint8_t* si = h + 8;   // STREAMINFO: rate 20 bits, channels 3, bits 5, total samples 36
+        const uint32_t rate = (uint32_t)si[10] << 12 | (uint32_t)si[11] << 4 | si[12] >> 4;
+        const uint64_t total = (uint64_t)(si[13] & 0x0F) << 32 | be32(si + 14);
+        if (rate > 0 && total > 0) sec = (double)total / rate;
+    }
+    else if (n >= 64 && std::memcmp(h, "OggS", 4) == 0)
+    {
+        uint32_t rate = 0;
+        for (size_t p = 0; p + 16 <= n; ++p) if (std::memcmp(h + p, "\x01vorbis", 7) == 0) { rate = le32(h + p + 12); break; }
+        const long back = std::min<long>(size, 65536);
+        std::vector<uint8_t> t((size_t)back);
+        std::fseek(f, size - back, SEEK_SET);
+        const size_t got = std::fread(t.data(), 1, t.size(), f);
+        for (size_t p = got >= 14 ? got - 14 : 0; p-- > 0;)
+            if (std::memcmp(&t[p], "OggS", 4) == 0)
+            {
+                uint64_t g = 0; for (int i = 7; i >= 0; --i) g = g << 8 | t[p + 6 + (size_t)i];
+                if (rate > 0 && g > 0 && g < (1ull << 48)) sec = (double)g / rate;
+                break;
+            }
+    }
+    else if (n >= 16)
+    {   // MP3: skip an ID3v2 tag, read the first frame header
+        size_t p = 0;
+        if (std::memcmp(h, "ID3", 3) == 0) p = 10 + ((size_t)(h[6] & 0x7F) << 21 | (size_t)(h[7] & 0x7F) << 14 | (size_t)(h[8] & 0x7F) << 7 | (h[9] & 0x7F));
+        uint8_t b[4] = {};
+        if (p + 4 <= n) std::memcpy(b, h + p, 4);
+        else { std::fseek(f, (long)p, SEEK_SET); if (std::fread(b, 1, 4, f) != 4) b[0] = 0; }
+        if (b[0] == 0xFF && (b[1] & 0xE0) == 0xE0)
+        {
+            static const int br1[16] = {0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0};   // MPEG1 layer 3
+            static const int br2[16] = {0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0};      // MPEG2 / 2.5
+            const bool v1 = (b[1] & 0x18) == 0x18;
+            const int kbps = (v1 ? br1 : br2)[b[2] >> 4];
+            if (kbps > 0 && size > (long)p) sec = (double)(size - (long)p) * 8.0 / (kbps * 1000.0);
+        }
+    }
+    if (f) std::fclose(f);
+    return sec > 0.0 && sec < 36000.0 ? sec : -1.0;
+}
+
 // ---- analysis ----------------------------------------------------------------------------------------------------------
-struct Feat { float v[kDim] = {}; float dur = 0.0f; uint8_t cls = cOther, src = csRule; uint8_t ok = 0; };
+struct Feat { float v[kDim] = {}; float dur = 0.0f; uint8_t cls = cOther, src = csRule; uint8_t ok = 0; float fileSec = -1.0f; };
+// the length compared (0.45): log2 of the file's duration; a sound whose file could not be measured counts with its
+// head (cut at 2 s: at least that long)
+inline float lenOf(const Feat& f) { return (float)std::log2(std::max(0.01, f.fileSec > 0.0f ? (double)f.fileSec : (double)f.dur)); }
 
 class Analyzer
 {
@@ -512,12 +620,12 @@ private:
 
 // ---- the library: folders, index, search ----------------------------------------------------------------------------
 struct Source { std::string path; bool on = true; int count = 0; bool mounted = true; int folders = 0; };   // folders: the subfolders found by the last scan
-struct Entry { std::string path; uint64_t size = 0; int64_t mtime = 0; Feat f; uint8_t nameCls = 255; bool learnt = false; };   // learnt: its neighbours voted
+struct Entry { std::string path; uint64_t size = 0; int64_t mtime = 0; Feat f; uint8_t nameCls = 255; bool learnt = false, lenTried = false; };   // learnt: its neighbours voted
 struct Hit { int entry = -1; float dist = 0.0f, match = 0.0f; };
 struct Query { Feat f; std::string path; uint64_t size = 0; };
 struct Options
 {
-    float w[kNumGroups] = {1.0f, 0.7f, 0.7f, 0.4f};   // Timbre, Tone, Shape, Pitch
+    float w[kNumW] = {1.0f, 0.7f, 0.7f, 0.4f, 0.5f};   // Timbre, Tone, Shape, Pitch, Length
     int cls = -1;            // -1: all types
     int perFolder = 3;       // 0: no limit
     int limit = 96;
@@ -612,8 +720,10 @@ public:
     }
 
     // ---- status
-    struct Status { int sounds = 0, active = 0, offline = 0, todo = 0, done = 0, listed = 0, folders = 0; bool scanning = false, waiting = false, learning = false;
-                    double etaSec = -1.0; std::string current; };   // etaSec: time left (-1 = not known yet)
+    struct Status { int sounds = 0, active = 0, offline = 0, todo = 0, done = 0, listed = 0, folders = 0; bool scanning = false, waiting = false, learning = false, lengths = false;
+                    double etaSec = -1.0, busySec = 0.0; std::string current;     // etaSec: time left (-1 = not known yet)
+                    int lastFiles = 0; double lastSec = 0.0, lastWall = 0.0; int64_t lastWhen = 0;   // the last pass that analysed files
+                    double elapsed() const { return busySec; } };
     Status status() const { std::lock_guard<std::mutex> l(mx_); return st_; }
     uint64_t generation() const { std::lock_guard<std::mutex> l(mx_); return gen_; }
 
@@ -633,6 +743,7 @@ public:
         }
         Audio a; Feat f;
         if (!read(path, a) || !qAn_.analyze(a, f)) return false;
+        f.fileSec = (float)(a.totalSec > 0.0 ? a.totalSec : fileSecOf(path));
         classify(path, f);
         q.f = f;
         std::lock_guard<std::mutex> l(mx_);
@@ -657,7 +768,7 @@ public:
             if (!act[k] || !e.f.ok || e.path == q.path) continue;
             const float d = (float)distLocked(q.f, e.f, o.w);
             ds.push_back(d);
-            if (o.cls >= 0 && e.f.cls != o.cls && !(o.cls == cHat && e.f.cls == cOpenHat) && !(o.cls == cOpenHat && e.f.cls == cHat)) continue;
+            if (o.cls >= 0 && !clsMatch(o.cls, e.f.cls)) continue;
             if (e.size == q.size && baseOf(e.path) == qBase) continue;   // the same file in another folder
             all.push_back({(int)k, d, 0.0f});
         }
@@ -708,11 +819,12 @@ private:
     std::unordered_map<std::string, int> byPath_;
     std::vector<std::pair<std::string, std::pair<uint64_t, Feat>>> cache_;
     std::vector<std::pair<std::string, bool>> mountCache_;
-    float med_[kDim] = {}, scale_[kDim] = {};
+    float med_[kDim] = {}, scale_[kDim] = {}, scaleLen_ = 1.5f;
     bool statsDirty_ = true, dirty_ = false;
     uint64_t gen_ = 1;
     Status st_;
     std::thread thread_;
+    std::chrono::steady_clock::time_point scanT0_{};
     std::atomic<bool> running_{false}, paused_{false};
     std::mutex cvMx_; std::condition_variable cv_;
     bool scanAsked_ = true, fullAsked_ = false;   // a first (incremental) pass at start
@@ -774,6 +886,18 @@ private:
             }
             med_[d] = med; scale_[d] = sc;
         }
+        {   // Length: the spread of log2(duration)
+            col.clear();
+            for (const auto& e : entries_) if (e.f.ok) col.push_back(lenOf(e.f));
+            scaleLen_ = 1.5f;
+            if (col.size() >= 24)
+            {
+                std::nth_element(col.begin(), col.begin() + (long)col.size() / 2, col.end()); const float med = col[col.size() / 2];
+                for (float& x : col) x = std::fabs(x - med);
+                std::nth_element(col.begin(), col.begin() + (long)col.size() / 2, col.end());
+                scaleLen_ = std::max(1.4826f * col[col.size() / 2], 0.5f);
+            }
+        }
         labelled_.clear();
         for (size_t k = 0; k < n; ++k) if (entries_[k].f.ok && entries_[k].f.src == csName) labelled_.push_back((int)k);
         namedAll_ = labelled_.size();
@@ -824,13 +948,18 @@ private:
             }
             if (n > 0.0) total += w[g] * s / n;
         }
+        if (w[4] > 0.0f)   // 0.45: Length
+        {
+            const double z = std::max(-4.0, std::min(4.0, (double)(lenOf(a) - lenOf(b)) / scaleLen_));
+            total += w[4] * z * z;
+        }
         return std::sqrt(total);
     }
     // a vote of the 9 nearest named sounds; -1 when there are too few or they disagree
     int learnLocked(const Feat& f) const
     {
         if (labelled_.size() < 24) return -1;
-        static const float wl[kNumGroups] = {1.0f, 0.8f, 0.8f, 0.3f};
+        static const float wl[kNumW] = {1.0f, 0.8f, 0.8f, 0.3f, 0.4f};
         constexpr int K = 9;
         std::pair<double, int> best[K]; int nb = 0;
         for (int idx : labelled_)
@@ -892,7 +1021,8 @@ private:
     void scan(bool full)
     {
         std::vector<Source> src;
-        { std::lock_guard<std::mutex> l(mx_); src = sources_; st_.scanning = true; st_.done = 0; st_.todo = 0; st_.listed = 0; st_.folders = 0; st_.etaSec = -1.0; st_.current = "listing"; recountLocked(); }
+        { std::lock_guard<std::mutex> l(mx_); src = sources_; st_.scanning = true; st_.done = 0; st_.todo = 0; st_.listed = 0; st_.folders = 0; st_.etaSec = -1.0; st_.busySec = 0.0; st_.current = "listing";
+              scanT0_ = std::chrono::steady_clock::now(); recountLocked(); }
         if (!waitIdle()) return;
         // 1. list the files of the folders that are on and plugged in
         std::vector<std::string> files;
@@ -910,7 +1040,8 @@ private:
         }
         std::sort(files.begin(), files.end()); files.erase(std::unique(files.begin(), files.end()), files.end());
         // 2. what to analyse; what disappeared (in a listed folder, the file is gone)
-        std::vector<std::pair<std::string, std::pair<uint64_t, int64_t>>> todo;
+        struct Todo { std::string path; uint64_t size; int64_t mtime; bool lenOnly; };   // lenOnly: an older index, only the length to read
+        std::vector<Todo> todo;
         {
             std::vector<char> seen;
             {
@@ -926,9 +1057,13 @@ private:
                 {
                     seen[(size_t)it->second] = 1;
                     const Entry& e = entries_[(size_t)it->second];
-                    if (!full && e.size == sz && e.mtime == mt) continue;
+                    if (!full && e.size == sz && e.mtime == mt)
+                    {
+                        if (e.f.ok && e.f.fileSec < 0.0f && !e.lenTried) todo.push_back({p, sz, mt, true});
+                        continue;
+                    }
                 }
-                todo.push_back({p, {sz, mt}});
+                todo.push_back({p, sz, mt, false});
             }
             std::lock_guard<std::mutex> l(mx_);
             std::vector<char> drop(entries_.size(), 0); int gone = 0;
@@ -945,19 +1080,32 @@ private:
             }
             st_.todo = (int)todo.size(); recountLocked();
         }
-        // 3. analyse, a file at a time; the index is written every 250 files and at the end
+        // 3. analyse, a file at a time (the lengths an older index lacks first: only the header is read);
         // the index is written every 2 minutes (a big library's index weighs tens of MB) and at the end; an
         // interrupted pass resumes from there. Time left: the mean time per file, waits left out.
+        std::stable_partition(todo.begin(), todo.end(), [](const Todo& t) { return t.lenOnly; });
         auto lastSave = std::chrono::steady_clock::now();
         double busySec = 0.0;
+        int analysed = 0;
         for (size_t i = 0; i < todo.size() && running_.load(); ++i)
         {
             if (!waitIdle()) return;
             const auto t0 = std::chrono::steady_clock::now();
-            { std::lock_guard<std::mutex> l(mx_); st_.current = baseOf(todo[i].first); }
-            Entry e; e.path = todo[i].first; e.size = todo[i].second.first; e.mtime = todo[i].second.second;
+            { std::lock_guard<std::mutex> l(mx_); st_.current = baseOf(todo[i].path); st_.lengths = todo[i].lenOnly; }
+            if (todo[i].lenOnly)
+            {
+                const float sec = (float)fileSecOf(todo[i].path);
+                std::lock_guard<std::mutex> l(mx_);
+                auto it = byPath_.find(todo[i].path);
+                if (it != byPath_.end()) { entries_[(size_t)it->second].f.fileSec = sec; entries_[(size_t)it->second].lenTried = true; }
+                statsDirty_ = true; dirty_ = true; st_.done = (int)i + 1;
+                continue;
+            }
+            Entry e; e.path = todo[i].path; e.size = todo[i].size; e.mtime = todo[i].mtime;
             Audio a;
             if (!(read(e.path, a) && scanAn_.analyze(a, e.f))) e.f = Feat();   // kept (not analysed again) but never proposed
+            else e.f.fileSec = (float)(a.totalSec > 0.0 ? a.totalSec : fileSecOf(e.path));
+            e.lenTried = true; ++analysed;
             const int nc = clsOfPath(e.path);
             if (nc >= 0) { e.f.cls = (uint8_t)nc; e.f.src = csName; }
             else { e.f.cls = (uint8_t)Analyzer::ruleClass(e.f); e.f.src = csRule; }
@@ -968,7 +1116,8 @@ private:
                 else { byPath_[e.path] = (int)entries_.size(); entries_.push_back(std::move(e)); }
                 statsDirty_ = true; ++gen_; dirty_ = true; st_.done = (int)i + 1;
                 busySec += std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() + 0.0003;
-                if (i >= 20) st_.etaSec = busySec / (double)(i + 1) * (double)(todo.size() - i - 1);
+                if (analysed >= 20) st_.etaSec = busySec / (double)analysed * (double)(todo.size() - i - 1);
+                st_.busySec = busySec;
                 if ((i & 63) == 0) recountLocked();
             }
             if (std::chrono::steady_clock::now() - lastSave > std::chrono::minutes(2)) { saveIndex(); lastSave = std::chrono::steady_clock::now(); }
@@ -979,7 +1128,15 @@ private:
         bool d;
         { std::lock_guard<std::mutex> l(mx_); d = dirty_; }
         if (d) saveIndex();
-        std::lock_guard<std::mutex> l(mx_); st_.scanning = false; st_.learning = false; st_.current.clear(); recountLocked(); ++gen_;
+        if (analysed > 0 && running_.load())
+        {   // 0.45: how long this pass took (shown, and kept in sources.json)
+            std::lock_guard<std::mutex> l(mx_);
+            st_.lastFiles = analysed; st_.lastSec = busySec;
+            st_.lastWall = std::chrono::duration<double>(std::chrono::steady_clock::now() - scanT0_).count();
+            st_.lastWhen = (int64_t)std::time(nullptr);
+        }
+        if (analysed > 0) saveSources();
+        std::lock_guard<std::mutex> l(mx_); st_.scanning = false; st_.learning = false; st_.lengths = false; st_.current.clear(); recountLocked(); ++gen_;
     }
     // sounds whose names say nothing take the class of their named neighbours: only those not voted on yet (all of
     // them when the named sounds changed a lot), 256 at a time so that searches go on meanwhile
@@ -1035,9 +1192,17 @@ private:
     }
     void saveSources()
     {
-        std::string t = "{\n  \"version\": 1,\n  \"sources\": [";
+        std::string t = "{\n  \"version\": 1,\n";
         {
             std::lock_guard<std::mutex> l(mx_);
+            if (st_.lastFiles > 0)
+            {
+                char b[200];
+                std::snprintf(b, sizeof b, "  \"lastScan\": {\"files\": %d, \"seconds\": %.1f, \"wall\": %.1f, \"when\": %lld},\n",
+                              st_.lastFiles, st_.lastSec, st_.lastWall, (long long)st_.lastWhen);
+                t += b;
+            }
+            t += "  \"sources\": [";
             for (size_t k = 0; k < sources_.size(); ++k)
                 t += std::string(k ? "," : "") + "\n    {\"path\": " + jsonQ(sources_[k].path) + ", \"on\": " + (sources_[k].on ? "true" : "false") + "}";
         }
@@ -1050,8 +1215,19 @@ private:
     {
         FILE* f = std::fopen(srcPath().c_str(), "rb"); if (!f) return;
         std::string t; char b[4096]; size_t r; while ((r = std::fread(b, 1, sizeof b, f)) > 0) t.append(b, r); std::fclose(f);
-        // small reader for our own file: {"path": "...", "on": true|false}
+        // small reader for our own file: {"path": "...", "on": true|false}, "lastScan": {...}
         std::lock_guard<std::mutex> l(mx_);
+        auto num = [&](const char* key, size_t from, size_t to) -> double {
+            const size_t k = t.find(std::string("\"") + key + "\"", from);
+            if (k == std::string::npos || k > to) return 0.0;
+            return std::atof(t.c_str() + t.find(':', k) + 1); };
+        const size_t ls = t.find("\"lastScan\"");
+        if (ls != std::string::npos)
+        {
+            const size_t le = t.find('}', ls);
+            st_.lastFiles = (int)num("files", ls, le); st_.lastSec = num("seconds", ls, le); st_.lastWall = num("wall", ls, le);
+            st_.lastWhen = (int64_t)num("when", ls, le);
+        }
         size_t p = 0;
         while ((p = t.find("\"path\"", p)) != std::string::npos)
         {
@@ -1072,16 +1248,17 @@ private:
         {
             std::lock_guard<std::mutex> l(mx_);
             dirty_ = false;
-            const char magic[8] = {'M', 'T', 'S', 'I', 'M', '1', 0, 0};
+            // 0.45: version 2: + the version of the rules from names, the file's duration
+            const char magic[8] = {'M', 'T', 'S', 'I', 'M', '2', 0, 0};
             put(magic, 8);
-            const uint32_t ver = kFeatVer, dim = kDim, n = (uint32_t)entries_.size();
-            put(&ver, 4); put(&dim, 4); put(&n, 4);
+            const uint32_t ver = kFeatVer, dim = kDim, n = (uint32_t)entries_.size(), cv = kClsVer;
+            put(&ver, 4); put(&dim, 4); put(&n, 4); put(&cv, 4);
             for (const auto& e : entries_)
             {
                 const uint16_t len = (uint16_t)std::min<size_t>(e.path.size(), 65535);
                 put(&len, 2); put(e.path.data(), len); put(&e.size, 8); put(&e.mtime, 8);
-                const uint8_t m[4] = {e.f.cls, e.f.src, e.f.ok, (uint8_t)(e.learnt ? 1 : 0)}; put(m, 4);
-                put(&e.f.dur, 4); put(e.f.v, sizeof(float) * kDim);
+                const uint8_t m[4] = {e.f.cls, e.f.src, e.f.ok, (uint8_t)((e.learnt ? 1 : 0) | (e.lenTried ? 2 : 0))}; put(m, 4);
+                put(&e.f.dur, 4); put(&e.f.fileSec, 4); put(e.f.v, sizeof(float) * kDim);
             }
         }
         ensureFolder();
@@ -1097,27 +1274,38 @@ private:
         std::vector<uint8_t> d; uint8_t b[65536]; size_t r;
         while ((r = std::fread(b, 1, sizeof b, f)) > 0) d.insert(d.end(), b, b + r);
         std::fclose(f);
-        if (d.size() < 20 || std::memcmp(d.data(), "MTSIM1", 6) != 0) return;
-        uint32_t ver, dim, n; std::memcpy(&ver, &d[8], 4); std::memcpy(&dim, &d[12], 4); std::memcpy(&n, &d[16], 4);
-        if (dim != (uint32_t)kDim) return;
+        if (d.size() < 20 || (std::memcmp(d.data(), "MTSIM1", 6) != 0 && std::memcmp(d.data(), "MTSIM2", 6) != 0)) return;
+        const bool v2 = d[5] == '2';
+        uint32_t ver, dim, n, cv = 1; std::memcpy(&ver, &d[8], 4); std::memcpy(&dim, &d[12], 4); std::memcpy(&n, &d[16], 4);
         size_t p = 20;
+        if (v2) { if (d.size() < 24) return; std::memcpy(&cv, &d[20], 4); p = 24; }
+        if (dim != (uint32_t)kDim) return;
         std::lock_guard<std::mutex> l(mx_);
         for (uint32_t i = 0; i < n; ++i)
         {
             if (p + 2 > d.size()) break;
             uint16_t len; std::memcpy(&len, &d[p], 2); p += 2;
-            const size_t need = (size_t)len + 8 + 8 + 4 + 4 + sizeof(float) * kDim;
+            const size_t need = (size_t)len + 8 + 8 + 4 + 4 + (v2 ? 4 : 0) + sizeof(float) * kDim;
             if (p + need > d.size()) break;
             Entry e; e.path.assign((const char*)&d[p], len); p += len;
             std::memcpy(&e.size, &d[p], 8); p += 8; std::memcpy(&e.mtime, &d[p], 8); p += 8;
-            e.f.cls = d[p]; e.f.src = d[p + 1]; e.f.ok = d[p + 2]; e.learnt = (d[p + 3] & 1) != 0; p += 4;
-            std::memcpy(&e.f.dur, &d[p], 4); p += 4; std::memcpy(e.f.v, &d[p], sizeof(float) * kDim); p += sizeof(float) * kDim;
+            e.f.cls = d[p]; e.f.src = d[p + 1]; e.f.ok = d[p + 2]; e.learnt = (d[p + 3] & 1) != 0; e.lenTried = (d[p + 3] & 2) != 0; p += 4;
+            std::memcpy(&e.f.dur, &d[p], 4); p += 4;
+            if (v2) { std::memcpy(&e.f.fileSec, &d[p], 4); p += 4; }   // version 1: the next pass reads the lengths
+            std::memcpy(e.f.v, &d[p], sizeof(float) * kDim); p += sizeof(float) * kDim;
             if (ver != kFeatVer) e.mtime = -1;   // older analysis: analysed again by the next pass (kept meanwhile)
             if (e.f.cls >= kNumCls) e.f.cls = cOther;
+            if (cv != kClsVer && e.f.ok)   // new rules from names (0.45: voice, rim, shaker, crash ...): sorted again, no analysis
+            {
+                const int c = clsOfPath(e.path);
+                if (c >= 0) { e.f.cls = (uint8_t)c; e.f.src = csName; }
+                else { e.f.cls = (uint8_t)Analyzer::ruleClass(e.f); e.f.src = csRule; }
+                e.learnt = false; dirty_ = true;
+            }
             entries_.push_back(std::move(e));
         }
         reindexLocked(); statsDirty_ = true; recountLocked();
-        for (const auto& e : entries_) if (e.f.ok && e.f.src == csName) ++learntWith_;   // the votes saved were made with these
+        if (cv == kClsVer) for (const auto& e : entries_) if (e.f.ok && e.f.src == csName) ++learntWith_;   // the votes saved were made with these
         ++gen_;
     }
 };

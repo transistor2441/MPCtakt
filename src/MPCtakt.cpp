@@ -334,7 +334,12 @@ constexpr int kSrcTouch = kSrcSel + 1;                            // 2: touch su
 constexpr int kSrcAdd = kSrcTouch + 2, kSrcRemove = kSrcAdd + 1, kSrcOn = kSrcAdd + 2, kSrcScan = kSrcAdd + 3;   // push
 constexpr int kSrcInfo = kSrcScan + 1;                            // text: what Add would add
 constexpr int kSimProg = kSrcInfo + 1;                            // 0.44.2: progress bar (0 = hidden, 1/40 = listing, up to 1)
-constexpr int kNumParams = kSimProg + 1;
+constexpr int kSimLen = kSimProg + 1;                             // 0.45: Length, the weight of the file's duration (0..100 %)
+constexpr int kKitSame = kSimLen + 1;                             // 0.45: KITS: Same Kit (push): a new kit like this one
+constexpr int kKitVia = kKitSame + 1;                             //   by Generate (GEN) or Similar (the library)
+constexpr int kKitScope = kKitVia + 1;                            //   changing the Sounds, or the Sounds + Settings
+constexpr int kSameInfo = kKitScope + 1;                          //   text: what SAME KIT did
+constexpr int kNumParams = kSameInfo + 1;
 const char* const kLfoRateNames[] = { "8 bars", "4 bars", "2 bars", "1 bar", "1/2D", "1/2", "1/2T", "1/4D", "1/4", "1/4T",
                                       "1/8D", "1/8", "1/8T", "1/16D", "1/16", "1/16T", "1/32", "1/32T", "1/64" };
 const double kLfoRateBars[] = { 8, 4, 2, 1, 0.75, 0.5, 1.0 / 3, 0.375, 0.25, 1.0 / 6, 0.1875, 0.125, 1.0 / 12, 0.09375, 0.0625,
@@ -804,6 +809,11 @@ public:
                 { std::string id = "s" + tk::lower(std::string(n + 4)) + "x"; addParam(mpc::boolParam(id.c_str(), n, false)); }
                 shown(mpc::intParam("srcinfo", "Src Info", 0, 100000, 0));
                 shown(mpc::floatParam("simprog", "Sim Prog", 0.0f, 1.0f, 0.0f, "", 3));
+                addParam(mpc::floatParam("simwl", "Length", 0.0f, 100.0f, 50.0f, "%", 0));
+                addParam(mpc::boolParam("samekit", "Same Kit", false));                                  // 0.45: KITS
+                addParam(mpc::choiceParam("samevia", "Same Via", {"Generate", "Similar"}, 1));
+                addParam(mpc::choiceParam("samescope", "Same Scope", {"Sounds", "Sounds + Settings"}, 0));
+                shown(mpc::intParam("sameinfo", "Same Info", 0, 100000, 0));
             }
             for (bool& a : touchArmed_) a = true;
             for (auto& m : ccMap_) m.store(kNoParam);
@@ -1054,10 +1064,10 @@ public:
         }
         if (index >= kBrwRow0 && index < kBrwRow0 + kBrwRows) { out = brwRowText(index - kBrwRow0); return true; }
         if ((index >= kSimRow0 && index < kSimRow0 + kSimRows) || index == kSimQuery || index == kSimInfo
-            || (index >= kSrcRow0 && index < kSrcRow0 + kSrcRows) || index == kSrcInfo)   // 0.44
+            || (index >= kSrcRow0 && index < kSrcRow0 + kSrcRows) || index == kSrcInfo || index == kSameInfo)   // 0.44
         {
             std::lock_guard<std::mutex> l(simMx_);
-            const std::string& t = index == kSimQuery ? simQueryText_ : index == kSimInfo ? simInfoText_ : index == kSrcInfo ? srcInfoText_
+            const std::string& t = index == kSimQuery ? simQueryText_ : index == kSimInfo ? simInfoText_ : index == kSrcInfo ? srcInfoText_ : index == kSameInfo ? sameInfo_
                                  : index >= kSrcRow0 ? srcRowText_[index - kSrcRow0] : simRowText_[index - kSimRow0];
             out = t.empty() ? std::string(" ") : t;
             return true;
@@ -1090,7 +1100,7 @@ public:
         }
         if ((index >= kGainBase && index < kGainBase + kInst) || index == kEGain)
         {
-            char b[16]; std::snprintf(b, sizeof b, "%+.1f dB", plain); out = b; return true;
+            char b[16]; std::snprintf(b, sizeof b, "%+.1f", plain); out = b; return true;   // 0.45: the label adds "dB" (the unit)
         }
         if (index == kWZoom || index == kWYZoom || index == kEZoom || index == kEYZoom)
         {
@@ -2747,7 +2757,8 @@ private:
             }
         }
         const auto holdFor = std::chrono::milliseconds(1000 * (int)std::lround(get(kHold)));
-        if (pad >= 0 && pad != ci && mayFollow) { ci = pad; switched = true; set(kCurInst, (float)(ci + 1)); set(kLastWhy, (float)(follow == 0 && !selectNote ? kWhyAlways : (why ? why : kWhyStopped))); }
+        if (pad >= 0 && pad != ci && mayFollow)
+        { ci = pad; switched = true; set(kCurInst, (float)(ci + 1)); set(kLastWhy, (float)(follow == 0 && !selectNote ? kWhyAlways : (why ? why : kWhyStopped))); }
         else
         {
             const int user = (int)std::lround(get(kCurInst)) - 1;
@@ -3841,13 +3852,16 @@ private:
             else if (playing && zero) tickDist_ = 9999;
             int why = 0;
             if (live) why = kWhyFlag;
-            else if (playing && padsAtZero && zero && get(kPadRule) >= 0.5f)
+            // 0.45: a note at the start of a block that is NOT on a tick of the 960 PPQN grid cannot come from the
+            // sequencer (its notes sit on ticks): followed at once, in Safe as in Fast (Safe used to wait for the release).
+            else if (playing && padsAtZero && zero && blockPpqValid_ && !onTick) why = kWhyOfs0;
+            else if (playing && padsAtZero && zero && !blockPpqValid_ && get(kPadRule) < 0.5f) why = kWhyOfs0;   // Fast, no grid known
+            else if (playing && padsAtZero && zero)
             {
-                // Safe: wait for the release. The tick test is not applied here (it rejected ~1 pad hit in 10);
-                // requiring the note-off at offset 0 as well is what keeps sequencer notes out.
+                // On a tick (about 1 pad hit in 10, or a sequencer note), or no grid known with Safe: a candidate,
+                // confirmed by the release at offset 0 or by the pad's pressure (both come at block starts only from a hand).
                 if (k >= 0 && k < kInst) candidateFrames_[k] = kCandidateFrames;
             }
-            else if (playing && padsAtZero && zero && !onTick) why = kWhyOfs0;
             else if (!playing) why = kWhyStopped;
             const int bits = why ? (kLiveBit | (why << 12)) : 0;
             if (k >= 0 && k < kInst && bits && get(kPadLoad) >= 0.5f && padLoadArmed_.exchange(false))
@@ -3895,10 +3909,14 @@ private:
             ++pressCnt_;
             if (!playing_.load(std::memory_order_relaxed)) ++pressStopped_;   // pads do send pressure: learnt while stopped
             if (e.status() == 0xA0 && pressStopped_ > 0)
-            {
+            {   // 0.45: pressure only confirms a candidate (a note-on at a block start, waiting): a sequence recorded on
+                // the pads plays its pressure back too, and that switched the pad on its own while playing
                 const int k = e.note() - base_;
-                if (k >= 0 && k < kInst && playing_.load(std::memory_order_relaxed))
+                if (k >= 0 && k < kInst && playing_.load(std::memory_order_relaxed) && candidateFrames_[k] > 0 && e.sampleOffset == 0)
+                {
+                    candidateFrames_[k] = 0;
                     pendingPad_.store(k | kLiveBit | (kWhyPress << 12), std::memory_order_release);
+                }
             }
         }
         else if (e.isNoteOff())
@@ -4349,7 +4367,8 @@ private:
     {
         tk::sim::Options o;
         for (int g = 0; g < 4; ++g) o.w[g] = std::max(0.0f, get(kSimW0 + g)) / 100.0f;
-        if (o.w[0] + o.w[1] + o.w[2] + o.w[3] <= 0.0f) o.w[0] = 1.0f;
+        o.w[4] = std::max(0.0f, get(kSimLen)) / 100.0f;
+        if (o.w[0] + o.w[1] + o.w[2] + o.w[3] + o.w[4] <= 0.0f) o.w[0] = 1.0f;
         o.cls = get(kSimType) >= 0.5f ? refCls : -1;
         static const int pf[5] = {0, 1, 2, 3, 5};
         o.perFolder = pf[std::min(std::max((int)std::lround(get(kSimFolder)), 0), 4)];
@@ -4360,6 +4379,7 @@ private:
     {
         uint64_t k = simGen_;
         for (int g = 0; g < 4; ++g) k = k * 131 + (uint64_t)std::lround(get(kSimW0 + g));
+        k = k * 131 + (uint64_t)std::lround(get(kSimLen));
         k = k * 7 + (uint64_t)std::lround(get(kSimType)); k = k * 7 + (uint64_t)std::lround(get(kSimFolder));
         return k;
     }
@@ -4454,7 +4474,7 @@ private:
         char b[160]; std::snprintf(b, sizeof b, "pad %02d <- %s  (%d / %d)", ci + 1, sp.list[(size_t)simSel_].name.c_str(), simSel_ + 1, (int)sp.list.size());
         simMsg(b, now);
     }
-    void simVary(std::chrono::steady_clock::time_point now)
+    int simVary(std::chrono::steady_clock::time_point now, bool settings)   // settings (0.45, Same Kit): the changed pads' settings go back to their defaults
     {
         static const int lo[3] = {0, 2, 8}, hi[3] = {3, 10, 30};
         const int a = std::min(std::max((int)std::lround(get(kSimAmt)), 0), 2);
@@ -4476,12 +4496,14 @@ private:
             if (cand.empty()) { ++none; continue; }
             simRng_ = simRng_ * 1664525u + 1013904223u;
             const int k = cand[(simRng_ >> 8) % cand.size()];
+            if (settings) padDefaults(i);
             if (simPut(i, sp.list[(size_t)k].path, now)) { sp.pos = k; used.push_back(sp.list[(size_t)k].path); ++changed; }
         }
         if (!changed) simUndo_.pop_back();
         char b[160]; std::snprintf(b, sizeof b, "VARY KIT: %d pads changed%s%s", changed, kept ? ", Keep pads left alone" : "", none ? ", some have nothing near" : "");
         simMsg(changed ? std::string(b) : std::string("VARY KIT: nothing to change (no library, or every pad is Keep)"), now);
         simDirty_ = true;
+        return changed;
     }
     void simUndoPop(std::chrono::steady_clock::time_point now)
     {
@@ -4544,6 +4566,7 @@ private:
         if (now < simMsgUntil_) info = simMsg_;
         else if (simSources_ == 0) info = "Library: no folder yet";
         else if (st.scanning && st.learning) info = "Library: sorting the types (from the named sounds)";
+        else if (st.scanning && st.lengths) info = "Library: reading the files' lengths " + std::to_string(st.done) + " / " + std::to_string(st.todo);
         else if (st.scanning && st.todo == 0) info = "Library: looking for files (" + std::to_string(st.listed) + " in " + std::to_string(st.folders + 1) + " folders)";
         else if (st.scanning && st.waiting)
             info = "Analysis paused while the transport runs (Analyse: When Stopped)  " + std::to_string(st.done) + " / " + std::to_string(st.todo);
@@ -4557,10 +4580,23 @@ private:
                 eta = st.etaSec < 60.0 ? "  -  under a minute left" : m < 60 ? "  -  about " + std::to_string(m) + " min left"
                     : "  -  about " + std::to_string(m / 60) + " h " + (m % 60 < 10 ? "0" : "") + std::to_string(m % 60) + " left";
             }
-            info = "Analysing " + std::to_string(st.done) + " / " + std::to_string(st.todo) + " (" + std::to_string(pct) + " %)" + eta;
+            const int so = (int)(st.busySec / 60.0);
+            info = "Analysing " + std::to_string(st.done) + " / " + std::to_string(st.todo) + " (" + std::to_string(pct) + " %)"
+                 + (so >= 1 ? "  " + std::to_string(so) + " min done" : std::string()) + eta;
         }
-        else info = "Library: " + std::to_string(st.active) + " sounds in " + std::to_string(simSources_) + " folder" + (simSources_ > 1 ? "s" : "")
-                  + (st.offline ? "  (" + std::to_string(st.offline) + " offline)" : "");
+        else
+        {
+            info = std::to_string(st.active) + " sounds, " + std::to_string(simSources_) + " folder" + (simSources_ > 1 ? "s" : "")
+                 + (st.offline ? " (" + std::to_string(st.offline) + " offline)" : "");
+            if (st.lastFiles > 0)   // 0.45: how long the last analysis took
+            {
+                const int m = (int)std::lround(st.lastSec / 60.0);
+                const std::string took = st.lastSec < 60.0 ? std::to_string((int)std::lround(st.lastSec)) + " s"
+                                       : m < 60 ? std::to_string(m) + " min" : std::to_string(m / 60) + " h " + (m % 60 < 10 ? "0" : "") + std::to_string(m % 60);
+                info += "  |  last: " + std::to_string(st.lastFiles) + " files in " + took + ", "
+                      + std::to_string((int)std::lround(1000.0 * st.lastSec / st.lastFiles)) + " ms each";
+            }
+        }
         // the library's folders
         const int ns = (int)simSrc_.size();
         srcSel_ = std::max(0, std::min(srcSel_, std::max(0, ns - 1)));
@@ -4618,7 +4654,7 @@ private:
         const float b[2] = {get(kSimEnter), 0.0f};
         const int knob = (int)std::lround(get(kSimKnob));
         if (stateLoaded_.load(std::memory_order_acquire) || !simBaseline_)
-        { simBaseline_ = true; simEnter_ = b[0]; pushSync(psSimPrev, psSrcScan); simKnobLast_ = knob; return; }
+        { simBaseline_ = true; simEnter_ = b[0]; pushSync(psSimPrev, psSameKit); simKnobLast_ = knob; return; }
         // the library: every 1.5 s (generation, folders, counts)
         if (now - simPollAt_ > std::chrono::milliseconds(1500))
         {
@@ -4647,7 +4683,17 @@ private:
             if (cur.empty()) simMsg("this pad has no sample", now);
             else { sp.ref = cur; sp.lastSet.clear(); sp.key = 0; sp.pos = -1; simSel_ = 0; simRefresh(ci, true); simMsg("new reference: " + simName(cur), now); }
         }
-        if (took(psSimVary)) simVary(now);
+        if (took(psSimVary)) simVary(now, false);
+        if (took(psSameKit))   // 0.45: KITS > SAME KIT: a new kit like this one, by the generator or from the library
+        {
+            const bool similar = get(kKitVia) >= 0.5f, settings = get(kKitScope) >= 0.5f;
+            const int n = similar ? simVary(now, settings) : genRun(false, settings ? 2 : 1);
+            const std::string m = n > 0 ? std::to_string(n) + " pads new" + (settings ? ", settings reset" : "")
+                                : similar ? "nothing near (library?)" : "nothing (all Keep?)";
+            if (!similar) simMsg("SAME KIT: " + m, now);
+            { std::lock_guard<std::mutex> l(simMx_); sameInfo_ = m; }
+            set(kSameInfo, (float)(++simSeq_ % 100000)); notifyHostParameterChanged(kSameInfo);
+        }
         if (took(psSimUndo)) simUndoPop(now);
         // the list: knob (one step = one line, plays it once it rests), touch (slide = scroll, tap = play, tap again = load)
         const int nl = (int)simPad_[ci].list.size();
@@ -4813,6 +4859,13 @@ private:
         const bool fresh = took(psGenNew);
         const bool go = took(psGenGo);
         if (!fresh && !go) return;
+        genRun(fresh, 0);
+    }
+    // the GEN generator: the pads that are not Keep get a new sound. scope (0.45, Same Kit): 0 = as GEN does it (the
+    // sound and how it plays: level, start / end, envelope, mode), 1 = the sound only, 2 = every setting of the pad back
+    // to its default, then as 0. Returns the number of pads made.
+    int genRun(bool fresh, int scope)
+    {
         const int style = std::min(std::max((int)std::lround(get(kGenStyle)), 0), tk::syn::kNumStyles - 1);
         if (fresh)   // 0.41: pads on Keep are left alone
             for (int k = 0; k < kInst; ++k)
@@ -4837,6 +4890,8 @@ private:
             if (snd.l.empty() || !tk::syn::writeWav(path, snd, 44100)) { ++failed; continue; }
             const int idx = addSamplePath(path);
             if (idx <= 0) { ++failed; continue; }
+            if (scope == 1) { setPlain(pidx(pSample, k), (float)idx); notifyHostParameterChanged(pidx(pSample, k)); ++made; continue; }
+            if (scope == 2) padDefaults(k);
             // the pad plays the whole sound, at the sound's level
             const std::pair<int, float> set1[] = { {pidx(pSample, k), (float)idx}, {pidx(pLevel, k), snd.level}, {pidx(pPitch, k), 0.0f},
                 {pidx(pStart, k), 0.0f}, {pidx(pEnd, k), 1.0f}, {pidx(pReverse, k), 0.0f}, {pidx(pMode, k), snd.gate ? 1.0f : 0.0f},
@@ -4849,6 +4904,14 @@ private:
         std::snprintf(b, sizeof b, "%s %s: %d new%s", tk::syn::styleName(style), tk::syn::keyName(root), made, failed ? ", errors" : "");
         { std::lock_guard<std::mutex> l(kitMx_); genInfo_ = b; }
         genSeq_ = (genSeq_ + 1) % 100000; set(kGenInfo, (float)genSeq_); notifyHostParameterChanged(kGenInfo);
+        return made;
+    }
+    // 0.45: every setting a kit keeps (level, envelope, filter, effects, LFOs ...) back to its default, for pad i
+    void padDefaults(int i)
+    {
+        int nk = 0; const KitKey* keys = kitKeys(nk);
+        for (int q = 0; q < nk; ++q) { const int idx = keys[q].index(i); set(idx, param(idx).def); notifyHostParameterChanged(idx); }
+        lastRev_[i] = false;
     }
     // 0.38: settings of sidechain g, lengths in samples at sr
     tk::ScSettings scSettings(int g, double sr) const
@@ -5363,7 +5426,7 @@ private:
     uint32_t simRng_ = 12345u;
     bool simStarted_ = false, simBaseline_ = false, simDirty_ = true, simDrag_ = false, simWasDown_ = false, srcWasDown_ = false, simPrevPending_ = false;
     float simEnter_ = 0.0f;
-    std::string simMsg_, srcMsg_, srcRemoveArm_;
+    std::string simMsg_, srcMsg_, srcRemoveArm_, sameInfo_;
     std::chrono::steady_clock::time_point simMsgUntil_{}, srcMsgUntil_{}, simPollAt_{}, simKnobAt_{}, simTapAt_{}, simTextAt_{}, srcRemoveAt_{}, srcScanAt_{};
     Touch simTouch_, srcTouch_;
     std::atomic<bool> simBusy_{false};
@@ -5421,7 +5484,7 @@ private:
     // the button stayed on for more than 1.5 s (it is latching: an old skin, a Q-Link, automation), then it counts too.
     // The worker takes the presses with took(); a state load or the first pass only records the count.
     enum PushSlot { psKitLoad = 0, psKitSave, psLearn, psLearnClr, psUp, psOpen, psLoad, psFav, psClear, psRenKit, psRenBank, psTsGuess, psGenNew, psGenGo,
-                    psSimPrev, psSimNext, psSimLoad, psSimVary, psSimUndo, psSimRef, psSrcAdd, psSrcRemove, psSrcOn, psSrcScan, kNumPush };
+                    psSimPrev, psSimNext, psSimLoad, psSimVary, psSimUndo, psSimRef, psSrcAdd, psSrcRemove, psSrcOn, psSrcScan, psSameKit, kNumPush };
     static int pushSlot(int index)
     {
         switch (index)
@@ -5433,7 +5496,7 @@ private:
             case kGenNew: return psGenNew; case kGenGo: return psGenGo;
             case kSimPrev: return psSimPrev; case kSimNext: return psSimNext; case kSimLoad: return psSimLoad; case kSimVary: return psSimVary;
             case kSimUndo: return psSimUndo; case kSimRef: return psSimRef; case kSrcAdd: return psSrcAdd; case kSrcRemove: return psSrcRemove;
-            case kSrcOn: return psSrcOn; case kSrcScan: return psSrcScan;
+            case kSrcOn: return psSrcOn; case kSrcScan: return psSrcScan; case kKitSame: return psSameKit;
             default: return -1;
         }
     }
