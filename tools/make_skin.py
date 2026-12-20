@@ -1415,6 +1415,7 @@ def post041(tui, tabs, prm, done):
 
 # ---- page SIMILAR (0.44): the nearest sounds of Cur Pad's reference on the left, the library's folders on the right ----
 SLX, SLY, SLW, SRH, SROWS = 16, 44, 796, 46, 8        # result list
+SBW = 72                                                # 0.46.1: the scroll strip at the list's right edge (wheel focus)
 SPX, SPY, SPW, SPRH, SPROWS = 832, 44, 432, 46, 4     # folders list
 SIM_BTN = {"Sim Prev": "< PREV", "Sim Next": "NEXT >", "Sim Load": "LOAD", "Sim Ref": "SET REF", "Sim Undo": "UNDO",
            "Sim Vary": "VARY KIT", "Src Add": "ADD", "Src Remove": "REMOVE", "Src On": "ON / OFF", "Src Scan": "SCAN"}
@@ -1431,7 +1432,20 @@ def sim_pngs(out):
         im = Image.new("RGBA", (w, h), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
         d.rounded_rectangle([1, 1, w - 2, h - 2], radius=6, fill=(0xd3, 0x11, 0x45, 0x55), outline=(0xff, 0x40, 0x70, 0xff), width=2)
         im.save(os.path.join(out, name))
-    lst("tk_simbg.png", SLW, SROWS, SRH); bar("tk_simsel.png", SLW, SRH - 2)
+    lst("tk_simbg.png", SLW, SROWS, SRH); bar("tk_simsel.png", SLW - SBW, SRH - 2)
+    # 0.46.1: the scroll strip: a track, arrows up and down, a grip, "WHEEL"
+    H = SRH * SROWS
+    im = Image.new("RGBA", (SBW, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    d.rounded_rectangle([4, 2, SBW - 5, H - 3], radius=10, fill=(0x2c, 0x2c, 0x32, 0xff), outline=(0x5a, 0x5a, 0x62, 0xff), width=2)
+    cx = SBW // 2
+    d.polygon([(cx, 18), (cx - 16, 44), (cx + 16, 44)], fill=(0xd3, 0x11, 0x45, 0xff))
+    d.polygon([(cx, H - 18), (cx - 16, H - 44), (cx + 16, H - 44)], fill=(0xd3, 0x11, 0x45, 0xff))
+    for k in range(3):
+        y = H // 2 - 30 + k * 10
+        d.line([(cx - 14, y), (cx + 14, y)], fill=(0x9a, 0x9a, 0xa0, 0xff), width=3)
+    ft = font(15); txt = "WHEEL"; tw = d.textlength(txt, font=ft)
+    d.text((cx - tw / 2, H // 2 + 6), txt, fill=(0x9a, 0x9a, 0xa0, 0xff), font=ft)
+    im.save(os.path.join(out, "tk_simbar.png"))
     # 0.44.2: analysis progress, 41 frames: 0 = nothing, 1 = the empty track (listing), 2..40 = 1/39 .. 39/39 filled
     fr, ph = 41, 8
     im = Image.new("RGBA", (SLW, fr * ph), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
@@ -1510,7 +1524,7 @@ def post044(tui, tabs, prm, done):
                 except KeyError:
                     pass
         add = [image("sim bg", "0", rect(SLX, SLY, SLW, SRH * SROWS), "tk_simbg.png"),
-               xypad("sim sel", FIXED_MID, prm("Sim Sel"), "tk_simsel.png", rect(SLX, SLY + 1, SLW, SRH * (SROWS - 1) + SRH - 2)),
+               xypad("sim sel", FIXED_MID, prm("Sim Sel"), "tk_simsel.png", rect(SLX, SLY + 1, SLW - SBW, SRH * (SROWS - 1) + SRH - 2)),
                label("sim query", "Value", prm("Sim Query"), rect(SLX, 4, SLW, 36), 24.0, "ffffffff"),
                strip("sim prog", "tk_simprog.png", 41, prm("Sim Prog"), rect(SLX, SLY + SRH * SROWS + 2, SLW, 8)),
                label("sim info", "Value", prm("Sim Info"), rect(SLX, 422, SLW, 34), 22.0, "ffffd34a"),
@@ -1520,8 +1534,8 @@ def post044(tui, tabs, prm, done):
                label("src info", "Value", prm("Src Info"), rect(SPX, 232, SPW, 36), 22.0, "ff4ce06a"),
                ]
         for k in range(SROWS):
-            add.append(label("sim line %d" % (k + 1), "Value", prm("Sim Row %d" % (k + 1)), rect(SLX + 8, SLY + SRH * k, SLW - 12, SRH), 26.0, "ffffffff"))
-        add.append(xypad("sim touch", "ResetOnGestureEnd/" + prm("SL X"), "ResetOnGestureEnd/" + prm("SL Y"), "tk_none.png", rect(SLX, SLY, SLW, SRH * SROWS)))
+            add.append(label("sim line %d" % (k + 1), "Value", prm("Sim Row %d" % (k + 1)), rect(SLX + 8, SLY + SRH * k, SLW - 12 - SBW, SRH), 26.0, "ffffffff"))
+        add.append(xypad("sim touch", "ResetOnGestureEnd/" + prm("SL X"), "ResetOnGestureEnd/" + prm("SL Y"), "tk_none.png", rect(SLX, SLY, SLW - SBW, SRH * SROWS)))
         for k in range(SPROWS):
             add.append(label("src line %d" % (k + 1), "Value", prm("Src Row %d" % (k + 1)), rect(SPX + 8, SPY + SPRH * k, SPW - 12, SPRH), 23.0, "ffffffff"))
         add.append(xypad("src touch", "ResetOnGestureEnd/" + prm("SR X"), "ResetOnGestureEnd/" + prm("SR Y"), "tk_none.png", rect(SPX, SPY, SPW, SPRH * SPROWS)))
@@ -1529,16 +1543,19 @@ def post044(tui, tabs, prm, done):
         # under the buttons and knobs: the list and texts must not cover them, so they go first
         for e in reversed(P(add)):
             comps.insert(0, e)
-        # 0.45: the data wheel's focus is the list itself: "Sim List" (a frame the size of the list, the only control
-        # that takes the focus) sits under the touch surface; the small Sim Browse knob stays, for the finger
-        touch_at = next(i for i, e in enumerate(comps) if get(get(e, "componentData"), "name") == "sim sel")
-        comps.insert(touch_at, P({"version": 2, "componentData": {"version": 1, "name": "Sim List", "type": "knobList", "data": {"version": 1, "handleName": "Data"}},
-                                  "handle remapping": {"version": 1, "map": [{"key": "Data", "value": prm("Sim Browse")}]},
-                                  "bounds": {"version": 1, "acceptsHWFocus": "Yes", "showWhenDataModelInvalid": "Show", "whenVisible": "Always",
-                                             "boundsType": "Absolute", "bounds": rect(SLX, SLY, SLW, SRH * SROWS)}}))
+        # 0.46.1: the data wheel. A control takes the focus when it is touched (or by the cursor keys); in 0.45 / 0.46 the
+        # list's focus frame lay UNDER the touch surface, so it never got the focus. Now a scroll strip at the right of
+        # the list, on top of everything: touch it (or drag on it) and the wheel scrolls the list. The small Sim Browse
+        # knob takes the focus again too.
+        sbr = rect(SLX + SLW - SBW, SLY, SBW, SRH * SROWS)
+        comps.append(P(image("sim bar", "0", sbr, "tk_simbar.png")))
+        comps.append(P({"version": 2, "componentData": {"version": 1, "name": "Sim List", "type": "knobList", "data": {"version": 1, "handleName": "Data"}},
+                        "handle remapping": {"version": 1, "map": [{"key": "Data", "value": prm("Sim Browse")}]},
+                        "bounds": {"version": 1, "acceptsHWFocus": "Yes", "showWhenDataModelInvalid": "Show", "whenVisible": "Always",
+                                   "boundsType": "Absolute", "bounds": sbr}}))
         for e in comps:
             if get(get(e, "componentData"), "name") == "Sim Browse":
-                set_(get(e, "bounds"), "acceptsHWFocus", "No")
+                set_(get(e, "bounds"), "acceptsHWFocus", "Yes")
         done.append("SIMILAR page")
     # knobSim = knobUni whose Enter (data-wheel push) toggles Sim Enter (load the line)
     defs = get(get(get(tui, "pageData"), "componentDefinitions"), "localComponentDefinitions")
@@ -1552,13 +1569,10 @@ def post044(tui, tabs, prm, done):
         # 0.46: the focus frame, and an invisible Knob: the data wheel turns the Knob of the focused control (0.45 had
         # only the frame: the wheel did nothing)
         keep = [e for e in get(v, "componentsData") if get(get(e, "componentData"), "name") in ("focus", "knob")]
-        for e in keep:
-            if get(get(e, "componentData"), "name") == "focus":
-                set_(get(e, "bounds"), "bounds", "0 0 %d %d" % (SLW, SRH * SROWS))
-            else:
-                d = get(get(e, "componentData"), "data")
-                set_(d, "filmStrip", "tk_none_fs.png")
-                set_(get(e, "bounds"), "bounds", "0 0 4 4")
+        for e in keep:   # 0.46.1: the frame and an invisible knob over the whole strip (a drag on it scrolls too)
+            set_(get(e, "bounds"), "bounds", "0 0 %d %d" % (SBW, SRH * SROWS))
+            if get(get(e, "componentData"), "name") == "knob":
+                set_(get(get(e, "componentData"), "data"), "filmStrip", "tk_none_fs.png")
         set_(v, "componentsData", keep)
         defs.append(kl)
     if not any(get(d, "key") == "knobSim" for d in defs):

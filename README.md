@@ -3,7 +3,7 @@
 16-pad drum sampler for the Akai MPC standalone (made on an MPC Live III), by transistor2441. VST2 built with the
 MPC Plugin Builder SDK 1.2.
 
-**Status: prototype 0.46** (December 2026). It plays and is tested on the MPC every version; see the history below
+**Status: prototype 0.46.1** (December 2026). It plays and is tested on the MPC every version; see the history below
 and `docs/WISHLIST.md` for what is waiting for a test on the machine.
 
 ## What it does
@@ -66,6 +66,14 @@ g++ -std=c++17 -O2 -Isrc tools/genkits.cpp -o genkits && ./genkits <Content fold
 - A soft clipper keeps the output below 0 dBFS; it is a safety net, not a limiter.
 
 # History
+
+## 0.46.1
+- **SIMILAR, the data wheel** (again): a control takes the wheel's focus when it is touched, and the list's focus frame
+  lay under the touch surface, so it never got it. A **scroll strip** (arrows, WHEEL) now sits at the right edge of the
+  list: touch it and the wheel scrolls the list; a drag on it scrolls too. The small Sim Browse knob takes the focus
+  again as well.
+- Pad banks measured on the MPC Live III (plugin track): each bank is one octave above the previous one (A pad 1 =
+  C-2, B = C-1, C = C0, D = C1), so neighbouring banks share 4 notes (A 13-16 = B 1-4). Banks A, C, E, G never overlap.
 
 ## 0.46
 - **LFO Polarity and Offset** (per LFO and pad, on the LFO pages and in kits): **Polarity** Bipolar (the wave around the

@@ -12488,7 +12488,7 @@
                   "showWhenDataModelInvalid": "Show",
                   "whenVisible": "WhenFocussed",
                   "boundsType": "Absolute",
-                  "bounds": "0 0 796 368"
+                  "bounds": "0 0 72 368"
                 }
               },
               {
@@ -12516,7 +12516,7 @@
                   "showWhenDataModelInvalid": "Show",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "0 0 4 4"
+                  "bounds": "0 0 72 368"
                 }
               }
             ]
@@ -71411,35 +71411,6 @@
               "version": 2,
               "componentData": {
                 "version": 1,
-                "name": "Sim List",
-                "type": "knobList",
-                "data": {
-                  "version": 1,
-                  "handleName": "Data"
-                }
-              },
-              "handle remapping": {
-                "version": 1,
-                "map": [
-                  {
-                    "key": "Data",
-                    "value": "Parameter 2963"
-                  }
-                ]
-              },
-              "bounds": {
-                "version": 1,
-                "acceptsHWFocus": "Yes",
-                "showWhenDataModelInvalid": "Show",
-                "whenVisible": "Always",
-                "boundsType": "Absolute",
-                "bounds": "16 44 796 368"
-              }
-            },
-            {
-              "version": 2,
-              "componentData": {
-                "version": 1,
                 "name": "sim sel",
                 "type": "XYPad",
                 "data": {
@@ -71459,7 +71430,7 @@
                 "showWhenDataModelInvalid": "Show",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "16 45 796 366"
+                "bounds": "16 45 724 366"
               }
             },
             {
@@ -71730,7 +71701,7 @@
                 "showWhenDataModelInvalid": "Show",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "24 44 784 46"
+                "bounds": "24 44 712 46"
               }
             },
             {
@@ -71767,7 +71738,7 @@
                 "showWhenDataModelInvalid": "Show",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "24 90 784 46"
+                "bounds": "24 90 712 46"
               }
             },
             {
@@ -71804,7 +71775,7 @@
                 "showWhenDataModelInvalid": "Show",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "24 136 784 46"
+                "bounds": "24 136 712 46"
               }
             },
             {
@@ -71841,7 +71812,7 @@
                 "showWhenDataModelInvalid": "Show",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "24 182 784 46"
+                "bounds": "24 182 712 46"
               }
             },
             {
@@ -71878,7 +71849,7 @@
                 "showWhenDataModelInvalid": "Show",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "24 228 784 46"
+                "bounds": "24 228 712 46"
               }
             },
             {
@@ -71915,7 +71886,7 @@
                 "showWhenDataModelInvalid": "Show",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "24 274 784 46"
+                "bounds": "24 274 712 46"
               }
             },
             {
@@ -71952,7 +71923,7 @@
                 "showWhenDataModelInvalid": "Show",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "24 320 784 46"
+                "bounds": "24 320 712 46"
               }
             },
             {
@@ -71989,7 +71960,7 @@
                 "showWhenDataModelInvalid": "Show",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "24 366 784 46"
+                "bounds": "24 366 712 46"
               }
             },
             {
@@ -72015,7 +71986,7 @@
                 "showWhenDataModelInvalid": "Show",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "16 44 796 368"
+                "bounds": "16 44 724 368"
               }
             },
             {
@@ -72214,7 +72185,7 @@
               },
               "bounds": {
                 "version": 1,
-                "acceptsHWFocus": "No",
+                "acceptsHWFocus": "Yes",
                 "showWhenDataModelInvalid": "Hide",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
@@ -72862,6 +72833,61 @@
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
                 "bounds": "1180 2 90 30"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "sim bar",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "Regular",
+                  "colour": "0",
+                  "image": "tk_simbar.png"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "740 44 72 368"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "Sim List",
+                "type": "knobList",
+                "data": {
+                  "version": 1,
+                  "handleName": "Data"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": [
+                  {
+                    "key": "Data",
+                    "value": "Parameter 2963"
+                  }
+                ]
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "Yes",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "740 44 72 368"
               }
             }
           ]
