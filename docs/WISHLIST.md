@@ -16,6 +16,7 @@ Efforts : **S** = 1 version, **M** = 2 à 3, **L** = 4 à 6, **XL** = plus de 6.
 | 0.32 | MIXER ; Drive Pre / Post ; courbes réelles du filtre et de l'EQ ; kits dans le navigateur ; renommage des kits et des banques |
 | 0.33 | SRR / BR ; 5 caractères de drive ; delay, reverb et chorus en envoi ; time-stretch (onglet STRETCH) ; boutons avec texte ; MIXER revu |
 | 0.34 | Envois vers les returns de la MPC (par bus) ; sorties des effets sur bus ; delay / chorus vers la reverb ; pages DELAY, REVERB, CHORUS avec images ; durée en mesures sur STRETCH |
+| 0.47 | Banques de pads : A joue, C / E / G agissent selon la page (GEN, MUTE, MIXER, KITS, SIMILAR, copier / coller) ; Sel Notes devient Bank Keys |
 | 0.46.1 | Molette de SIMILAR : bande de défilement à droite de la liste (la toucher donne le focus) |
 | 0.46 | LFO Polarity / Offset ; GEN : SIMILAR et Gen Scope (Sample Only / + Settings) ; Duck sur EDIT ; molette de SIMILAR ; types vocal, chord, pad, lead, keys, drum loop, music loop ; dernière note reçue (page MIDI) |
 | 0.45 | SIMILAR (molette, durée, temps d'analyse, types voice, rim, shaker, crash, ride, 808, riser, impact, texture), SAME KIT, choix du pad en lecture, MIXER agrandi |
@@ -68,11 +69,7 @@ Efforts : **S** = 1 version, **M** = 2 à 3, **L** = 4 à 6, **XL** = plus de 6.
 8. **Passe cosmétique** (M) : une identité visuelle cohérente sur toutes les pages (couleurs, typographie, alignements,
    tailles, images d'effets), lisibilité des textes, revue des pages MIX (LEVEL, PITCH, PAN, GAIN) devenues en partie
    doublons du MIXER.
-9. **Banques de pads par page** (M, à valider) : mesure du 20/12 : chaque banque monte d'une octave (A pad 1 = C-2,
-   B = C-1, C = C0, D = C1), les banques voisines partagent 4 notes. Utilisables sans ambiguïté : A, C, E, G. Proposition :
-   A joue ; C, E, G agissent selon la page (GEN : Keep / Change, refaire ce pad, Similar pour ce pad ; MUTE et MIXER :
-   mute, solo, mute tant qu'on appuie ; SIMILAR : référence, suivant, précédent ; pages d'un pad : choisir sans jouer,
-   copier, coller ; KITS : charger le kit 1..16). Autre voie : une table de notes à 16 par banque dans Pad Perform.
+9. **Banques de pads par page** : fait en 0.47 (A, C, E, G).
 10. **KITS et GEN** (S) : rapprocher les deux pages (SAVE KIT et nom du kit sur GEN), plutôt qu'une fusion complète.
 11. **Maschine+** (L, exploratoire) : l'OS 2.4 charge des VST2 / VST3 Linux x86-64 tiers depuis la carte SD ; un build
    x86-64 de MPCtakt existe déjà (tests), mais l'interface MPC (TUI, écran tactile) n'y servirait pas.

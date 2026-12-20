@@ -69958,7 +69958,7 @@
               "version": 2,
               "componentData": {
                 "version": 1,
-                "name": "probe o",
+                "name": "probe k",
                 "type": "Label",
                 "data": {
                   "version": 1,
@@ -69975,7 +69975,7 @@
                     "case": "Original"
                   },
                   "type": "Value",
-                  "handleName": "Parameter 2673"
+                  "handleName": "Parameter 3102"
                 }
               },
               "handle remapping": {
@@ -70777,7 +70777,7 @@
                   },
                   "type": "Text",
                   "handleName": "Data",
-                  "text": "Pads: Change / Keep."
+                  "text": "Bank C: Keep. E: new. G: similar."
                 }
               },
               "handle remapping": {
@@ -72802,7 +72802,7 @@
               "version": 2,
               "componentData": {
                 "version": 1,
-                "name": "probe o",
+                "name": "probe k",
                 "type": "Label",
                 "data": {
                   "version": 1,
@@ -72819,7 +72819,7 @@
                     "case": "Original"
                   },
                   "type": "Value",
-                  "handleName": "Parameter 2673"
+                  "handleName": "Parameter 3103"
                 }
               },
               "handle remapping": {
@@ -89179,7 +89179,7 @@
                   },
                   "type": "Text",
                   "handleName": "Data",
-                  "text": "Stopped: tap = mute, hold = solo"
+                  "text": "Bank C mute, E solo, G mute while held"
                 }
               },
               "handle remapping": {
@@ -92569,7 +92569,7 @@
               "version": 2,
               "componentData": {
                 "version": 1,
-                "name": "Sel Notes",
+                "name": "Bank Keys",
                 "type": "knobUniMenu L26",
                 "data": {
                   "version": 1,

@@ -3,7 +3,7 @@
 16-pad drum sampler for the Akai MPC standalone (made on an MPC Live III), by transistor2441. VST2 built with the
 MPC Plugin Builder SDK 1.2.
 
-**Status: prototype 0.46.1** (December 2026). It plays and is tested on the MPC every version; see the history below
+**Status: prototype 0.47** (December 2026). It plays and is tested on the MPC every version; see the history below
 and `docs/WISHLIST.md` for what is waiting for a test on the machine.
 
 ## What it does
@@ -66,6 +66,18 @@ g++ -std=c++17 -O2 -Isrc tools/genkits.cpp -o genkits && ./genkits <Content fold
 - A soft clipper keeps the output below 0 dBFS; it is a safety net, not a limiter.
 
 # History
+
+## 0.47
+- **Pad banks.** On a plugin track each MPC bank is one octave above the previous one, so only A, C, E and G never
+  share notes. **Bank A always plays** (GEN and MUTE no longer take bank A while stopped). **C, E, G** act on the page
+  shown, silently, transport stopped or running (notes of a sequence on these banks act too: programmed mutes):
+  - GEN: C = Keep / Change, E = a new sound for this pad (even on Keep; Gen Scope applies), G = a near sound from the library.
+  - MUTE and MIXER: C = mute, E = solo, G = muted while held.
+  - KITS: C, E, G load kits 1-16, 17-32, 33-48 of the current Kit Bank (an empty slot is skipped).
+  - SIMILAR: C = this pad (its neighbours in the list), E = next near sound on this pad, G = previous.
+  - Every other page: C = select the pad without playing it (as Sel Notes did), E = copy the pad's settings, G =
+    paste them on this pad (the sample stays).
+- **Sel Notes** is now **Bank Keys** (MIDI page): Off = banks C, E, G ignored.
 
 ## 0.46.1
 - **SIMILAR, the data wheel** (again): a control takes the wheel's focus when it is touched, and the list's focus frame

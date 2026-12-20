@@ -46,7 +46,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 3102, "3102 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 3104, "3104 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -217,8 +217,8 @@ int main()
       CHECK(cur() == 12, "playing: a pad note at offset 0 selects (cur %d)", cur());
       CHECK((int)std::lround(r.p.get(r.idx("playZero"))) == 1 && (int)std::lround(r.p.get(r.idx("playOther"))) == 1, "offset counters");
       r.run(44100 * 3); r.clear(); r.setP("follow", 2.0f); r.run(2048, { noteOn(24 + 3, 100, 50) }); wait();
-      CHECK(cur() == 4, "Sel Notes: note 27 selects instrument 4 even when Locked (cur %d)", cur());
-      CHECK(r.peak(0, r.L.size()) == 0.0f, "Sel Notes are silent");
+      CHECK(cur() == 4, "Bank C: note 27 selects instrument 4 even when Locked (cur %d)", cur());
+      CHECK(r.peak(0, r.L.size()) == 0.0f, "Bank C is silent");
       { mpc::MidiEvent a; a.sampleOffset = 3; a.data[0] = 0xA0; a.data[1] = 6; a.data[2] = 50; a.size = 3;
         r.setP("follow", 3.0f); r.run(128, { a }); wait();
         CHECK(cur() == 4, "pressure is ignored until pads were seen to send it while stopped (cur %d)", cur());
@@ -1059,30 +1059,45 @@ int main()
                 CHECK(p0.find("/Gen/") != std::string::npos && dir1 != dir0 && gi.find("15 new") != std::string::npos && r.p.sampleFileForTest(0) == p0, "0.41: New Kit keeps pad 1 (Keep): '%s', pad 2 %s -> %s", gi.c_str(), dir0.c_str(), dir1.c_str());
                 r.setP("genk01", 0.0f);
             }
-            {   // 0.41: page GEN takes the pads (Change / Keep); page MUTE: tap = mute, hold = solo
+            {   // 0.47: pad banks. A always plays; C, E, G (Base+24, +48, +72) act on the page shown, silently
                 { std::vector<mpc::MidiEvent> offs; for (int k = 0; k < 16; ++k) offs.push_back(noteOff(k)); r.run(64, offs); r.run(44100 * 4); }
-                std::string o; r.p.formatValue(r.idx("probeg"), 0.0f, o); std::this_thread::sleep_for(std::chrono::milliseconds(150));
-                r.clear(); r.run(4410, { noteOn(2, 120) });
-                const bool silent = r.peak(0, 4410) < 1e-4; std::this_thread::sleep_for(std::chrono::milliseconds(150));
+                auto ms = [](int n) { std::this_thread::sleep_for(std::chrono::milliseconds(n)); };
+                std::string o; r.p.formatValue(r.idx("probeg"), 0.0f, o); ms(150);
+                r.clear(); r.run(4410, { noteOn(2, 120) }); const bool aPlays = r.peak(0, 4410) > 1e-3; r.run(64, { noteOff(2) }); r.run(44100 * 2);
+                r.p.formatValue(r.idx("probeg"), 0.0f, o); ms(100);
+                r.clear(); r.run(4410, { noteOn(24 + 2, 120) }); r.run(64, { noteOff(24 + 2) }); const bool cSilent = r.peak(0, 4410) < 1e-4; ms(150);
                 const bool kept = r.p.get(r.idx("genk03")) >= 0.5f;
-                r.p.formatValue(r.idx("probemu"), 0.0f, o); std::this_thread::sleep_for(std::chrono::milliseconds(150));
-                r.clear(); r.run(2205, { noteOn(4, 120) }); r.run(2205, { noteOff(4) }); std::this_thread::sleep_for(std::chrono::milliseconds(150));
-                const bool muted = r.p.get(r.idx("mute05")) >= 0.5f;
-                r.p.formatValue(r.idx("probemu"), 0.0f, o);
-                r.clear(); r.run(2205, { noteOn(5, 120) }); r.run(22050); r.run(2205, { noteOff(5) }); std::this_thread::sleep_for(std::chrono::milliseconds(150));
-                const bool solo = r.p.get(r.idx("solo06")) >= 0.5f && r.p.get(r.idx("mute06")) < 0.5f;
-                r.setP("mute05", 0.0f); r.setP("solo06", 0.0f);
-                { std::vector<mpc::MidiEvent> offs; for (int k = 0; k < 16; ++k) offs.push_back(noteOff(k)); r.run(64, offs); r.run(44100 * 3); }
-                {   // 0.42: transport running: the notes play and the mutes stay as they are (sequencer notes)
-                    r.p.formatValue(r.idx("probemu"), 0.0f, o); std::this_thread::sleep_for(std::chrono::milliseconds(150));
-                    r.playing = true; r.clear(); r.run(4410, { noteOn(6, 120, 37) }); r.run(2205, { noteOff(6, 11) });
-                    const bool playsWhileRunning = r.peak(0, 4410) > 1e-3; r.playing = false; std::this_thread::sleep_for(std::chrono::milliseconds(150));
-                    CHECK(playsWhileRunning && r.p.get(r.idx("mute07")) < 0.5f, "0.42: MUTE page, transport running: the note plays, no mute toggled");
-                }
-                r.p.formatValue(r.idx("probeo"), 0.0f, o); std::this_thread::sleep_for(std::chrono::milliseconds(150));
-                r.clear(); r.run(4410, { noteOn(0, 120) }); const bool plays = r.peak(0, 4410) > 1e-3;
-                CHECK(silent && kept && muted && solo && plays, "0.41: GEN pad -> Keep %d (silent %d); MUTE tap -> mute %d, hold -> solo %d; other page plays %d", kept, silent, muted, solo, plays);
-                r.setP("genk03", 0.0f); r.setP("mute05", 0.0f); r.setP("solo06", 0.0f);
+                CHECK(aPlays && cSilent && kept, "0.47: GEN: bank A plays (%d), bank C toggles Keep (%d), silent (%d)", aPlays, kept, cSilent);
+                r.setP("genk03", 0.0f);
+                r.p.formatValue(r.idx("probemu"), 0.0f, o); ms(150);
+                r.playing = true;   // the banks act while the transport runs too (notes of the sequence on C, E, G = programmed mutes)
+                r.run(256, { noteOn(24 + 4, 120, 17) }); r.run(256, { noteOff(24 + 4, 3) });
+                r.run(256, { noteOn(48 + 5, 120, 0) }); r.run(256, { noteOff(48 + 5, 0) }); ms(150);
+                const bool muted = r.p.get(r.idx("mute05")) >= 0.5f, solo = r.p.get(r.idx("solo06")) >= 0.5f;
+                r.playing = false; r.setP("mute05", 0.0f); r.setP("solo06", 0.0f); ms(50);
+                r.p.formatValue(r.idx("probemu"), 0.0f, o); ms(150);
+                r.run(64, { noteOn(72 + 6, 120) }); r.run(4410); r.clear(); r.run(4410, { noteOn(6, 120) }); const double held = r.peak(0, 4410);
+                r.run(64, { noteOff(72 + 6) }); r.run(64, { noteOff(6) }); r.run(44100 * 2); r.clear(); r.run(4410, { noteOn(6, 120) }); const double freed = r.peak(0, 4410);
+                CHECK(muted && solo && held < 1e-4 && freed > 1e-3, "0.47: MUTE: C mutes (%d), E solos (%d) while playing; G mutes while held (%.5f, then %.4f)", muted, solo, held, freed);
+                r.run(64, { noteOff(6) }); r.run(44100 * 2);
+                r.p.formatValue(r.idx("probeo"), 0.0f, o); ms(150);
+                const std::string s2 = r.p.sampleFileForTest(1);
+                r.setP("lvl01", 0.33f); r.setP("lvl02", 0.8f); ms(50);
+                r.clear(); r.run(256, { noteOn(48 + 0, 100) }); r.run(64, { noteOff(48 + 0) }); ms(150);
+                r.run(256, { noteOn(72 + 1, 100) }); r.run(64, { noteOff(72 + 1) }); ms(200);
+                r.run(256, { noteOn(24 + 7, 100) }); r.run(64, { noteOff(24 + 7) }); ms(150);
+                CHECK(std::fabs(r.p.get(r.idx("lvl02")) - 0.33f) < 0.01f && r.p.sampleFileForTest(1) == s2 && (int)std::lround(r.p.get(r.idx("curInst"))) == 8 && r.peak(0, r.L.size()) < 1e-4,
+                      "0.47: other pages: E copies pad 1, G pastes on pad 2 (level %.2f, sample kept), C selects pad 8 silently", r.p.get(r.idx("lvl02")));
+                r.setP("lvl01", 0.8f); r.setP("lvl02", 0.8f);
+                r.p.formatValue(r.idx("probek"), 0.0f, o); ms(150);
+                r.setP("autoLoad", 0.0f); r.p.saveKit(9, 19); r.setP("kitBank", 9.0f); r.setP("kitProg", 5.0f); ms(600);
+                r.run(256, { noteOn(48 + 3, 100) }); r.run(64, { noteOff(48 + 3) }); ms(400);
+                const int pEmpty = (int)std::lround(r.p.get(r.idx("kitProg")));
+                r.run(256, { noteOn(48 + 2, 100) }); r.run(64, { noteOff(48 + 2) }); ms(400);
+                CHECK(pEmpty == 5 && (int)std::lround(r.p.get(r.idx("kitProg"))) == 19 && !r.p.sampleFileForTest(0).empty(),
+                      "0.47: KITS: bank E pad 4 (empty kit 20) does nothing (prog %d), pad 3 loads kit 19 (prog %d)", pEmpty, (int)std::lround(r.p.get(r.idx("kitProg"))));
+                r.setP("kitBank", 0.0f); r.setP("kitProg", 1.0f); ms(600); r.setP("autoLoad", 1.0f);
+                r.p.formatValue(r.idx("probeo"), 0.0f, o); ms(150);
             }
             {   // 0.43: BEAT removed; a 0.42 project (BEAT lines "BT01" after the learnt CCs) still loads
                 std::vector<uint8_t> blob; r.p.saveExtraState(blob);

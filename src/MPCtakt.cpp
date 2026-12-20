@@ -346,7 +346,9 @@ constexpr int kLfoOfs0 = kLfoPol0 + 3 * 16;
 constexpr int kELfoPol0 = kLfoOfs0 + 3 * 16;                       // 3 mirrors
 constexpr int kELfoOfs0 = kELfoPol0 + 3;                           // 3 mirrors
 constexpr int kEDuck = kELfoOfs0 + 3;                              // mirror of Duck NN
-constexpr int kNumParams = kEDuck + 1;
+// 0.47: page probes of KITS and SIMILAR (the pad banks C, E, G act on the page shown)
+constexpr int kProbeK = kEDuck + 1, kProbeSi = kEDuck + 2;
+constexpr int kNumParams = kProbeSi + 1;
 const char* const kLfoRateNames[] = { "8 bars", "4 bars", "2 bars", "1 bar", "1/2D", "1/2", "1/2T", "1/4D", "1/4", "1/4T",
                                       "1/8D", "1/8", "1/8T", "1/16D", "1/16", "1/16T", "1/32", "1/32T", "1/64" };
 const double kLfoRateBars[] = { 8, 4, 2, 1, 0.75, 0.5, 1.0 / 3, 0.375, 0.25, 1.0 / 6, 0.1875, 0.125, 1.0 / 12, 0.09375, 0.0625,
@@ -509,7 +511,7 @@ public:
             { mpc::Param q = mpc::intParam("playZero",  "Ofs0 Play", 0, 9999, 0); q.automatable = false; addParam(q); }
             { mpc::Param q = mpc::intParam("playOther", "OfsX Play", 0, 9999, 0); q.automatable = false; addParam(q); }
             { mpc::Param q = mpc::intParam("pressCnt",  "Pressure",  0, 9999, 0); q.automatable = false; addParam(q); }
-            addParam(mpc::choiceParam("selNotes", "Sel Notes", {"Off", "On"}, 1));
+            addParam(mpc::choiceParam("selNotes", "Bank Keys", {"Off", "On"}, 1));   // 0.47: pad banks C, E, G (was Sel Notes: bank C only)
             { mpc::Param q = mpc::intParam("onTick", "On Tick", 0, 9999, 0); q.automatable = false; addParam(q); }
             { mpc::Param q = mpc::choiceParam("lastWhy", "Last Sel", {"-", "Stopped", "Ofs 0", "Pressure", "Sel Note", "Flag", "Always", "Cur Pad", "Release"}, 0); q.automatable = false; addParam(q); }
             addParam(mpc::choiceParam("padRule", "Pad Rule", {"Fast", "Safe"}, 1));
@@ -838,6 +840,8 @@ public:
                 for (int l = 0; l < 3; ++l) { char id[16], nm[20]; std::snprintf(id, sizeof id, "e_l%dpol", l + 1); std::snprintf(nm, sizeof nm, "L%d Polarity", l + 1); addParam(mpc::choiceParam(id, nm, {"Bipolar", "Up", "Down"}, 0)); }
                 for (int l = 0; l < 3; ++l) { char id[16], nm[20]; std::snprintf(id, sizeof id, "e_l%dofs", l + 1); std::snprintf(nm, sizeof nm, "L%d Offset", l + 1); addParam(mpc::floatParam(id, nm, -100.0f, 100.0f, 0.0f, "%", 0)); }
                 addParam(mpc::choiceParam("e_duck", "Duck", {"Off", "A", "B", "A+B"}, 0));
+                shown(mpc::intParam("probek", "Probe K", 0, 100000, 0));    // 0.47
+                shown(mpc::intParam("probesi", "Probe Si", 0, 100000, 0));
             }
             for (bool& a : touchArmed_) a = true;
             for (auto& m : ccMap_) m.store(kNoParam);
@@ -1031,15 +1035,16 @@ public:
         if (index == kGenInfo) { std::lock_guard<std::mutex> l(kitMx_); out = genInfo_.empty() ? std::string("New Kit, Generate or Similar") : genInfo_; return true; }
         if (index == kXInfo) { std::lock_guard<std::mutex> l(kitMx_); out = xInfo_; return true; }
         if (index == kMidiOutState) { std::lock_guard<std::mutex> l(kitMx_); out = midiOutShown_.empty() ? std::string("off") : midiOutShown_; return true; }
-        if (index == kProbeG || index == kProbeMu)   // 0.41: GEN / MUTE shown: the pads act on the page (see padMode_)
+        if (index == kProbeG || index == kProbeMu || index == kProbeK || index == kProbeSi)   // 0.41: GEN / MUTE shown (0.47: + KITS, SIMILAR): banks C, E, G act on the page (see padMode_)
         {
-            page_.store(index == kProbeG ? pgGen : pgMute, std::memory_order_release);
+            page_.store(index == kProbeG ? pgGen : index == kProbeMu ? pgMute : index == kProbeK ? pgKits : pgSim, std::memory_order_release);
             probeFetchMs_.store(nowMs(), std::memory_order_release);
             out = " "; return true;
         }
         if (index == kProbeO || index == kProbeM)   // 0.32: which page is shown (the MPC asks these texts when a page opens)
         {
             page_.store(index == kProbeM ? pgMixer : pgOther, std::memory_order_release);
+            if (index == kProbeM) probeFetchMs_.store(nowMs(), std::memory_order_release);   // 0.47: MIXER: banks C, E, G mute / solo
             if (index == kProbeM) fxPageOpened_.store(true, std::memory_order_release);
             out = " "; return true;
         }
@@ -1290,7 +1295,7 @@ public:
             const int m = std::min(n, kMaxBlock);
             for (int k = 0; k < kInst; ++k)
             {
-                const bool on = get(xidx(xMute, k)) < 0.5f && (!anySolo || get(xidx(xSolo, k)) >= 0.5f);
+                const bool on = get(xidx(xMute, k)) < 0.5f && (!anySolo || get(xidx(xSolo, k)) >= 0.5f) && !(momMute_ & (1u << k));   // 0.47: + held mute
                 const float pan = std::min(std::max(get(xidx(xPan, k)), -1.0f), 1.0f);
                 const float tl = (on ? 1.0f : 0.0f) * std::min(1.0f, 1.0f - pan), tr = (on ? 1.0f : 0.0f) * std::min(1.0f, 1.0f + pan);
                 float gl = instL_[k], gr = instR_[k];
@@ -2297,9 +2302,11 @@ private:
             }
         }
         const int pk = pendingKit_.exchange(-1, std::memory_order_acq_rel);
+        if (pk >= 0 && (pk & (1 << 20)) && tk::findKitFile(bankDir((pk >> 8) & 0xFFF), pk & 0xFF).empty())
+        { lastSel_ = (bank << 8) | prog; return; }   // 0.47: a bank key on KITS over an empty slot does nothing (a Program Change empties the kit)
         if (pk >= 0)
         {
-            const int b = pk >> 8, p = pk & 0xFF;
+            const int b = (pk >> 8) & 0xFFF, p = pk & 0xFF;
             set(kKitBank, (float)b); set(kKitProg, (float)p);
             if (notifying()) { notifyHostParameterChanged(kKitBank); notifyHostParameterChanged(kKitProg); }
             if (b != kitNamesBank_) refreshKitNames(b);
@@ -3904,20 +3911,9 @@ private:
             {   // Pad Load (0.21): this hit loads the selected file into the pad (silent); the next hits play it
                 padLoadHit_.store(k, std::memory_order_release); pendingPad_.store(k | bits, std::memory_order_release);
             }
-            else if (k >= 0 && k < kInst && padMode_.load(std::memory_order_acquire) != 0 && !playing)
-            {   // 0.41: page GEN: the pad toggles Change / Keep; page MUTE: the press is timed (short = mute, long = solo), silent.
-                // 0.42: only with the transport stopped: while it runs, the sequencer's notes cannot be told from pad hits
-                // reliably (0.41 toggled mutes on its own with notes in the step sequencer), so every note plays.
-                const int pmd = padMode_.load(std::memory_order_relaxed);
-                if (pmd == 1) genToggle_.fetch_xor(1u << k, std::memory_order_acq_rel);
-                else { mutePressAt_[k] = samplesDone_ + (uint64_t)e.sampleOffset; mutePressed_ |= 1u << k; }
-            }
-            else if (k >= 0 && k < kInst) { trigger(k, e.velocity()); pendingPad_.store(k | bits, std::memory_order_release); }
-            else if (k >= 24 && k < 24 + kInst && get(kSelNotes) >= 0.5f)
-            {
-                if (get(kPadLoad) >= 0.5f && padLoadArmed_.exchange(false)) padLoadHit_.store(k - 24, std::memory_order_release);
-                pendingPad_.store((k - 24) | kLiveBit | kSelBit | (kWhySel << 12), std::memory_order_release);   // select only, silent
-            }
+            else if (k >= 0 && k < kInst) { trigger(k, e.velocity()); pendingPad_.store(k | bits, std::memory_order_release); }   // bank A always plays (0.47)
+            else if (const int bk = bankKey(k); bk >= 0 && get(kSelNotes) >= 0.5f)
+                bankAction(bk >> 4, bk & 15);   // 0.47: banks C, E, G: silent, by page
         }
         else if (e.isController())
         {
@@ -3958,12 +3954,9 @@ private:
         else if (e.isNoteOff())
         {
             const int k = e.note() - base_;
-            if (k >= 0 && k < kInst && (mutePressed_ & (1u << k)))
-            {   // 0.41: page MUTE: released after 400 ms or more = solo, before = mute
-                mutePressed_ &= ~(1u << k);
-                const double held = (double)(samplesDone_ + (uint64_t)e.sampleOffset - mutePressAt_[k]) / std::max(8000.0, blockSr_);
-                (held >= 0.4 ? soloToggle_ : muteToggle_).fetch_xor(1u << k, std::memory_order_acq_rel);
-                return;
+            if (const int bk = bankKey(k); bk >= 0 && (bk >> 4) == 2 && (momMute_ & (1u << (bk & 15))))
+            {   // 0.47: MUTE / MIXER, bank G: the pad is muted while held
+                momMute_ &= ~(1u << (bk & 15)); return;
             }
             if (playing_.load(std::memory_order_relaxed)) { if (e.sampleOffset == 0) ++offZero_; else ++offOther_; }
             // A pad released by hand: its note-off also arrives at the start of a block. A note-off at another offset
@@ -4348,6 +4341,75 @@ private:
     // 0.39: kit generator (worker). New Kit: the 16 pads get the style's types and new sounds; Generate: the pads whose
     // Gen type is not Keep get new sounds. The sounds are written as WAV files in <samples>/Gen/<style> <date>/ and loaded
     // like any sample (the kit can then be saved).
+    // 0.47: pad banks. On a plugin track each MPC bank is one octave above the previous one (A pad 1 = Base, B = +12,
+    // C = +24, D = +36 ...), so neighbouring banks share 4 notes; A, C, E, G never overlap. A plays; C, E, G (Base+24,
+    // +48, +72) act on the page shown, silently. Returns (bank 0 = C, 1 = E, 2 = G) * 16 + pad, or -1.
+    static int bankKey(int k)
+    {
+        for (int b = 0; b < 3; ++b) if (k >= 24 * (b + 1) && k < 24 * (b + 1) + kInst) return b * 16 + (k - 24 * (b + 1));
+        return -1;
+    }
+    void bankAction(int bank, int pad)   // audio thread: only flags; the worker acts
+    {
+        const uint32_t bit = 1u << pad;
+        const int pmd = padMode_.load(std::memory_order_acquire);
+        auto select = [&] {
+            if (get(kPadLoad) >= 0.5f && padLoadArmed_.exchange(false)) padLoadHit_.store(pad, std::memory_order_release);
+            pendingPad_.store(pad | kLiveBit | kSelBit | (kWhySel << 12), std::memory_order_release);   // select only, silent
+        };
+        switch (pmd)
+        {
+        case 1:   // GEN: Keep / Change, new sound for this pad, a near sound from the library
+            if (bank == 0) genToggle_.fetch_xor(bit, std::memory_order_acq_rel);
+            else (bank == 1 ? bankRegen_ : bankSimilar_).fetch_or(bit, std::memory_order_acq_rel);
+            break;
+        case 2:   // MUTE, MIXER: mute, solo, mute while held
+            if (bank == 0) muteToggle_.fetch_xor(bit, std::memory_order_acq_rel);
+            else if (bank == 1) soloToggle_.fetch_xor(bit, std::memory_order_acq_rel);
+            else momMute_ |= bit;
+            break;
+        case 3:   // KITS: load kit 1..16 (C), 17..32 (E), 33..48 (G) of the bank
+        {
+            const int b = std::min(std::max((int)std::lround(get(kKitBank)), 0), 127);
+            pendingKit_.store((1 << 20) | (b << 8) | (bank * 16 + pad + 1), std::memory_order_release);   // bit 20: an empty slot is skipped
+            break;
+        }
+        case 4:   // SIMILAR: this pad (its neighbours in the list), next, previous
+            if (bank == 0) select();
+            else (bank == 1 ? bankSimNext_ : bankSimPrev_).fetch_or(bit, std::memory_order_acq_rel);
+            break;
+        default:  // the other pages: select the pad without playing it, copy its settings, paste them
+            if (bank == 0) select();
+            else if (bank == 1) bankCopy_.store(pad, std::memory_order_release);
+            else bankPaste_.fetch_or(bit, std::memory_order_acq_rel);
+            break;
+        }
+    }
+    // 0.47: copy / paste of a pad's settings (everything a kit keeps for the pad, but its sample)
+    void bankCopyPaste()
+    {
+        int nk = 0; const KitKey* keys = kitKeys(nk);
+        const int c = bankCopy_.exchange(-1, std::memory_order_acq_rel);
+        if (c >= 0 && c < kInst)
+        {
+            padClip_.assign((size_t)nk, 0.0f);
+            for (int q = 0; q < nk; ++q) padClip_[(size_t)q] = get(keys[q].index(c));
+            padClipFrom_ = c;
+        }
+        const uint32_t pm = bankPaste_.exchange(0, std::memory_order_acq_rel);
+        if (!pm) return;
+        if (padClip_.size() != (size_t)nk) return;   // nothing copied yet
+        for (int k = 0; k < kInst; ++k)
+        {
+            if (!(pm & (1u << k))) continue;
+            for (int q = 0; q < nk; ++q)
+            {
+                const int idx = keys[q].index(k);
+                if (idx == pidx(pSample, k)) continue;   // the sample stays
+                set(idx, padClip_[(size_t)q]); notifyHostParameterChanged(idx);
+            }
+        }
+    }
     void updatePadMode()
     {   // 0.41: GEN / MUTE take the pads while their page is shown. The MPC asks a page's texts when it opens and when
         // they are notified while it shows: the probe is notified every 400 ms and the page counts as shown while the
@@ -4355,10 +4417,12 @@ private:
         const int pg = page_.load(std::memory_order_acquire);
         const int64_t t = nowMs();
         int mode = 0;
-        if (pg == pgGen || pg == pgMute)
+        if (pg == pgGen || pg == pgMute || pg == pgMixer || pg == pgKits || pg == pgSim)   // 0.47: + MIXER, KITS, SIMILAR
         {
-            if (t - padProbeAskMs_ >= 400) { padProbeAskMs_ = t; queueNotify(pg == pgGen ? kProbeG : kProbeMu); }
-            if (t - probeFetchMs_.load(std::memory_order_acquire) < 1500) mode = pg == pgGen ? 1 : 2;
+            if (t - padProbeAskMs_ >= 400)
+            { padProbeAskMs_ = t; queueNotify(pg == pgGen ? kProbeG : pg == pgMute ? kProbeMu : pg == pgMixer ? kProbeM : pg == pgKits ? kProbeK : kProbeSi); }
+            if (t - probeFetchMs_.load(std::memory_order_acquire) < 1500)
+                mode = pg == pgGen ? 1 : (pg == pgMute || pg == pgMixer) ? 2 : pg == pgKits ? 3 : 4;
         }
         padMode_.store(mode, std::memory_order_release);
         const uint32_t gt = genToggle_.exchange(0, std::memory_order_acq_rel), mt = muteToggle_.exchange(0, std::memory_order_acq_rel),
@@ -4889,10 +4953,16 @@ private:
     bool dropMade_ = false;
     void updateGen(std::chrono::steady_clock::time_point now)
     {
-        (void)now;
         updatePadMode();
         if (!stateLoaded_.load(std::memory_order_acquire)) updateDrop(now);
         if (stateLoaded_.load(std::memory_order_acquire)) return;
+        // 0.47: pad banks E / G on GEN (a new sound, a near sound for that pad), on SIMILAR (next / previous), copy / paste
+        bankCopyPaste();
+        if (const uint32_t rg = bankRegen_.exchange(0, std::memory_order_acq_rel)) genRun(false, get(kKitScope) >= 0.5f ? 2 : 0, rg);
+        if (const uint32_t sm = bankSimilar_.exchange(0, std::memory_order_acq_rel) | bankSimNext_.exchange(0, std::memory_order_acq_rel))
+            for (int k = 0; k < kInst; ++k) if (sm & (1u << k)) simStep(k, +1, now);
+        if (const uint32_t sp = bankSimPrev_.exchange(0, std::memory_order_acq_rel))
+            for (int k = 0; k < kInst; ++k) if (sp & (1u << k)) simStep(k, -1, now);
         const bool fresh = took(psGenNew);
         const bool go = took(psGenGo);
         if (!fresh && !go) return;
@@ -4903,8 +4973,9 @@ private:
     // the GEN generator: the pads that are not Keep get a new sound. scope (0.45, Same Kit): 0 = as GEN does it (the
     // sound and how it plays: level, start / end, envelope, mode), 1 = the sound only, 2 = every setting of the pad back
     // to its default, then as 0. Returns the number of pads made.
-    int genRun(bool fresh, int scope)
+    int genRun(bool fresh, int scope, uint32_t only = 0xFFFFu)   // 0.47: only = these pads (bank E on GEN: even on Keep)
     {
+        const bool forced = only != 0xFFFFu;
         const int style = std::min(std::max((int)std::lround(get(kGenStyle)), 0), tk::syn::kNumStyles - 1);
         if (fresh)   // 0.41: pads on Keep are left alone
             for (int k = 0; k < kInst; ++k)
@@ -4922,7 +4993,7 @@ private:
         for (int k = 0; k < kInst; ++k)
         {
             const int type = (int)std::lround(get(kGen0 + k));
-            if (get(kGenKeep0 + k) >= 0.5f || type <= tk::syn::stKeep || type >= tk::syn::kNumTypes) continue;
+            if (!(only & (1u << k)) || (!forced && get(kGenKeep0 + k) >= 0.5f) || type <= tk::syn::stKeep || type >= tk::syn::kNumTypes) continue;
             const tk::syn::Sound snd = tk::syn::render(type, style, seed + (uint32_t)k * 7919u, 44100.0, root, blockTempo_ > 20.0 ? blockTempo_ : 0.0);
             char fn[96]; std::snprintf(fn, sizeof fn, "%02d %s.wav", k + 1, snd.name.c_str());
             const std::string path = dir + "/" + fn;
@@ -5353,7 +5424,7 @@ private:
     bool tsBaseline_ = false; std::chrono::steady_clock::time_point tsGuessUntil_{}, tsTextAt_{};
     std::string tsGuessText_, tsLastText_, tsLastRegion_, xInfo_; int tsSeq_ = 0, xSeq_ = 0;
     enum PageId { pgUnknown = 0, pgOther, pgWave, pgEnv, pgFilter, pgEq, pgLfo1, pgLfo2, pgLfo3, pgMixer, pgDelay, pgReverb, pgChorus,
-                  pgScA, pgScB, pgStretch, pgGen, pgMute };
+                  pgScA, pgScB, pgStretch, pgGen, pgMute, pgKits, pgSim };
     std::atomic<int> page_{pgUnknown};
     std::vector<int> notifyQ_; size_t notifyHead_ = 0; std::vector<char> notifyQueued_;
     std::chrono::steady_clock::time_point fxFlipAt_[2]{}, fxResend_{}, fxLiveAt_{}, fxTextAt_{}, fxCurveAt_{};
@@ -5425,6 +5496,11 @@ private:
     std::atomic<int> padMode_{0};
     std::atomic<int64_t> probeFetchMs_{0};
     std::atomic<uint32_t> genToggle_{0}, muteToggle_{0}, soloToggle_{0};
+    // 0.47: pad banks C, E, G
+    std::atomic<uint32_t> bankRegen_{0}, bankSimilar_{0}, bankSimNext_{0}, bankSimPrev_{0}, bankPaste_{0};
+    std::atomic<int> bankCopy_{-1};
+    uint32_t momMute_ = 0;                 // audio thread: pads muted while their bank G key is held
+    std::vector<float> padClip_; int padClipFrom_ = 0;
     uint64_t mutePressAt_[16] = {};
     uint32_t mutePressed_ = 0;
     uint64_t samplesDone_ = 0;

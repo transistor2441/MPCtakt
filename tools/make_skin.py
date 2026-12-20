@@ -1091,8 +1091,10 @@ def post032(tui, tabs, prm, done):
                 x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, 1280), min(y1, 628)
                 rects.append("%d %d %d %d" % (x0, y0, x1 - x0, y1 - y0))
             set_(t, "qlinkBoundsData", rects)
-        if name not in ("WAVE", "AMP ENV", "STRETCH", "FILTER", "EQ", "LFO 1", "LFO 2", "LFO 3", "MIXER", "DELAY", "REVERB", "CHORUS", "SC A", "SC B", "GEN", "MUTE"):
+        if name not in ("WAVE", "AMP ENV", "STRETCH", "FILTER", "EQ", "LFO 1", "LFO 2", "LFO 3", "MIXER", "DELAY", "REVERB", "CHORUS", "SC A", "SC B", "GEN", "MUTE", "KITS", "SIMILAR"):
             comps.append(P(label("probe o", "Value", prm("Probe O"), rect(1180, 2, 90, 30), 22.0, "00000000")))
+        if name in ("KITS", "SIMILAR"):   # 0.47: their own probes (the pad banks C, E, G act on these pages)
+            comps.append(P(label("probe k", "Value", prm("Probe K" if name == "KITS" else "Probe Si"), rect(1180, 2, 90, 30), 22.0, "00000000")))
 
 
 TINY = {"Focus": "0 0 76 66", "Knob": "15 0 46 46", "Value": "0 46 76 20"}
@@ -1382,7 +1384,7 @@ def post041(tui, tabs, prm, done):
                     set_(get(e, "bounds"), "bounds", rect(GEN_X0 + col * GEN_DX, GEN_Y0 + row * GEN_DY, 172, 66))
             add = [label("probe g", "Value", prm("Probe G"), rect(1180, 596, 90, 30), 22.0, "00000000"),
                    label("gen info", "Value", prm("Gen Info"), rect(23, 420, 500, 40), 24.0, "ff4ce06a"),
-                   text_label("gen help 1", "Pads: Change / Keep.", rect(23, 466, 500, 34), 24.0),
+                   text_label("gen help 1", "Bank C: Keep. E: new. G: similar.", rect(23, 466, 500, 34), 24.0),
                    text_label("gen help 2", "Similar: a near sound from the library.", rect(23, 502, 500, 34), 22.0),
                    text_label("gen help 3", "Then Save Kit (KITS).", rect(23, 538, 500, 34), 22.0)]
             for i, k in enumerate(GEN_PADS):
@@ -1407,7 +1409,7 @@ def post041(tui, tabs, prm, done):
                     add.append(entry("solo %d" % k, "Button", {"version": 2, "onImage": "tk_mx_s_on.png", "offImage": "tk_mx_s.png", "buttonId": 1,
                                                              "numButtonsInGroup": 1, "handleName": prm("Solo %02d" % k), "gestureBehaviour": "Instant"},
                                      rect(x + 238, y + 46, 70, 48)))
-            add.append(text_label("mute help", "Stopped: tap = mute, hold = solo", rect(700, 2, 470, 30), 22.0))
+            add.append(text_label("mute help", "Bank C mute, E solo, G mute while held", rect(700, 2, 470, 30), 22.0))
             set_(t, "qlinkBoundsData", ["%d %d %d %d" % (13, 34 + r * 146, 1258, 118) for r in range(4)])
             comps.extend(P(add))
             done.append("MUTE page")

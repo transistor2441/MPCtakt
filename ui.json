@@ -1741,7 +1741,7 @@
           "overlay": "menu"
         },
         {
-          "param": "Sel Notes",
+          "param": "Bank Keys",
           "widget": "knob",
           "overlay": "menu"
         },
