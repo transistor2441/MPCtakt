@@ -68,7 +68,11 @@
           "widget": "knob",
           "overlay": "menu"
         },
-        "empty"
+        {
+          "param": "Duck",
+          "widget": "knob",
+          "overlay": "menu"
+        }
       ]
     },
     {
@@ -466,6 +470,15 @@
         {
           "param": "Cur Pad",
           "widget": "knob"
+        },
+        {
+          "param": "L1 Polarity",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "L1 Offset",
+          "widget": "knob"
         }
       ]
     },
@@ -516,6 +529,15 @@
         {
           "param": "Cur Pad",
           "widget": "knob"
+        },
+        {
+          "param": "L2 Polarity",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "L2 Offset",
+          "widget": "knob"
         }
       ]
     },
@@ -565,6 +587,15 @@
         },
         {
           "param": "Cur Pad",
+          "widget": "knob"
+        },
+        {
+          "param": "L3 Polarity",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "L3 Offset",
           "widget": "knob"
         }
       ]
@@ -837,18 +868,6 @@
         },
         {
           "param": "Rename Bank",
-          "widget": "switch"
-        },
-        {
-          "param": "Same Kit",
-          "widget": "switch"
-        },
-        {
-          "param": "Same Via",
-          "widget": "switch"
-        },
-        {
-          "param": "Same Scope",
           "widget": "switch"
         }
       ]

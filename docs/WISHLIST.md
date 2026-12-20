@@ -16,6 +16,7 @@ Efforts : **S** = 1 version, **M** = 2 à 3, **L** = 4 à 6, **XL** = plus de 6.
 | 0.32 | MIXER ; Drive Pre / Post ; courbes réelles du filtre et de l'EQ ; kits dans le navigateur ; renommage des kits et des banques |
 | 0.33 | SRR / BR ; 5 caractères de drive ; delay, reverb et chorus en envoi ; time-stretch (onglet STRETCH) ; boutons avec texte ; MIXER revu |
 | 0.34 | Envois vers les returns de la MPC (par bus) ; sorties des effets sur bus ; delay / chorus vers la reverb ; pages DELAY, REVERB, CHORUS avec images ; durée en mesures sur STRETCH |
+| 0.46 | LFO Polarity / Offset ; GEN : SIMILAR et Gen Scope (Sample Only / + Settings) ; Duck sur EDIT ; molette de SIMILAR ; types vocal, chord, pad, lead, keys, drum loop, music loop ; dernière note reçue (page MIDI) |
 | 0.45 | SIMILAR (molette, durée, temps d'analyse, types voice, rim, shaker, crash, ride, 808, riser, impact, texture), SAME KIT, choix du pad en lecture, MIXER agrandi |
 | 0.44.2 | SIMILAR : barre de progression et temps restant ; analyse allégée pour les grosses bibliothèques |
 | 0.44.1 | ADD prend le dossier ouvert avec tous ses sous-dossiers ; Speed du LFO et Dly Time en Sync : une valeur de note par cran |
@@ -66,6 +67,13 @@ Efforts : **S** = 1 version, **M** = 2 à 3, **L** = 4 à 6, **XL** = plus de 6.
 8. **Passe cosmétique** (M) : une identité visuelle cohérente sur toutes les pages (couleurs, typographie, alignements,
    tailles, images d'effets), lisibilité des textes, revue des pages MIX (LEVEL, PITCH, PAN, GAIN) devenues en partie
    doublons du MIXER.
+9. **Banques de pads par page** (M, proposé en 0.46, à valider) : A joue toujours ; B, C, D agissent selon la page
+   (GEN : B Keep / Change, C refait ce pad, D Similar pour ce pad ; MUTE et MIXER : B mute, C solo, D mute tant qu'on
+   appuie ; SIMILAR : B référence, C suivant, D précédent ; pages d'un pad : B choisit sans jouer, C copie, D colle ;
+   KITS : B charge le kit 1..16 de la banque). D'abord relever les notes des banques B, C, D (page MIDI, 0.46).
+10. **KITS et GEN** (S) : rapprocher les deux pages (SAVE KIT et nom du kit sur GEN), plutôt qu'une fusion complète.
+11. **Maschine+** (L, exploratoire) : l'OS 2.4 charge des VST2 / VST3 Linux x86-64 tiers depuis la carte SD ; un build
+   x86-64 de MPCtakt existe déjà (tests), mais l'interface MPC (TUI, écran tactile) n'y servirait pas.
 
 ## Abandonné
 - Générateur de rythme BEAT (0.42, retiré en 0.43) : un plugin ne peut pas écrire dans le séquenceur de la MPC ; les

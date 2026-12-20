@@ -230,6 +230,7 @@ def make_pngs(out):
     Image.new("RGBA", (3, GH), ENVC).save(os.path.join(out, "tk_marka.png"))   # end of the sustain
     Image.new("RGBA", (3, GH), (0x4c, 0xe0, 0x6a, 0xff)).save(os.path.join(out, "tk_markp.png"))   # playhead (0.26)
     Image.new("RGBA", (2, 2), (0, 0, 0, 0)).save(os.path.join(out, "tk_none.png"))
+    Image.new("RGBA", (4, 4 * 127), (0, 0, 0, 0)).save(os.path.join(out, "tk_none_fs.png"))   # 0.46: an invisible knob filmstrip
 
     # x handles below the picture: a tab pointing up at it, with its letter
     for name, txt, col in (("tk_hs.png", "S", MARK), ("tk_he.png", "E", MARK), ("tk_ha.png", "A", ENVC),
@@ -477,7 +478,7 @@ def page_browse2(prm):
 ICW, ICH = 140, 34                      # small type pictures (0.34: taller, each shape stretched to the frame)
 FSHW, FSHH = 300, 150                   # filter shape picture
 RULX, RULY, RULW, RULH = 190, 474, 900, 34
-SCX, SCY, SCW, SCH = 663, 340, 598, 230 # LFO scope
+SCX, SCY, SCW, SCH = 663, 442, 598, 176 # LFO scope (0.46: under the third row: Polarity, Offset)
 ACC = (0xd3, 0x11, 0x45, 0xff)
 LIVE = (0x4c, 0xe0, 0x6a, 0xff)
 FILTER_TYPES = ["Off", "LP 12", "LP 24", "HP 12", "HP 24", "BP", "Notch", "Ladder", "Comb +", "Comb -", "Vowel", "Phaser"]
@@ -1073,21 +1074,14 @@ def post032(tui, tabs, prm, done):
             comps.append(P(label("inst", "Value", prm("Inst Name"), rect(GX, 0, 700, 33), 26.0, "ffffffff")))
             comps.append(P(image("chain", "0", rect(40, 36, 1200, 150), "tk_chain.png")))   # 0.38: order of the effects
         elif name == "KITS":
-            # 0.45: the names a little higher; under them SAME KIT, how (Generate / Similar), what (Sounds / + Settings)
+            # 0.46: SAME KIT went to GEN (Similar, Gen Scope)
             for e in comps:
                 nm = get(get(e, "componentData"), "name")
                 if nm == "kit name":
-                    set_(get(e, "bounds"), "bounds", "40 466 1200 40")
-                place = {"Same Kit": "40 550 260 72", "Same Via": "320 548 300 78", "Same Scope": "640 548 320 78"}
-                if nm in place:
-                    set_(get(e, "bounds"), "bounds", place[nm])
-                    cd = get(e, "componentData")
-                    if get(cd, "type") in ("knobUniMenu", "knobUni"):
-                        set_(cd, "type", get(cd, "type") + "S")
-            comps.append(P(label("edit name", "Value", prm("Edit Name"), rect(40, 504, 1200, 30), 26.0, "ff4ce06a")))
-            comps.append(P(label("same info", "Value", prm("Same Info"), rect(980, 554, 290, 66), 22.0, "ffffd34a")))
+                    set_(get(e, "bounds"), "bounds", "40 470 1200 56")
+            comps.append(P(label("edit name", "Value", prm("Edit Name"), rect(40, 530, 1200, 50), 34.0, "ff4ce06a")))
             rows = [("Kit Bank", "Kit Prog", "Load Kit", "Save Kit"), ("PC Rx", "Kit FX", "Kit State", "Auto Load"),
-                    ("Name Pos", "Name Chr", "Rename Kit", "Rename Bank"), ("Same Kit", "Same Via", "Same Scope")]
+                    ("Name Pos", "Name Chr", "Rename Kit", "Rename Bank")]
             bb = {get(get(e, "componentData"), "name"): [int(v) for v in get(get(e, "bounds"), "bounds").split()] for e in comps}
             rects = []
             for row in rows:
@@ -1353,11 +1347,14 @@ def pre041(tui, tabs, prm, done, params=None):
         if get(t, "tabName") != "GEN":
             continue
         comps = get(get(t, "componentDefinition"), "componentsData")
-        comps.append(knob_entry("Gen Style", "knobUniMenu", prm("Gen Style"), rect(23, 34, 480, 107)))
-        comps.append(knob_entry("Gen Key", "knobUniMenu", prm("Gen Key"), rect(23, 150, 480, 107)))
-        comps.append(knob_entry("New Kit", "toggle", prm("New Kit"), rect(23, 270, 236, 90)))
-        comps.append(knob_entry("Generate", "toggle", prm("Generate"), rect(267, 270, 236, 90)))
-        done.append("GEN +4")
+        comps.append(knob_entry("Gen Style", "knobUniMenu", prm("Gen Style"), rect(23, 26, 480, 100)))
+        comps.append(knob_entry("Gen Key", "knobUniMenu", prm("Gen Key"), rect(23, 128, 480, 100)))
+        # 0.46: three ways to change the pads that are not Keep, and what changes (the sample, or the sample and its settings)
+        comps.append(knob_entry("New Kit", "toggle", prm("New Kit"), rect(18, 236, 164, 84)))
+        comps.append(knob_entry("Generate", "toggle", prm("Generate"), rect(180, 236, 164, 84)))
+        comps.append(knob_entry("Gen Similar", "toggle", prm("Gen Similar"), rect(342, 236, 164, 84)))
+        comps.append(knob_entry("Gen Scope", "toggle", prm("Gen Scope"), rect(18, 322, 488, 92)))
+        done.append("GEN +6")
 
 
 def keep_pngs(out):
@@ -1384,10 +1381,10 @@ def post041(tui, tabs, prm, done):
                     set_(cd, "type", "knobUniMenuS")
                     set_(get(e, "bounds"), "bounds", rect(GEN_X0 + col * GEN_DX, GEN_Y0 + row * GEN_DY, 172, 66))
             add = [label("probe g", "Value", prm("Probe G"), rect(1180, 596, 90, 30), 22.0, "00000000"),
-                   label("gen info", "Value", prm("Gen Info"), rect(23, 372, 500, 40), 24.0, "ff4ce06a"),
-                   text_label("gen help 1", "Pads: Change / Keep.", rect(23, 420, 500, 34), 24.0),
-                   text_label("gen help 2", "New Kit and Generate leave Keep alone.", rect(23, 456, 500, 34), 22.0),
-                   text_label("gen help 3", "Then Save Kit (KITS).", rect(23, 492, 500, 34), 22.0)]
+                   label("gen info", "Value", prm("Gen Info"), rect(23, 420, 500, 40), 24.0, "ff4ce06a"),
+                   text_label("gen help 1", "Pads: Change / Keep.", rect(23, 466, 500, 34), 24.0),
+                   text_label("gen help 2", "Similar: a near sound from the library.", rect(23, 502, 500, 34), 22.0),
+                   text_label("gen help 3", "Then Save Kit (KITS).", rect(23, 538, 500, 34), 22.0)]
             for i, k in enumerate(GEN_PADS):
                 row, col = divmod(i, 4)
                 add.append(entry("keep %d" % k, "Button", {"version": 2, "onImage": "tk_keep_on.png", "offImage": "tk_keep.png", "buttonId": 1,
@@ -1552,9 +1549,16 @@ def post044(tui, tabs, prm, done):
         for a in get(v, "actions"):
             if get(a, "onAction") == "Enter Pressed":
                 set_(a, "handler", "Toggle Switch"); set_(a, "handleName", prm("Sim Enter")); set_(a, "additionalData", "")
-        keep = [e for e in get(v, "componentsData") if get(get(e, "componentData"), "name") == "focus"]
+        # 0.46: the focus frame, and an invisible Knob: the data wheel turns the Knob of the focused control (0.45 had
+        # only the frame: the wheel did nothing)
+        keep = [e for e in get(v, "componentsData") if get(get(e, "componentData"), "name") in ("focus", "knob")]
         for e in keep:
-            set_(get(e, "bounds"), "bounds", "0 0 %d %d" % (SLW, SRH * SROWS))
+            if get(get(e, "componentData"), "name") == "focus":
+                set_(get(e, "bounds"), "bounds", "0 0 %d %d" % (SLW, SRH * SROWS))
+            else:
+                d = get(get(e, "componentData"), "data")
+                set_(d, "filmStrip", "tk_none_fs.png")
+                set_(get(e, "bounds"), "bounds", "0 0 4 4")
         set_(v, "componentsData", keep)
         defs.append(kl)
     if not any(get(d, "key") == "knobSim" for d in defs):
@@ -1883,7 +1887,7 @@ def main():
                 done.append("%s +%d" % (get(t, "tabName"), len(add)))
             if get(t, "tabName") == "MIDI":
                 comps = get(get(t, "componentDefinition"), "componentsData")
-                comps.append(P(label("learn info", "Value", prm("Learn Info"), rect(40, 318, 600, 44), 30.0, "ffffffff")))
+                comps.append(P(label("learn info", "Value", prm("Learn Info"), rect(40, 318, 606, 44), 25.0, "ffffffff")))   # 0.46: + the last note
                 comps.append(P(label("midi out", "Value", prm("MIDI Out St"), rect(650, 318, 590, 44), 22.0, "ff4ce06a")))   # 0.36
                 comps.append(P(image("cc table", "0", rect(40, 366, 1200, 250), "tk_cctable.png")))
                 done.append("MIDI +2")
@@ -1893,7 +1897,7 @@ def main():
         pre041(tui, tabs, prm, done, params)
         pre044(tui, tabs, prm, done)
         push_names = ("Load Kit", "Save Kit", "MIDI Learn", "Clear Learn", "Up", "Open", "Load", "Fav", "Clear", "Rename Kit", "Rename Bank", "Guess BPM",
-                      "New Kit", "Generate", "Same Kit") + tuple(SIM_BTN)
+                      "New Kit", "Generate", "Gen Similar") + tuple(SIM_BTN)
         push = {prm(n): n for n in push_names}
         buttons = {}
         npush = 0
@@ -1912,7 +1916,7 @@ def main():
                         w, h = int(b[2]), int(b[3])
                         img = "tk_btn_%s.png" % push[v].lower().replace(" ", "_")
                         imgp = img.replace(".png", "_on.png")
-                        txt = SIM_BTN.get(push[v], push[v])
+                        txt = SIM_BTN.get(push[v], {"Gen Similar": "Similar"}.get(push[v], push[v]))
                         buttons[img] = (txt, min(w - 24, 190), min(h - 20, 58), False)
                         buttons[imgp] = (txt, min(w - 24, 190), min(h - 20, 58), True)
                         set_(cd, "type", "Button")

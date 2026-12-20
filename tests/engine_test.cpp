@@ -46,7 +46,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 2999, "2999 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 3102, "3102 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -885,6 +885,23 @@ int main()
         const double b1 = rms(r, 4410, 17640), b2 = rms(r, 26460, 39690);
         CHECK(b1 < b2 * 3.0, "LFO with Dest Off leaves the level alone (%.4f / %.4f)", b1, b2);
         quietFor(r);
+        {   // 0.46: LFO Offset moves the centre (Depth 0, Offset -100 % on Level: half the level); Polarity Up: the wave
+            // only above (square on Level: full or louder, never quieter than with Bipolar's low half)
+            r.setP("l1dst15", 2.0f); r.setP("l1dep15", 0.0f); r.setP("l1ofs15", -100.0f);
+            r.clear(); r.run(44100, { noteOn(14, 120) });
+            const double o1 = rms(r, 4410, 17640); quietFor(r);
+            r.setP("l1ofs15", 0.0f);
+            r.clear(); r.run(44100, { noteOn(14, 120) });
+            const double o0 = rms(r, 4410, 17640); quietFor(r);
+            CHECK(o1 < o0 * 0.6 && o1 > o0 * 0.35, "0.46: LFO Offset -100 %% on Level: %.4f against %.4f", o1, o0);
+            { std::string li; r.p.formatValue(r.idx("learnInfo"), 0.0f, li);
+              CHECK(li.find("= Base+14") != std::string::npos, "0.46: MIDI page shows the last note ('%s')", li.c_str()); }
+            r.setP("l1dep15", 63.0f); r.setP("l1pol15", 2.0f);   // Down: -1..0, the square's high half becomes 0
+            r.clear(); r.run(44100, { noteOn(14, 120) });
+            const double d1 = rms(r, 4410, 17640), d2 = rms(r, 26460, 39690); quietFor(r);
+            CHECK(r.finite() && (d1 > d2 * 1.5 || d2 > d1 * 1.5) && std::max(d1, d2) < o0 * 0.75, "0.46: LFO Polarity Down: %.4f / %.4f (flat %.4f)", d1, d2, o0);
+            r.setP("l1dst15", 0.0f); r.setP("l1dep15", 0.0f); r.setP("l1pol15", 0.0f);
+        }
         {   // LFO shapes and modes (unit)
             tk::Lfo l; float v0 = l.advance(tk::lmFree, tk::lwTri, 1.0, 0.25, false);
             tk::Lfo o; o.trig(tk::lmOne, tk::lwSaw, 0.0); float last = 0; for (int i = 0; i < 300; ++i) last = o.advance(tk::lmOne, tk::lwSaw, 1.0, 0.01, true);
@@ -1352,23 +1369,31 @@ int main()
         CHECK(a1 != b1 && a2 == b2 && a3 != b3 && a3.find("/tmp/mpctakt_simlib/") == 0, "0.44: VARY KIT changes the pads that are not Keep (%s, %s)", a1.c_str(), a3.c_str());
         push("sundo");
         CHECK(r.p.padPathForTest(0) == b1 && r.p.padPathForTest(2) == b3, "0.44: UNDO puts the kit back");
-        {   // 0.45: KITS > SAME KIT, by Similar with the settings reset (pad 2 Keep), then by Generate, sounds only
-            r.setP("lvl01", 0.3f); r.setP("lvl03", 0.31f); r.setP("samevia", 1.0f); r.setP("samescope", 1.0f);
+        {   // 0.46: GEN > SIMILAR with Gen Scope = Sample + Settings (pad 2 Keep), then GENERATE with Sample Only
+            r.setP("lvl01", 0.3f); r.setP("lvl03", 0.31f); r.setP("samescope", 1.0f); r.setP("l1ofs01", 40.0f);
             std::this_thread::sleep_for(std::chrono::milliseconds(200));
             const std::string p1 = r.p.padPathForTest(0), p2 = r.p.padPathForTest(1);
             push("samekit"); std::this_thread::sleep_for(std::chrono::milliseconds(300));
-            std::string info; r.p.formatValue(r.idx("sameinfo"), 0.0f, info);
-            CHECK(r.p.padPathForTest(0) != p1 && r.p.padPathForTest(1) == p2 && std::fabs(r.p.get(r.idx("lvl01")) - 0.8f) < 0.01f && info.find("pads new") != std::string::npos,
-                  "0.45: SAME KIT (Similar, + Settings): new sounds, settings back to default, Keep pad untouched ('%s')", info.c_str());
-            r.setP("lvl01", 0.33f); r.setP("samevia", 0.0f); r.setP("samescope", 0.0f); std::this_thread::sleep_for(std::chrono::milliseconds(200));
-            push("samekit"); std::this_thread::sleep_for(std::chrono::milliseconds(800));
-            CHECK(r.p.padPathForTest(0).find("/Gen/") != std::string::npos && std::fabs(r.p.get(r.idx("lvl01")) - 0.33f) < 0.01f && r.p.padPathForTest(1) == p2,
-                  "0.45: SAME KIT (Generate, Sounds): generated sounds, settings kept (%s)", r.p.padPathForTest(0).c_str());
+            std::string info; r.p.formatValue(r.idx("geninfo"), 0.0f, info);
+            CHECK(r.p.padPathForTest(0) != p1 && r.p.padPathForTest(1) == p2 && std::fabs(r.p.get(r.idx("lvl01")) - 0.8f) < 0.01f
+                  && std::fabs(r.p.get(r.idx("l1ofs01"))) < 0.01f && info.find("pads new") != std::string::npos,
+                  "0.46: GEN > SIMILAR (Sample + Settings): new sounds, settings (LFO Offset too) back to default, Keep pad untouched ('%s')", info.c_str());
+            r.setP("l1ofs01", 25.0f); r.setP("samescope", 0.0f); std::this_thread::sleep_for(std::chrono::milliseconds(200));
+            push("gengo"); std::this_thread::sleep_for(std::chrono::milliseconds(800));
+            CHECK(r.p.padPathForTest(0).find("/Gen/") != std::string::npos && std::fabs(r.p.get(r.idx("l1ofs01")) - 25.0f) < 0.01f && r.p.padPathForTest(1) == p2,
+                  "0.46: GENERATE (Sample Only): generated sounds, the pad's other settings kept (%s)", r.p.padPathForTest(0).c_str());
+            r.setP("l1ofs01", 0.0f);
         }
-        CHECK(tk::sim::clsOfPath("/x/Vocals/Chop 01.wav") == tk::sim::cVoice && tk::sim::clsOfPath("/x/Rimshot 2.wav") == tk::sim::cRim
+        CHECK(tk::sim::clsOfPath("/x/Vocals/Chop 01.wav") == tk::sim::cVocal && std::string(tk::sim::clsName(tk::sim::cVocal)) == "vocal" && tk::sim::clsOfPath("/x/Rimshot 2.wav") == tk::sim::cRim
               && tk::sim::clsOfPath("/x/Crash 1.wav") == tk::sim::cCrash && tk::sim::clsOfPath("/x/808 Long.wav") == tk::sim::c808
               && tk::sim::clsMatch(tk::sim::cCymbal, tk::sim::cRide) && !tk::sim::clsMatch(tk::sim::cCrash, tk::sim::cRide),
-              "0.45: types voice, rim, crash, 808; Same Type: a cymbal finds rides, a crash does not");
+              "0.45: types vocal, rim, crash, 808; Same Type: a cymbal finds rides, a crash does not");
+        CHECK(tk::sim::clsOfPath("/x/Kick Loop 120bpm.wav") == tk::sim::cDrumLoop && tk::sim::clsOfPath("/x/Loops/Piano 90 bpm.wav") == tk::sim::cMusicLoop
+              && tk::sim::clsOfPath("/x/Loop 3.wav") == tk::sim::cLoop && tk::sim::clsOfPath("/x/Chord Stab 2.wav") == tk::sim::cChord
+              && tk::sim::clsOfPath("/x/Rhodes C3.wav") == tk::sim::cKeys && tk::sim::clsOfPath("/x/Warm Pad.wav") == tk::sim::cPadSnd
+              && tk::sim::clsOfPath("/x/Pluck 1.wav") == tk::sim::cLead && tk::sim::clsMatch(tk::sim::cTonal, tk::sim::cKeys)
+              && tk::sim::clsMatch(tk::sim::cLoop, tk::sim::cDrumLoop) && !tk::sim::clsMatch(tk::sim::cDrumLoop, tk::sim::cMusicLoop),
+              "0.46: chord, pad, lead, keys, drum loop, music loop; Same Type: tonal finds keys, a drum loop not a music loop");
         { const double sec = tk::sim::fileSecOf("/tmp/mpctakt_simlib/named/Kick 00.wav");
           CHECK(sec > 0.05 && sec < 10.0, "0.45: Length: a WAV's duration from its header (%.2f s)", sec); }
         r.setP("genk02", 0.0f);

@@ -339,7 +339,14 @@ constexpr int kKitSame = kSimLen + 1;                             // 0.45: KITS:
 constexpr int kKitVia = kKitSame + 1;                             //   by Generate (GEN) or Similar (the library)
 constexpr int kKitScope = kKitVia + 1;                            //   changing the Sounds, or the Sounds + Settings
 constexpr int kSameInfo = kKitScope + 1;                          //   text: what SAME KIT did
-constexpr int kNumParams = kSameInfo + 1;
+// 0.46: LFO Polarity (Bipolar / Up / Down) and Offset (-100..+100 %), per LFO and pad, and their EDIT mirrors;
+// the EDIT page's Duck mirror. Appended here: the parameters before them keep their numbers.
+constexpr int kLfoPol0 = kSameInfo + 1;                           // [lfo * 16 + pad]
+constexpr int kLfoOfs0 = kLfoPol0 + 3 * 16;
+constexpr int kELfoPol0 = kLfoOfs0 + 3 * 16;                       // 3 mirrors
+constexpr int kELfoOfs0 = kELfoPol0 + 3;                           // 3 mirrors
+constexpr int kEDuck = kELfoOfs0 + 3;                              // mirror of Duck NN
+constexpr int kNumParams = kEDuck + 1;
 const char* const kLfoRateNames[] = { "8 bars", "4 bars", "2 bars", "1 bar", "1/2D", "1/2", "1/2T", "1/4D", "1/4", "1/4T",
                                       "1/8D", "1/8", "1/8T", "1/16D", "1/16", "1/16T", "1/32", "1/32T", "1/64" };
 const double kLfoRateBars[] = { 8, 4, 2, 1, 0.75, 0.5, 1.0 / 3, 0.375, 0.25, 1.0 / 6, 0.1875, 0.125, 1.0 / 12, 0.09375, 0.0625,
@@ -363,7 +370,7 @@ constexpr double kPrevMaxSec = 30.0;                        // preview: the firs
 constexpr int kNoParam   = -1;
 enum KitState { ksNone = 0, ksLoaded, ksSaved, ksEmpty, ksBadFile, ksMissing, ksNoFolder, ksWriteErr };
 constexpr float kSusInf  = 10000.0f;                        // Sus Time at the top of its range = until the note-off / the end
-constexpr int kSyncCount = 11 + 1 + 5 + 3 + 1 + 1 + kNumFx; // settings mirrored by the EDIT page: 11 pages + Out + 5 extras + 3 curves + Gain + Sus Time + effects (0.30)
+constexpr int kSyncCount = 11 + 1 + 5 + 3 + 1 + 1 + kNumFx + 7; // settings mirrored by the EDIT page: 11 pages + Out + 5 extras + 3 curves + Gain + Sus Time + effects (0.30) + Duck, LFO Polarity x3, Offset x3 (0.46)
 constexpr int kMaxBlock  = 1024;                            // largest block routed to buses (hosts use 32..512)
 inline int pidx(Page p, int inst) { return kPageBase + (int)p * kInst + inst; }
 inline int eidx(Page p) { return kEditBase + 1 + (int)p; }  // editor proxy of a setting
@@ -377,7 +384,11 @@ inline int realIdx(int j, int inst)
     if (j < kNumPages + 9) return kCurveBase + (j - kNumPages - 6) * 16 + inst;              // curves
     if (j == kNumPages + 9) return kGainBase + inst;                                           // gain
     if (j == kNumPages + 10) return kSusTime0 + inst;                                          // sustain time
-    return fxIdx(j - kNumPages - 11, inst);                                                    // effects (0.30)
+    if (j < kNumPages + 11 + kNumFx) return fxIdx(j - kNumPages - 11, inst);                   // effects (0.30)
+    const int x = j - (kNumPages + 11 + kNumFx);                                               // 0.46
+    if (x == 0) return kDuck0 + inst;
+    if (x <= 3) return kLfoPol0 + (x - 1) * 16 + inst;
+    return kLfoOfs0 + (x - 4) * 16 + inst;
 }
 inline int proxyIdx(int j)
 {
@@ -387,7 +398,11 @@ inline int proxyIdx(int j)
     if (j < kNumPages + 9) return kECurve + (j - kNumPages - 6);                             // curve mirrors
     if (j == kNumPages + 9) return kEGain;
     if (j == kNumPages + 10) return kESusTime;
-    return kEFx + (j - kNumPages - 11);
+    if (j < kNumPages + 11 + kNumFx) return kEFx + (j - kNumPages - 11);
+    const int x = j - (kNumPages + 11 + kNumFx);                                               // 0.46
+    if (x == 0) return kEDuck;
+    if (x <= 3) return kELfoPol0 + (x - 1);
+    return kELfoOfs0 + (x - 4);
 }
 constexpr int kSyncFx0 = kNumPages + 11;   // sync index of the first effect setting
 
@@ -810,10 +825,19 @@ public:
                 shown(mpc::intParam("srcinfo", "Src Info", 0, 100000, 0));
                 shown(mpc::floatParam("simprog", "Sim Prog", 0.0f, 1.0f, 0.0f, "", 3));
                 addParam(mpc::floatParam("simwl", "Length", 0.0f, 100.0f, 50.0f, "%", 0));
-                addParam(mpc::boolParam("samekit", "Same Kit", false));                                  // 0.45: KITS
-                addParam(mpc::choiceParam("samevia", "Same Via", {"Generate", "Similar"}, 1));
-                addParam(mpc::choiceParam("samescope", "Same Scope", {"Sounds", "Sounds + Settings"}, 0));
+                // 0.45 KITS > SAME KIT, 0.46 on the GEN page: SIMILAR (push) and what changes (ids kept)
+                addParam(mpc::boolParam("samekit", "Gen Similar", false));
+                addParam(mpc::choiceParam("samevia", "Same Via", {"Generate", "Similar"}, 1));   // 0.46: unused
+                addParam(mpc::choiceParam("samescope", "Gen Scope", {"Sample Only", "Sample + Settings"}, 0));
                 shown(mpc::intParam("sameinfo", "Same Info", 0, 100000, 0));
+                // 0.46: LFO Polarity / Offset (per LFO and pad), then the EDIT mirrors, then Duck's
+                for (int l = 0; l < 3; ++l) for (int k = 0; k < kInst; ++k)
+                { char id[16], nm[20]; std::snprintf(id, sizeof id, "l%dpol%02d", l + 1, k + 1); std::snprintf(nm, sizeof nm, "L%d Polarity %02d", l + 1, k + 1); addParam(mpc::choiceParam(id, nm, {"Bipolar", "Up", "Down"}, 0)); }
+                for (int l = 0; l < 3; ++l) for (int k = 0; k < kInst; ++k)
+                { char id[16], nm[20]; std::snprintf(id, sizeof id, "l%dofs%02d", l + 1, k + 1); std::snprintf(nm, sizeof nm, "L%d Offset %02d", l + 1, k + 1); addParam(mpc::floatParam(id, nm, -100.0f, 100.0f, 0.0f, "%", 0)); }
+                for (int l = 0; l < 3; ++l) { char id[16], nm[20]; std::snprintf(id, sizeof id, "e_l%dpol", l + 1); std::snprintf(nm, sizeof nm, "L%d Polarity", l + 1); addParam(mpc::choiceParam(id, nm, {"Bipolar", "Up", "Down"}, 0)); }
+                for (int l = 0; l < 3; ++l) { char id[16], nm[20]; std::snprintf(id, sizeof id, "e_l%dofs", l + 1); std::snprintf(nm, sizeof nm, "L%d Offset", l + 1); addParam(mpc::floatParam(id, nm, -100.0f, 100.0f, 0.0f, "%", 0)); }
+                addParam(mpc::choiceParam("e_duck", "Duck", {"Off", "A", "B", "A+B"}, 0));
             }
             for (bool& a : touchArmed_) a = true;
             for (auto& m : ccMap_) m.store(kNoParam);
@@ -1004,7 +1028,7 @@ public:
             fxPageOpened_.store(true, std::memory_order_release); out = " "; return true;
         }
         if (index >= kRulerT0 && index < kRulerT0 + kNumRulerT) { std::lock_guard<std::mutex> l(kitMx_); out = rulerText_[index - kRulerT0]; return true; }
-        if (index == kGenInfo) { std::lock_guard<std::mutex> l(kitMx_); out = genInfo_.empty() ? std::string("New Kit or Generate") : genInfo_; return true; }
+        if (index == kGenInfo) { std::lock_guard<std::mutex> l(kitMx_); out = genInfo_.empty() ? std::string("New Kit, Generate or Similar") : genInfo_; return true; }
         if (index == kXInfo) { std::lock_guard<std::mutex> l(kitMx_); out = xInfo_; return true; }
         if (index == kMidiOutState) { std::lock_guard<std::mutex> l(kitMx_); out = midiOutShown_.empty() ? std::string("off") : midiOutShown_; return true; }
         if (index == kProbeG || index == kProbeMu)   // 0.41: GEN / MUTE shown: the pads act on the page (see padMode_)
@@ -1050,7 +1074,10 @@ public:
                 const int l = lastCc_.load(); char b[40];
                 if (ccIn_.load() == 0) std::snprintf(b, sizeof b, "-");
                 else std::snprintf(b, sizeof b, "ch%d cc%d = %d", ((l >> 16) & 15) + 1, (l >> 8) & 127, l & 127);
-                out = b; return true;
+                out = b;
+                const int nn = lastNote_.load();   // 0.46: and the last note: "note 52 = Base+16"
+                if (nn) { char c[48]; std::snprintf(c, sizeof c, "  note %d = Base%+d", nn & 127, (nn & 127) - base_); out += c; }
+                return true;
             }
             const unsigned v = index == kPcIn ? pcIn_.load() : index == kCcIn ? ccIn_.load() : probeAsks_.load();
             out = std::to_string(v % 10000); return true;
@@ -1083,7 +1110,10 @@ public:
         if (index == kLearnInfo)
         {
             std::string t; { std::lock_guard<std::mutex> l(kitMx_); t = learnText_; }
-            char b[128]; std::snprintf(b, sizeof b, "%s  (%d learnt)", t.empty() ? "MIDI Learn off" : t.c_str(), learntCount()); out = b; return true;
+            char b[128]; std::snprintf(b, sizeof b, "%s  (%d learnt)", t.empty() ? "MIDI Learn off" : t.c_str(), learntCount()); out = b;
+            const int nn = lastNote_.load();   // 0.46: the last note in, as the pad banks send it: "note 52 = Base+16"
+            if (nn) { char c[48]; std::snprintf(c, sizeof c, "   note %d = Base%+d", nn & 127, (nn & 127) - base_); out += c; }
+            return true;
         }
         if (index == kKitName)
         {
@@ -1974,6 +2004,8 @@ private:
     // came in as CCs are not sent back.
     void processMidiOut(std::chrono::steady_clock::time_point now)
     {
+        if (const int nn = lastNote_.load(std::memory_order_relaxed); nn != lastNoteShown_ && now >= lastNoteAt_)   // 0.46: MIDI page: the last note
+        { lastNoteShown_ = nn; lastNoteAt_ = now + std::chrono::milliseconds(150); set(kLearnInfo, (float)(++learnSeq_ % 100000)); notifyHostParameterChanged(kLearnInfo); }
         const bool table = get(kMidiOut) >= 0.5f;
         const bool want = table || get(scIdx(0, scCcOn)) >= 0.5f || get(scIdx(1, scCcOn)) >= 0.5f;   // 0.38: the sidechains use the port too
         if (!want && midiOut_.isOpen()) { midiOut_.close(); midiOutText("off"); }
@@ -2084,7 +2116,10 @@ private:
             {"mode",      [](int i) { return pidx(pMode, i); }},     {"a_curve",   [](int i) { return cidx(cAttack, i); }},
             {"d_curve",   [](int i) { return cidx(cDecay, i); }},    {"r_curve",   [](int i) { return cidx(cRelease, i); }},
             {"gain",      [](int i) { return kGainBase + i; }},      {"pan",       [](int i) { return xidx(xPan, i); }},
-            {"choke",     [](int i) { return xidx(xChoke, i); }},    {"mono",      [](int i) { return xidx(xMono, i); }} };
+            {"choke",     [](int i) { return xidx(xChoke, i); }},    {"mono",      [](int i) { return xidx(xMono, i); }},
+            // 0.46: LFO Polarity / Offset
+            {"l1pol", [](int i) { return kLfoPol0 + i; }}, {"l2pol", [](int i) { return kLfoPol0 + 16 + i; }}, {"l3pol", [](int i) { return kLfoPol0 + 32 + i; }},
+            {"l1ofs", [](int i) { return kLfoOfs0 + i; }}, {"l2ofs", [](int i) { return kLfoOfs0 + 16 + i; }}, {"l3ofs", [](int i) { return kLfoOfs0 + 32 + i; }} };
         constexpr int nb = (int)(sizeof base / sizeof base[0]);
         // 0.30: the effect settings, keyed by their parameter id without the instrument number ("fcut", "eq2gn", "l1spd")
         static char names[kNumFx][16];
@@ -3831,6 +3866,7 @@ private:
         {
             if (get(gLearn) >= 0.5f) { base_ = e.note(); set(gBase, (float)base_); set(gLearn, 0.0f); }
             const int k = e.note() - base_;
+            lastNote_.store(0x10000 | (e.channel() << 8) | e.note(), std::memory_order_relaxed);   // 0.46: shown with Last CC (which notes do banks B, C, D send?)
             const bool playing = playing_.load(std::memory_order_relaxed);
             const bool zero = e.sampleOffset == 0;
             // Learn how pads arrive: with the transport stopped every note comes from a pad (or a keyboard).
@@ -4057,10 +4093,12 @@ private:
                 eqT[b] = (int)std::lround(get(fxIdx(fsEq0 + 4 * b, k)));
                 eqF[b] = get(fxIdx(fsEq0 + 4 * b + 1, k)); eqQ[b] = get(fxIdx(fsEq0 + 4 * b + 2, k)); eqG[b] = get(fxIdx(fsEq0 + 4 * b + 3, k));
             }
-            int lw[kNumLfo], lm[kNumLfo], ld[kNumLfo]; double lhz[kNumLfo]; float ldep[kNumLfo], lfad[kNumLfo], lsph[kNumLfo];
+            int lw[kNumLfo], lm[kNumLfo], ld[kNumLfo], lpol[kNumLfo]; double lhz[kNumLfo]; float ldep[kNumLfo], lfad[kNumLfo], lsph[kNumLfo], lofs[kNumLfo];
             for (int l = 0; l < kNumLfo; ++l)
             {
                 lw[l] = (int)std::lround(get(fxIdx(lfoSet(l, lfWave), k)));
+                lpol[l] = (int)std::lround(get(kLfoPol0 + l * 16 + k));          // 0.46: 0 bipolar, 1 up, 2 down
+                lofs[l] = get(kLfoOfs0 + l * 16 + k) / 100.0f;                    // 0.46: the centre moved, in Depth's units
                 {   // 0.41: one Speed knob. Sync: Speed x Mult snapped to a note value (dotted, triplets); Free: Hz x Mult, continuous
                     const float spd = get(fxIdx(lfoSet(l, lfSpeed), k));
                     const int mi = (int)std::lround(get(fxIdx(lfoSet(l, lfMult), k)));
@@ -4093,8 +4131,8 @@ private:
             {   // silent: the LFOs keep running (phase continuity), nothing else to do
                 for (int l = 0; l < kNumLfo; ++l)
                 {
-                    const float raw = lfo_[k][l].advance(lm[l], lw[l], lhz[l], (double)n / sr, lfoEver_[k][l]);
-                    lfoVal_[k][l] = raw * ldep[l] * lfo_[k][l].fadeGain(lfad[l]);
+                    const float raw = lfoShape(lfo_[k][l].advance(lm[l], lw[l], lhz[l], (double)n / sr, lfoEver_[k][l]), lpol[l]);
+                    lfoVal_[k][l] = raw * ldep[l] * lfo_[k][l].fadeGain(lfad[l]) + (ld[l] > ldOff ? lofs[l] : 0.0f);
                     if (ld[l] > ldOff && ld[l] < kNumLfoDests) mods[ld[l]] += lfoVal_[k][l];
                 }
                 pitchMod_[k] = std::exp2(mods[ldPitch]);
@@ -4120,12 +4158,12 @@ private:
                 for (int l = 0; l < kNumLfo; ++l)
                 {
                     const double hz = lhz[l] * std::exp2(2.0 * (double)othSpeed_[k][l]);
-                    const float raw = lfo_[k][l].advance(lm[l], lw[l], hz, (double)cn / sr, lfoEver_[k][l]);
+                    const float raw = lfoShape(lfo_[k][l].advance(lm[l], lw[l], hz, (double)cn / sr, lfoEver_[k][l]), lpol[l]);
                     const float dep = std::min(std::max(ldep[l] * (1.0f + othDepth_[k][l]), -1.0f), 1.0f) * lfo_[k][l].fadeGain(lfad[l]);
-                    const float v = raw * dep;
+                    const float v = raw * dep + (ld[l] > ldOff ? lofs[l] : 0.0f);   // 0.46: Polarity, Offset
                     lfoVal_[k][l] = v;
                     if (ld[l] > ldOff && ld[l] < kNumLfoDests) mods[ld[l]] += v;
-                    if (ld[l] == ldLevel) levelF *= 1.0f + 0.5f * (v - std::fabs(dep));
+                    if (ld[l] == ldLevel) levelF *= std::max(0.0f, 1.0f + 0.5f * (v - std::fabs(dep)));
                     const int nx = (l + 1) % kNumLfo;   // Nxt Speed / Nxt Depth: LFO 1 -> 2 -> 3 -> 1
                     if (ld[l] == ldNxtSpeed) nxtS[nx] += v;
                     if (ld[l] == ldNxtDepth) nxtD[nx] += v;
@@ -4684,15 +4722,14 @@ private:
             else { sp.ref = cur; sp.lastSet.clear(); sp.key = 0; sp.pos = -1; simSel_ = 0; simRefresh(ci, true); simMsg("new reference: " + simName(cur), now); }
         }
         if (took(psSimVary)) simVary(now, false);
-        if (took(psSameKit))   // 0.45: KITS > SAME KIT: a new kit like this one, by the generator or from the library
+        if (took(psSameKit))   // 0.46: GEN > SIMILAR: the pads that are not Keep get a near sound from the library
         {
-            const bool similar = get(kKitVia) >= 0.5f, settings = get(kKitScope) >= 0.5f;
-            const int n = similar ? simVary(now, settings) : genRun(false, settings ? 2 : 1);
-            const std::string m = n > 0 ? std::to_string(n) + " pads new" + (settings ? ", settings reset" : "")
-                                : similar ? "nothing near (library?)" : "nothing (all Keep?)";
-            if (!similar) simMsg("SAME KIT: " + m, now);
-            { std::lock_guard<std::mutex> l(simMx_); sameInfo_ = m; }
-            set(kSameInfo, (float)(++simSeq_ % 100000)); notifyHostParameterChanged(kSameInfo);
+            const bool settings = get(kKitScope) >= 0.5f;
+            const int n = simVary(now, settings);
+            const std::string m = n > 0 ? "Similar: " + std::to_string(n) + " pads new" + (settings ? ", settings reset" : "")
+                                : "Similar: nothing near (is the library filled?)";
+            { std::lock_guard<std::mutex> l(kitMx_); genInfo_ = m; }
+            genSeq_ = (genSeq_ + 1) % 100000; set(kGenInfo, (float)genSeq_); notifyHostParameterChanged(kGenInfo);
         }
         if (took(psSimUndo)) simUndoPop(now);
         // the list: knob (one step = one line, plays it once it rests), touch (slide = scroll, tap = play, tap again = load)
@@ -4859,7 +4896,9 @@ private:
         const bool fresh = took(psGenNew);
         const bool go = took(psGenGo);
         if (!fresh && !go) return;
-        genRun(fresh, 0);
+        // 0.46: Gen Scope. Sample Only: the new sound and how it plays (level, start / end, envelope, mode: a generated sound
+        // needs them), the pad's filter, effects, LFOs ... stay. Sample + Settings: every setting back to its default first.
+        genRun(fresh, get(kKitScope) >= 0.5f ? 2 : 0);
     }
     // the GEN generator: the pads that are not Keep get a new sound. scope (0.45, Same Kit): 0 = as GEN does it (the
     // sound and how it plays: level, start / end, envelope, mode), 1 = the sound only, 2 = every setting of the pad back
@@ -5141,6 +5180,8 @@ private:
         std::snprintf(b, sizeof b, hz < 1.0 ? "%.3f Hz%s" : hz < 10.0 ? "%.2f Hz%s" : "%.1f Hz%s", hz, plain < 0 ? " rev" : "");
         return b;
     }
+    // 0.46: LFO Polarity: Bipolar = the wave as it is (-1..1), Up = 0..1 (above the knob's value), Down = -1..0
+    static float lfoShape(float raw, int pol) { return pol == 1 ? 0.5f * (raw + 1.0f) : pol == 2 ? -0.5f * (raw + 1.0f) : raw; }
     // 0.44.1: steps of a knob in Sync: the nearest allowed value, or the next one from `last` in the direction of `v`
     static float snapNearest(float v, const std::vector<float>& st)
     {
@@ -5475,7 +5516,8 @@ private:
     std::atomic<int> pendingKit_{-1};                   // bank << 8 | prog, posted by a Program Change
     int   bankMsb_ = 0, bankLsb_ = 0;                   // audio thread
     std::atomic<uint32_t> pcIn_{0}, ccIn_{0}, probeAsks_{0};
-    std::atomic<int> lastCc_{0};
+    std::atomic<int> lastCc_{0}, lastNote_{0};
+    int lastNoteShown_ = 0; std::chrono::steady_clock::time_point lastNoteAt_{};
     bool  kitBaseline_ = false, selPending_ = false;
     float lastBtn_[2] = {0.0f, 0.0f};
     // 0.28: push buttons. The skin draws them as keys whose handle is wrapped in ResetOnGestureEnd, so a tap is

@@ -3,7 +3,7 @@
 16-pad drum sampler for the Akai MPC standalone (made on an MPC Live III), by transistor2441. VST2 built with the
 MPC Plugin Builder SDK 1.2.
 
-**Status: prototype 0.45** (December 2026). It plays and is tested on the MPC every version; see the history below
+**Status: prototype 0.46** (December 2026). It plays and is tested on the MPC every version; see the history below
 and `docs/WISHLIST.md` for what is waiting for a test on the machine.
 
 ## What it does
@@ -66,6 +66,22 @@ g++ -std=c++17 -O2 -Isrc tools/genkits.cpp -o genkits && ./genkits <Content fold
 - A soft clipper keeps the output below 0 dBFS; it is a safety net, not a limiter.
 
 # History
+
+## 0.46
+- **LFO Polarity and Offset** (per LFO and pad, on the LFO pages and in kits): **Polarity** Bipolar (the wave around the
+  knob's value, as before), **Up** (only above) or **Down** (only below); **Offset** (-100..+100 %) moves the centre of
+  the modulation, in Depth's units. With Depth at 0, Offset alone sets a fixed shift. The scope moved under the third row.
+- **GEN**: **SIMILAR** beside NEW KIT and GENERATE gives the pads that are not Keep a near sound from the library;
+  **Gen Scope** chooses what changes for all three: **Sample Only** (the pad's filter, effects, LFOs ... stay; a
+  generated sound still sets how it plays) or **Sample + Settings** (every setting of the changed pads back to its
+  default first). SAME KIT left KITS (its parameters keep their numbers).
+- **EDIT**: **Duck** (Off / A / B / A+B, as on ROUTE > DUCK) in the free place.
+- **SIMILAR**: the data wheel now scrolls the list (0.45 gave the list the focus but nothing to turn).
+- **Types**: **vocal** again (rather than voice); **tonal** splits into **chord** (chord, stab), **pad** (pad, strings),
+  **lead** (lead, pluck, arp, synth, brass) and **keys** (keys, piano, rhodes, organ, bell, mallets); **loop** into
+  **drum loop** and **music loop** (loops are recognised first: "Kick Loop 120bpm" is a drum loop). Same Type takes the
+  general type with its precise ones. The index sorts itself again at start (rules version 3), no new analysis.
+- **MIDI page**: the last note received ("note 52 = Base+16"), to see which notes the pad banks B, C, D send.
 
 ## 0.45
 - **SIMILAR**: the data wheel scrolls the list (the list itself takes the focus, framed); the analysis keeps how long it

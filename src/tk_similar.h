@@ -49,21 +49,24 @@ constexpr uint32_t kFeatVer = 1;                             // analysis version
 constexpr double kHeadSec = 2.0;                             // analysed after the onset
 
 // 0.45: voice (was "vocal"), and new types appended (the numbers stored in an index keep their meaning)
-enum Cls { cKick = 0, cSnare, cClap, cHat, cOpenHat, cCymbal, cTom, cPerc, cBass, cTonal, cFx, cVoice, cLoop, cOther,
-           cRim, cShaker, cCrash, cRide, c808, cRiser, cImpact, cTexture, kNumCls };
-constexpr uint32_t kClsVer = 2;   // the rules from names: a new version sorts the index again (no new analysis)
+enum Cls { cKick = 0, cSnare, cClap, cHat, cOpenHat, cCymbal, cTom, cPerc, cBass, cTonal, cFx, cVocal, cLoop, cOther,
+           cRim, cShaker, cCrash, cRide, c808, cRiser, cImpact, cTexture,
+           cChord, cPadSnd, cLead, cKeys, cDrumLoop, cMusicLoop, kNumCls };   // 0.46: tonal and loop split
+constexpr uint32_t kClsVer = 3;   // the rules from names: a new version sorts the index again (no new analysis)
 inline const char* clsName(int c)
 {
     static const char* n[kNumCls] = {"kick", "snare", "clap", "hat", "open hat", "cymbal", "tom", "perc", "bass", "tonal",
-                                     "fx", "voice", "loop", "other", "rim", "shaker", "crash", "ride", "808", "riser",
-                                     "impact", "texture"};
+                                     "fx", "vocal", "loop", "other", "rim", "shaker", "crash", "ride", "808", "riser",
+                                     "impact", "texture", "chord", "pad", "lead", "keys", "drum loop", "music loop"};
     return c >= 0 && c < kNumCls ? n[c] : "?";
 }
 // the general type a precise one belongs to (crash -> cymbal, 808 -> bass, riser -> fx ...), else itself
 inline int clsParent(int c)
 {
     switch (c) { case cCrash: case cRide: return cCymbal; case cRim: case cShaker: return cPerc; case c808: return cBass;
-                 case cRiser: case cImpact: case cTexture: return cFx; case cOpenHat: return cHat; default: return c; }
+                 case cRiser: case cImpact: case cTexture: return cFx; case cOpenHat: return cHat;
+                 case cChord: case cPadSnd: case cLead: case cKeys: return cTonal; case cDrumLoop: case cMusicLoop: return cLoop;
+                 default: return c; }
 }
 // Same Type: the same type, its general type, or one of its precise types (a crash finds crashes and cymbals; a
 // cymbal finds cymbals, crashes and rides; hats and open hats go together)
@@ -114,6 +117,16 @@ inline int clsOfName(const std::string& name)
         for (const auto& x : w) for (const char* k : keys) { const size_t n = std::strlen(k); if (x.size() >= n && x.compare(0, n, k) == 0) return true; }
         return false; };
     std::string joined; for (const auto& x : w) joined += x;
+    // 0.46: loops first ("Kick Loop 120bpm" is a loop): drum loops, music loops, else loop
+    if (pre({"loop", "breakbeat"}) || has({"bpm", "break", "breaks"}))
+    {
+        if (pre({"drum", "break", "beat", "groove", "top", "perc", "kick", "snare", "hat", "hihat", "shaker", "tamb", "conga", "bongo", "fill", "kit"}))
+            return cDrumLoop;
+        if (pre({"chord", "melod", "music", "bass", "synth", "key", "piano", "rhodes", "organ", "guitar", "gtr", "string", "pad", "lead",
+                 "arp", "pluck", "brass", "horn", "vocal", "vox", "sample", "keys", "bell", "flute", "sax"}))
+            return cMusicLoop;
+        return cLoop;
+    }
     // the most specific first: "open hat" before "hat", "kick" before "808", "rim" before "snare"
     if (has({"oh", "ohh", "ohat", "hho"}) || joined.find("openhat") != std::string::npos || joined.find("openhh") != std::string::npos
         || (has({"open"}) && pre({"hat", "hh", "hihat"}))) return cOpenHat;
@@ -131,7 +144,7 @@ inline int clsOfName(const std::string& name)
              "agogo", "click", "tick", "knock", "fing"}) || has({"cb", "wood"}))
         return cPerc;
     if (pre({"vox", "vocal", "voice", "chant", "shout", "acapella", "spoken", "phrase", "adlib", "speech", "talk", "choir", "sing"}) || has({"vx"}))
-        return cVoice;
+        return cVocal;
     if (pre({"riser", "rise", "sweep", "whoosh", "uplift", "downlift", "buildup", "build", "fall"})) return cRiser;
     if (pre({"impact", "boom", "slam", "thud", "drop", "hit"})) return cImpact;
     if (pre({"texture", "atmo", "ambien", "drone", "field", "foley", "noise"})) return cTexture;
@@ -139,8 +152,12 @@ inline int clsOfName(const std::string& name)
     if (pre({"loop", "break", "groove", "beat", "fill"}) || has({"bpm"})) return cLoop;
     if (pre({"808"})) return c808;
     if (pre({"bass", "sub", "reese"})) return cBass;
-    if (pre({"chord", "stab", "pad", "key", "piano", "synth", "lead", "pluck", "arp", "organ", "bell", "string", "brass", "rhodes", "epiano"}))
-        return cTonal;
+    // 0.46: tonal in four, else tonal
+    if (pre({"chord", "chrd", "stab"})) return cChord;
+    if (pre({"key", "piano", "rhodes", "epiano", "organ", "bell", "wurli", "clavinet", "mallet", "marimba", "vibra"})) return cKeys;
+    if (pre({"pad", "string"})) return cPadSnd;
+    if (pre({"lead", "pluck", "arp", "synth", "brass", "seq"})) return cLead;
+    if (pre({"tonal", "melod", "guitar", "gtr", "note", "instrument"})) return cTonal;
     return -1;
 }
 // class from a path: the file's name, then its folder, then the folder above (a "Kicks" folder labels its files)
@@ -1295,7 +1312,7 @@ private:
             std::memcpy(e.f.v, &d[p], sizeof(float) * kDim); p += sizeof(float) * kDim;
             if (ver != kFeatVer) e.mtime = -1;   // older analysis: analysed again by the next pass (kept meanwhile)
             if (e.f.cls >= kNumCls) e.f.cls = cOther;
-            if (cv != kClsVer && e.f.ok)   // new rules from names (0.45: voice, rim, shaker, crash ...): sorted again, no analysis
+            if (cv != kClsVer && e.f.ok)   // new rules from names (0.45: vocal, rim, shaker, crash ...; 0.46: chord, pad, lead, keys, drum / music loop): sorted again, no analysis
             {
                 const int c = clsOfPath(e.path);
                 if (c >= 0) { e.f.cls = (uint8_t)c; e.f.src = csName; }
