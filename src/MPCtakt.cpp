@@ -2556,21 +2556,9 @@ private:
         const tk::Json* ins = j.get("instruments");
         if (!ins || ins->t != tk::Json::T::Arr) { setKitState(ksBadFile, 0); return ksBadFile; }
         applyKitFx(j);
-        // a kit of the kits folder ("<kits>/Bank 007 .../012 Name.json"): Kit Bank / Kit Prog point at it
-        int bank = -1, prog = -1;
-        if (path.compare(0, kitsDir_.size() + 1, kitsDir_ + "/") == 0)
-        {
-            const std::string rest = path.substr(kitsDir_.size() + 1), dirn = rest.substr(0, rest.find('/')), file = baseName(path);
-            if (dirn.size() >= 8 && dirn.compare(0, 5, "Bank ") == 0) bank = std::atoi(dirn.substr(5, 3).c_str());
-            if (!file.empty() && std::isdigit((unsigned char)file[0])) prog = std::atoi(file.c_str());
-        }
-        int p = prog >= 1 && prog <= 128 ? prog : 0;
-        if (bank >= 0 && bank < 128 && p > 0)
-        {
-            set(kKitBank, (float)bank); set(kKitProg, (float)p); notifyHostParameterChanged(kKitBank); notifyHostParameterChanged(kKitProg);
-            lastSel_ = (bank << 8) | p; selPending_ = false;
-            if (bank != kitNamesBank_) refreshKitNames(bank);
-        }
+        // 0.48: a kit loaded from a file (BROWSE, drop folder) comes into the current slot: Kit Bank / Kit Prog stay where
+        // they are, so Save Kit stores it there (0.37..0.47 jumped to the kit's own slot)
+        const int p = 0;
         return applyKit(ins, baseName(path), p);
     }
     // worker: the kit preview plays its pads' samples one after the other (0.35 s apart)
@@ -4441,7 +4429,7 @@ private:
     // a second tap (or LOAD, or the data-wheel push) puts it on the pad, SET REF makes the pad's sound the new reference,
     // VARY KIT gives every pad that is not Keep (the GEN page's Keep) a near sound, UNDO goes back (24 steps).
     struct SimRes { std::string path, name, folder; float match = 0.0f; int cls = -1; };
-    struct SimPad { std::string ref, lastSet; std::vector<SimRes> list; uint64_t key = 0; int pos = -1, refCls = -1, refSrc = 0; bool refOk = false; };
+    struct SimPad { std::string ref, lastSet; std::vector<SimRes> list; uint64_t key = 0; int pos = -1, refCls = -1, refSrc = 0; bool refOk = false;};
     struct SimUndo { std::array<std::string, kInst> paths, refs; };
 
     std::string padPath(int pad)
@@ -4578,7 +4566,10 @@ private:
     }
     int simVary(std::chrono::steady_clock::time_point now, bool settings)   // settings (0.45, Same Kit): the changed pads' settings go back to their defaults
     {
-        static const int lo[3] = {0, 2, 8}, hi[3] = {3, 10, 30};
+        // 0.48: each press goes further down the reference's list from the pad's current sound (Close: the next one,
+        // Medium: 2 further, Far: 5 further; from the reference: rank 1, 3, 9), never a sound on another pad; at the end
+        // of the list it starts again. (0.44..0.47 drew at random among ranks 1-3 / 3-10 / 9-30: a few sounds over and over.)
+        static const int lo[3] = {0, 2, 8}, step[3] = {1, 2, 5};
         const int a = std::min(std::max((int)std::lround(get(kSimAmt)), 0), 2);
         simUndoPush();
         std::vector<std::string> used;
@@ -4590,14 +4581,16 @@ private:
             if (padPath(i).empty()) continue;
             simRefresh(i, false);
             SimPad& sp = simPad_[i];
-            std::vector<int> cand;
-            for (int k = lo[a]; k < std::min(hi[a], (int)sp.list.size()); ++k)
-                if (k != sp.pos && std::find(used.begin(), used.end(), sp.list[(size_t)k].path) == used.end()) cand.push_back(k);
-            if (cand.empty())   // a short list: anything not used yet
-                for (int k = 0; k < (int)sp.list.size(); ++k) if (k != sp.pos && std::find(used.begin(), used.end(), sp.list[(size_t)k].path) == used.end()) { cand.push_back(k); break; }
-            if (cand.empty()) { ++none; continue; }
-            simRng_ = simRng_ * 1664525u + 1013904223u;
-            const int k = cand[(simRng_ >> 8) % cand.size()];
+            const int n = (int)sp.list.size();
+            auto free_ = [&](int k) { return k != sp.pos && std::find(used.begin(), used.end(), sp.list[(size_t)k].path) == used.end(); };
+            int k = -1;
+            if (n > 0)
+            {
+                int start = sp.pos < 0 ? lo[a] : sp.pos + step[a];   // from the sound the pad has now (after NEXT > too)
+                if (start >= n) start = std::min(lo[a], n - 1);   // the end of the list: again from the top
+                for (int t = 0; t < n && k < 0; ++t) { const int c = (start + t) % n; if (free_(c)) k = c; }
+            }
+            if (k < 0) { ++none; continue; }
             if (settings) padDefaults(i);
             if (simPut(i, sp.list[(size_t)k].path, now)) { sp.pos = k; used.push_back(sp.list[(size_t)k].path); ++changed; }
         }

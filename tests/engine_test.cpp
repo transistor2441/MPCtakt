@@ -555,7 +555,8 @@ int main()
       CHECK(bp.find("Bank 002") != std::string::npos, "Load Kit opens Bank 002 in the browser (%s / %s)", bp.c_str(), bi.c_str());
       r.setP("pit03", -7.0f); r.setP("kitProg", 1.0f); w();
       press("brload"); w(); w(); w();
-      CHECK(std::fabs(G("pit03") - 5.0f) < 0.01f && (int)G("kitProg") == 5 && (int)G("kitBank") == 2, "Load on the selected kit file loads it; Kit Bank / Prog follow (%d / %d)", (int)G("kitBank"), (int)G("kitProg"));
+      CHECK(std::fabs(G("pit03") - 5.0f) < 0.01f && (int)G("kitProg") == 1 && (int)G("kitBank") == 2, "0.48: Load on a kit file loads it into the current slot (Kit Bank / Prog stay %d / %d)", (int)G("kitBank"), (int)G("kitProg"));
+      r.setP("kitProg", 5.0f); w();
       // rename: cursor 1, character "D", then "r" "u" "m" "s" and spaces
       const char* want = "Drums";
       for (int i = 0; i < 24; ++i)
@@ -1384,6 +1385,18 @@ int main()
         CHECK(a1 != b1 && a2 == b2 && a3 != b3 && a3.find("/tmp/mpctakt_simlib/") == 0, "0.44: VARY KIT changes the pads that are not Keep (%s, %s)", a1.c_str(), a3.c_str());
         push("sundo");
         CHECK(r.p.padPathForTest(0) == b1 && r.p.padPathForTest(2) == b3, "0.44: UNDO puts the kit back");
+        {   // 0.48: VARY KIT, again and again: Close walks down the list (rank 1, 2, 3, 4), never the same sound twice
+            r.setP("simamt", 0.0f); std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            std::vector<int> ranks; std::vector<std::string> got;
+            const int p0 = r.p.simPosForTest(0), s0 = p0 < 0 ? 0 : p0 + 1;   // from the pad's current rank
+            for (int t = 0; t < 4; ++t)
+            { push("svary"); std::this_thread::sleep_for(std::chrono::milliseconds(250)); ranks.push_back(r.p.simPosForTest(0)); got.push_back(r.p.padPathForTest(0)); }
+            std::sort(got.begin(), got.end());
+            CHECK(ranks[0] == s0 && ranks[1] == s0 + 1 && ranks[2] == s0 + 2 && ranks[3] == s0 + 3 && std::unique(got.begin(), got.end()) == got.end(),
+                  "0.48: VARY KIT x4 (Close) walks down the list: ranks %d %d %d %d (from %d), four different sounds", ranks[0], ranks[1], ranks[2], ranks[3], p0);
+            for (int t = 0; t < 4; ++t) push("sundo");
+            r.setP("simamt", 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        }
         {   // 0.46: GEN > SIMILAR with Gen Scope = Sample + Settings (pad 2 Keep), then GENERATE with Sample Only
             r.setP("lvl01", 0.3f); r.setP("lvl03", 0.31f); r.setP("samescope", 1.0f); r.setP("l1ofs01", 40.0f);
             std::this_thread::sleep_for(std::chrono::milliseconds(200));

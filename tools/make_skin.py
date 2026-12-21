@@ -666,12 +666,12 @@ def make_fx_pngs(out):
             db_.text(((70 - tw) / 2, 11), txt, fill=(0x10, 0x10, 0x10, 0xff) if on else (0xee, 0xee, 0xee, 0xff), font=font(20))
             b.save(os.path.join(out, "tk_mx_%s%s.png" % (nm, "_on" if on else "")))
             # 0.45: the MIXER's own, bigger
-            b = Image.new("RGBA", (74, 60), (0, 0, 0, 0)); db_ = ImageDraw.Draw(b)
-            db_.rounded_rectangle([0, 0, 73, 59], radius=8, fill=on_col if on else (0x3a, 0x3a, 0x40, 0xff), outline=(0x88, 0x88, 0x8c, 0xff), width=1)
-            fz = 25
+            b = Image.new("RGBA", (74, 48), (0, 0, 0, 0)); db_ = ImageDraw.Draw(b)   # 0.48: 48 px tall (was 60)
+            db_.rounded_rectangle([0, 0, 73, 47], radius=8, fill=on_col if on else (0x3a, 0x3a, 0x40, 0xff), outline=(0x88, 0x88, 0x8c, 0xff), width=1)
+            fz = 24
             while db_.textlength(txt, font=font(fz, True)) > 68 and fz > 16: fz -= 1
             tw = db_.textlength(txt, font=font(fz, True))
-            db_.text(((74 - tw) / 2, (60 - fz) / 2 - 3), txt, fill=(0x10, 0x10, 0x10, 0xff) if on else (0xee, 0xee, 0xee, 0xff), font=font(fz, True))
+            db_.text(((74 - tw) / 2, (48 - fz) / 2 - 3), txt, fill=(0x10, 0x10, 0x10, 0xff) if on else (0xee, 0xee, 0xee, 0xff), font=font(fz, True))
             b.save(os.path.join(out, "tk_mxb_%s%s.png" % (nm, "_on" if on else "")))
     for on in (False, True):   # LFO Sync: a button that says its state
         b = Image.new("RGBA", (190, 58), (0, 0, 0, 0)); dbb = ImageDraw.Draw(b)
@@ -738,7 +738,7 @@ def page_fx(prm, name):
 
 # ---- MIXER (0.32, 0.33): 16 strips -------------------------------------------------------------------------------
 MXW = 80
-MX_METER_Y, MX_METER_H = 42, 198   # 0.45: the whole height (0..628), bigger texts
+MX_METER_Y, MX_METER_H = 66, 196   # 0.45: the whole height (0..628), bigger texts; 0.48: the pad number on top
 
 
 def tiny_knob(name, kind, handle, r):
@@ -752,21 +752,24 @@ def page_mixer(prm):
     c = [label("probe", "Value", prm("Probe M"), rect(1180, 2, 90, 30), 22.0, "00000000")]
     for k in range(16):
         x, n = k * MXW, "%02d" % (k + 1)
-        c += [image("strip bg %d" % k, "ff1a1a1c" if k % 2 == 0 else "ff202024", rect(x + 1, 0, MXW - 2, 628)),
-              label("name %d" % k, "Value", prm("Pad Name " + n), rect(x + 2, 4, MXW - 4, 34), 22.0, "ffffffff"),
+        num = text_label("pad no %d" % k, str(k + 1), rect(x + 2, 0, MXW - 4, 32), 28.0, "ffd31145")   # 0.48: the pad number
+        set_(get(get(get(num, "componentData"), "data"), "textStyle"), "justification", "horizontallyCentred verticallyCentred")
+        set_(get(get(get(get(num, "componentData"), "data"), "textStyle"), "font"), "style", "Bold")
+        c += [image("strip bg %d" % k, "ff1a1a1c" if k % 2 == 0 else "ff202024", rect(x + 1, 0, MXW - 2, 628)), num,
+              label("name %d" % k, "Value", prm("Pad Name " + n), rect(x + 2, 32, MXW - 4, 30), 20.0, "ffffffff"),
               strip("meter %d" % k, "tk_meter.png", METER_FRAMES, prm("Meter " + n), rect(x + 8, MX_METER_Y, 14, MX_METER_H)),
               image("fader track %d" % k, "0", rect(x + 44, MX_METER_Y, 8, MX_METER_H), "tk_ftrack.png"),
               xypad("fader %d" % k, FIXED_MID, prm("Level " + n), "tk_fcap.png", rect(x + 24, MX_METER_Y - 9, 48, MX_METER_H + 18)),
-              label("level %d" % k, "Value", prm("Level " + n), rect(x + 2, 246, MXW - 4, 30), 26.0, "ffdedede"),
-              tiny_knob("pan %d" % k, "knobMixBi", prm("Pan " + n), rect(x + 2, 278, 76, 78)),
-              tiny_knob("gain %d" % k, "knobMixBi", prm("Gain " + n), rect(x + 2, 358, 76, 78)),
+              label("level %d" % k, "Value", prm("Level " + n), rect(x + 2, 270, MXW - 4, 28), 24.0, "ffdedede"),
+              tiny_knob("pan %d" % k, "knobMixBi", prm("Pan " + n), rect(x + 2, 300, 76, 78)),
+              tiny_knob("gain %d" % k, "knobMixBi", prm("Gain " + n), rect(x + 2, 378, 76, 78)),
               entry("mute %d" % k, "Button", {"version": 2, "onImage": "tk_mxb_m_on.png", "offImage": "tk_mxb_m.png", "buttonId": 1,
                                              "numButtonsInGroup": 1, "handleName": prm("Mute " + n), "gestureBehaviour": "Instant"},
-                    rect(x + 3, 440, 74, 60)),
+                    rect(x + 3, 462, 74, 48)),
               entry("solo %d" % k, "Button", {"version": 2, "onImage": "tk_mxb_s_on.png", "offImage": "tk_mxb_s.png", "buttonId": 1,
                                              "numButtonsInGroup": 1, "handleName": prm("Solo " + n), "gestureBehaviour": "Instant"},
-                    rect(x + 3, 504, 74, 60)),
-              tiny_knob("out %d" % k, "textMenuBig", prm("Out " + n), rect(x + 2, 570, 76, 54))]
+                    rect(x + 3, 512, 74, 48)),
+              tiny_knob("out %d" % k, "textMenuBig", prm("Out " + n), rect(x + 2, 564, 76, 48))]
     return c
 
 
@@ -787,7 +790,7 @@ def mixer_defs(defs):
         tm = copy.deepcopy(next(d for d in defs if get(d, "key") == "textMenu")); set_(tm, "key", "textMenuBig")
         for e in get(get(tm, "value"), "componentsData"):
             cd = get(e, "componentData")
-            set_(get(e, "bounds"), "bounds", "0 0 76 54")
+            set_(get(e, "bounds"), "bounds", "0 0 76 48")
             if get(cd, "name") == "value":
                 f = get(get(get(cd, "data"), "textStyle"), "font"); set_(f, "height", 24.0); set_(f, "style", "SemiBold")
         defs.append(tm)

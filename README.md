@@ -3,7 +3,7 @@
 16-pad drum sampler for the Akai MPC standalone (made on an MPC Live III), by transistor2441. VST2 built with the
 MPC Plugin Builder SDK 1.2.
 
-**Status: prototype 0.47** (December 2026). It plays and is tested on the MPC every version; see the history below
+**Status: prototype 0.48** (December 2026). It plays and is tested on the MPC every version; see the history below
 and `docs/WISHLIST.md` for what is waiting for a test on the machine.
 
 ## What it does
@@ -66,6 +66,16 @@ g++ -std=c++17 -O2 -Isrc tools/genkits.cpp -o genkits && ./genkits <Content fold
 - A soft clipper keeps the output below 0 dBFS; it is a safety net, not a limiter.
 
 # History
+
+## 0.48
+- **MIXER**: the pad number on top of each strip (big, red); meters a little shorter, MUTE / SOLO / Out buttons lower.
+- **Kits from BROWSE (or the drop folder) load into the current slot**: Kit Bank / Kit Prog stay where they are, so
+  Save Kit stores the kit there (before, they jumped to the slot of the kit loaded).
+- **Longer list lines** (BROWSE, SIMILAR): the SDK framework wrote at most 31 characters of a value text; it now
+  writes up to 127 (framework patch in our SDK copy; the MPC reads value texts into a 256-byte buffer).
+- **GEN > SIMILAR and VARY KIT walk down the list**: each press takes the next sound after the pad's current one
+  (Close: the next, Medium: 2 further, Far: 5 further), never a sound already on another pad, and starts again at the
+  end of the list. Before, they drew at random among the same few nearest sounds.
 
 ## 0.47
 - **Pad banks.** On a plugin track each MPC bank is one octave above the previous one, so only A, C, E and G never

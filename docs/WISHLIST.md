@@ -16,6 +16,7 @@ Efforts : **S** = 1 version, **M** = 2 à 3, **L** = 4 à 6, **XL** = plus de 6.
 | 0.32 | MIXER ; Drive Pre / Post ; courbes réelles du filtre et de l'EQ ; kits dans le navigateur ; renommage des kits et des banques |
 | 0.33 | SRR / BR ; 5 caractères de drive ; delay, reverb et chorus en envoi ; time-stretch (onglet STRETCH) ; boutons avec texte ; MIXER revu |
 | 0.34 | Envois vers les returns de la MPC (par bus) ; sorties des effets sur bus ; delay / chorus vers la reverb ; pages DELAY, REVERB, CHORUS avec images ; durée en mesures sur STRETCH |
+| 0.48 | MIXER : numéro du pad en haut, contrôles moins hauts ; kits chargés à l'emplacement en cours ; lignes plus longues (BROWSE, SIMILAR) ; SIMILAR / VARY KIT avancent dans la liste |
 | 0.47 | Banques de pads : A joue, C / E / G agissent selon la page (GEN, MUTE, MIXER, KITS, SIMILAR, copier / coller) ; Sel Notes devient Bank Keys |
 | 0.46.1 | Molette de SIMILAR : bande de défilement à droite de la liste (la toucher donne le focus) |
 | 0.46 | LFO Polarity / Offset ; GEN : SIMILAR et Gen Scope (Sample Only / + Settings) ; Duck sur EDIT ; molette de SIMILAR ; types vocal, chord, pad, lead, keys, drum loop, music loop ; dernière note reçue (page MIDI) |
