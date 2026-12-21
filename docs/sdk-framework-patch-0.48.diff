@@ -1,0 +1,23 @@
+diff --git a/framework/mpc_plugin.h b/framework/mpc_plugin.h
+index c1f1ad5..9a61953 100644
+--- a/framework/mpc_plugin.h
++++ b/framework/mpc_plugin.h
+@@ -924,6 +924,9 @@ inline VstIntPtr dispatcher(AEffect* e, VstInt32 opcode, VstInt32 index, VstIntP
+     if (p == nullptr) return 0;
+     char* str = static_cast<char*>(ptr);
+     const int kStr = 32; // we never write more than this many chars (+NUL) into host string buffers
++    // MPCtakt patch: the MPC (a JUCE host) reads value texts into a 256-byte buffer (host_sim: 1024); 32 cut the
++    // lines of the browser and of SIMILAR. Value texts only: names and labels keep 32.
++    const int kDisplayStr = 128;
+ 
+     switch (opcode)
+     {
+@@ -947,7 +950,7 @@ inline VstIntPtr dispatcher(AEffect* e, VstInt32 opcode, VstInt32 index, VstIntP
+             copyString(str, kStr, p->param(index).unit.c_str()); return 0;
+         case effGetParamDisplay:
+             if (index < 0 || index >= p->numParams()) return 0;
+-            copyString(str, kStr, p->displayText(index).c_str()); return 0;
++            copyString(str, kDisplayStr, p->displayText(index).c_str()); return 0;   // MPCtakt: longer value texts (list lines)
+         case effGetParamName:
+             if (index < 0 || index >= p->numParams()) return 0;
+             copyString(str, kStr, p->param(index).name.c_str()); return 0;
