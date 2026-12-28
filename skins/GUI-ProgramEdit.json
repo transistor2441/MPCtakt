@@ -67660,7 +67660,7 @@
                   "showWhenDataModelInvalid": "Hide",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "23 45 278 107"
+                  "bounds": "16 0 300 96"
                 }
               },
               {
@@ -67689,7 +67689,7 @@
                   "showWhenDataModelInvalid": "Hide",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "343 45 278 107"
+                  "bounds": "336 0 300 96"
                 }
               },
               {
@@ -67723,7 +67723,7 @@
                   "showWhenDataModelInvalid": "Hide",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "663 45 278 107"
+                  "bounds": "656 17 290 62"
                 }
               },
               {
@@ -67757,7 +67757,7 @@
                   "showWhenDataModelInvalid": "Hide",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "983 45 278 107"
+                  "bounds": "976 17 290 62"
                 }
               },
               {
@@ -67786,7 +67786,36 @@
                   "showWhenDataModelInvalid": "Hide",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "23 196 278 107"
+                  "bounds": "16 100 300 96"
+                }
+              },
+              {
+                "version": 2,
+                "componentData": {
+                  "version": 1,
+                  "name": "Kit State",
+                  "type": "knobUniMenu L16",
+                  "data": {
+                    "version": 1,
+                    "handleName": "Data"
+                  }
+                },
+                "handle remapping": {
+                  "version": 1,
+                  "map": [
+                    {
+                      "key": "Data",
+                      "value": "Parameter 1256"
+                    }
+                  ]
+                },
+                "bounds": {
+                  "version": 1,
+                  "acceptsHWFocus": "Yes",
+                  "showWhenDataModelInvalid": "Hide",
+                  "whenVisible": "Always",
+                  "boundsType": "Absolute",
+                  "bounds": "336 100 300 96"
                 }
               },
               {
@@ -67820,36 +67849,7 @@
                   "showWhenDataModelInvalid": "Hide",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "343 196 278 107"
-                }
-              },
-              {
-                "version": 2,
-                "componentData": {
-                  "version": 1,
-                  "name": "Kit State",
-                  "type": "knobUniMenu L16",
-                  "data": {
-                    "version": 1,
-                    "handleName": "Data"
-                  }
-                },
-                "handle remapping": {
-                  "version": 1,
-                  "map": [
-                    {
-                      "key": "Data",
-                      "value": "Parameter 1256"
-                    }
-                  ]
-                },
-                "bounds": {
-                  "version": 1,
-                  "acceptsHWFocus": "Yes",
-                  "showWhenDataModelInvalid": "Hide",
-                  "whenVisible": "Always",
-                  "boundsType": "Absolute",
-                  "bounds": "663 196 278 107"
+                  "bounds": "656 117 290 62"
                 }
               },
               {
@@ -67883,18 +67883,23 @@
                   "showWhenDataModelInvalid": "Hide",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "983 196 278 107"
+                  "bounds": "976 117 290 62"
                 }
               },
               {
                 "version": 2,
                 "componentData": {
                   "version": 1,
-                  "name": "Name Pos",
-                  "type": "knobUni",
+                  "name": "Save Kit As",
+                  "type": "Button",
                   "data": {
-                    "version": 1,
-                    "handleName": "Data"
+                    "version": 2,
+                    "onImage": "tk_btn_save_kit_as_on.png",
+                    "offImage": "tk_btn_save_kit_as.png",
+                    "buttonId": 1,
+                    "numButtonsInGroup": 1,
+                    "handleName": "Data",
+                    "gestureBehaviour": "Hold"
                   }
                 },
                 "handle remapping": {
@@ -67902,7 +67907,7 @@
                   "map": [
                     {
                       "key": "Data",
-                      "value": "Parameter 2675"
+                      "value": "ResetOnGestureEnd/Parameter 3120"
                     }
                   ]
                 },
@@ -67912,36 +67917,7 @@
                   "showWhenDataModelInvalid": "Hide",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "23 346 278 107"
-                }
-              },
-              {
-                "version": 2,
-                "componentData": {
-                  "version": 1,
-                  "name": "Name Chr",
-                  "type": "knobUni",
-                  "data": {
-                    "version": 1,
-                    "handleName": "Data"
-                  }
-                },
-                "handle remapping": {
-                  "version": 1,
-                  "map": [
-                    {
-                      "key": "Data",
-                      "value": "Parameter 2676"
-                    }
-                  ]
-                },
-                "bounds": {
-                  "version": 1,
-                  "acceptsHWFocus": "Yes",
-                  "showWhenDataModelInvalid": "Hide",
-                  "whenVisible": "Always",
-                  "boundsType": "Absolute",
-                  "bounds": "343 346 278 107"
+                  "bounds": "16 200 290 56"
                 }
               },
               {
@@ -67975,7 +67951,7 @@
                   "showWhenDataModelInvalid": "Hide",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "663 346 278 107"
+                  "bounds": "336 200 290 56"
                 }
               },
               {
@@ -68009,7 +67985,7 @@
                   "showWhenDataModelInvalid": "Hide",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "983 346 278 107"
+                  "bounds": "656 200 290 56"
                 }
               },
               {
@@ -68026,7 +68002,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 36.0
+                        "height": 26.0
                       },
                       "colour": "ffffffff",
                       "justification": "left verticallyCentred",
@@ -68046,7 +68022,7 @@
                   "showWhenDataModelInvalid": "Show",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "40 470 1200 56"
+                  "bounds": "24 260 1240 34"
                 }
               },
               {
@@ -68063,7 +68039,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 34.0
+                        "height": 30.0
                       },
                       "colour": "ff4ce06a",
                       "justification": "left verticallyCentred",
@@ -68083,7 +68059,59 @@
                   "showWhenDataModelInvalid": "Show",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "40 530 1200 50"
+                  "bounds": "24 294 1240 36"
+                }
+              },
+              {
+                "version": 2,
+                "componentData": {
+                  "version": 1,
+                  "name": "kbd",
+                  "type": "Image",
+                  "data": {
+                    "version": 2,
+                    "imageType": "Regular",
+                    "colour": "0",
+                    "image": "tk_kbd.png"
+                  }
+                },
+                "handle remapping": {
+                  "version": 1,
+                  "map": []
+                },
+                "bounds": {
+                  "version": 1,
+                  "acceptsHWFocus": "No",
+                  "showWhenDataModelInvalid": "Show",
+                  "whenVisible": "Always",
+                  "boundsType": "Absolute",
+                  "bounds": "16 332 1248 292"
+                }
+              },
+              {
+                "version": 2,
+                "componentData": {
+                  "version": 1,
+                  "name": "kb touch",
+                  "type": "XYPad",
+                  "data": {
+                    "version": 1,
+                    "xPositionHandle": "ResetOnGestureEnd/Parameter 3121",
+                    "yPositionHandle": "ResetOnGestureEnd/Parameter 3122",
+                    "image": "tk_none.png"
+                  }
+                },
+                "handle remapping": {
+                  "version": 1,
+                  "map": []
+                },
+                "bounds": {
+                  "version": 1,
+                  "acceptsHWFocus": "No",
+                  "showWhenDataModelInvalid": "Show",
+                  "whenVisible": "Always",
+                  "boundsType": "Absolute",
+                  "bounds": "16 332 1248 292"
                 }
               },
               {
@@ -68120,7 +68148,7 @@
                   "showWhenDataModelInvalid": "Show",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "1180 2 90 30"
+                  "bounds": "1100 210 90 30"
                 }
               }
             ]
@@ -71574,7 +71602,7 @@
                       "case": "Original"
                     },
                     "type": "Value",
-                    "handleName": "Parameter 1307"
+                    "handleName": "Parameter 3104"
                   }
                 },
                 "handle remapping": {
@@ -71942,7 +71970,7 @@
                       "case": "Original"
                     },
                     "type": "Value",
-                    "handleName": "Parameter 1308"
+                    "handleName": "Parameter 3105"
                   }
                 },
                 "handle remapping": {
@@ -72310,7 +72338,7 @@
                       "case": "Original"
                     },
                     "type": "Value",
-                    "handleName": "Parameter 1309"
+                    "handleName": "Parameter 3106"
                   }
                 },
                 "handle remapping": {
@@ -72678,7 +72706,7 @@
                       "case": "Original"
                     },
                     "type": "Value",
-                    "handleName": "Parameter 1310"
+                    "handleName": "Parameter 3107"
                   }
                 },
                 "handle remapping": {
@@ -73046,7 +73074,7 @@
                       "case": "Original"
                     },
                     "type": "Value",
-                    "handleName": "Parameter 1311"
+                    "handleName": "Parameter 3108"
                   }
                 },
                 "handle remapping": {
@@ -73414,7 +73442,7 @@
                       "case": "Original"
                     },
                     "type": "Value",
-                    "handleName": "Parameter 1312"
+                    "handleName": "Parameter 3109"
                   }
                 },
                 "handle remapping": {
@@ -73782,7 +73810,7 @@
                       "case": "Original"
                     },
                     "type": "Value",
-                    "handleName": "Parameter 1313"
+                    "handleName": "Parameter 3110"
                   }
                 },
                 "handle remapping": {
@@ -74150,7 +74178,7 @@
                       "case": "Original"
                     },
                     "type": "Value",
-                    "handleName": "Parameter 1314"
+                    "handleName": "Parameter 3111"
                   }
                 },
                 "handle remapping": {
@@ -74518,7 +74546,7 @@
                       "case": "Original"
                     },
                     "type": "Value",
-                    "handleName": "Parameter 1315"
+                    "handleName": "Parameter 3112"
                   }
                 },
                 "handle remapping": {
@@ -74886,7 +74914,7 @@
                       "case": "Original"
                     },
                     "type": "Value",
-                    "handleName": "Parameter 1316"
+                    "handleName": "Parameter 3113"
                   }
                 },
                 "handle remapping": {
@@ -75254,7 +75282,7 @@
                       "case": "Original"
                     },
                     "type": "Value",
-                    "handleName": "Parameter 1317"
+                    "handleName": "Parameter 3114"
                   }
                 },
                 "handle remapping": {
@@ -75622,7 +75650,7 @@
                       "case": "Original"
                     },
                     "type": "Value",
-                    "handleName": "Parameter 1318"
+                    "handleName": "Parameter 3115"
                   }
                 },
                 "handle remapping": {
@@ -75990,7 +76018,7 @@
                       "case": "Original"
                     },
                     "type": "Value",
-                    "handleName": "Parameter 1319"
+                    "handleName": "Parameter 3116"
                   }
                 },
                 "handle remapping": {
@@ -76358,7 +76386,7 @@
                       "case": "Original"
                     },
                     "type": "Value",
-                    "handleName": "Parameter 1320"
+                    "handleName": "Parameter 3117"
                   }
                 },
                 "handle remapping": {
@@ -76726,7 +76754,7 @@
                       "case": "Original"
                     },
                     "type": "Value",
-                    "handleName": "Parameter 1321"
+                    "handleName": "Parameter 3118"
                   }
                 },
                 "handle remapping": {
@@ -77094,7 +77122,7 @@
                       "case": "Original"
                     },
                     "type": "Value",
-                    "handleName": "Parameter 1322"
+                    "handleName": "Parameter 3119"
                   }
                 },
                 "handle remapping": {
@@ -96001,6 +96029,13 @@
           "A",
           "B",
           "A+B"
+        ]
+      },
+      {
+        "key": "Parameter 3120",
+        "value": [
+          "Off",
+          "On"
         ]
       },
       {

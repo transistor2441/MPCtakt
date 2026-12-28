@@ -130,7 +130,7 @@ constexpr int kEZoom     = kWYZoom + 1;                     // 801: ENV zoom x
 constexpr int kEPos      = kEZoom + 1;                      // 802: ENV view centre (fraction of the time span)
 constexpr int kEYZoom    = kEPos + 1;                       // 803: ENV zoom y (waveform only)
 constexpr int kHR        = kEYZoom + 1;                     // 804: handle R (end of the release), ENV view position
-constexpr int kTouchPads = 21;                              // WAVE: zoom x, zoom y, S, E; ENV: zoom x, zoom y, A, D, R, Sus, A/D/R curve; 13, 14: pan (0.16)
+constexpr int kTouchPads = 22; /* 21: KITS keyboard (0.49) */                              // WAVE: zoom x, zoom y, S, E; ENV: zoom x, zoom y, A, D, R, Sus, A/D/R curve; 13, 14: pan (0.16)
 constexpr int kTouch0    = kHR + 1;                         // 805..830: touch X / Y of surfaces 0..12 (ResetOnGestureEnd)
 constexpr int kEGWave0   = kTouch0 + 2 * 13;                 // 831..1022: ENV page waveform columns
 constexpr int kEGEnv0    = kEGWave0 + kWCols;               // 1023..1214: ENV page envelope columns
@@ -348,7 +348,11 @@ constexpr int kELfoOfs0 = kELfoPol0 + 3;                           // 3 mirrors
 constexpr int kEDuck = kELfoOfs0 + 3;                              // mirror of Duck NN
 // 0.47: page probes of KITS and SIMILAR (the pad banks C, E, G act on the page shown)
 constexpr int kProbeK = kEDuck + 1, kProbeSi = kEDuck + 2;
-constexpr int kNumParams = kProbeSi + 1;
+// 0.49: MIXER names without the pad number; KITS: SAVE AS and the on-screen keyboard (a touch surface, X / Y)
+constexpr int kMixName0 = kProbeSi + 1;                          // [16] display: the sample name of pad k
+constexpr int kKitSaveAs = kMixName0 + kInst;                    // push: save the pads as a new kit (first free slot), named
+constexpr int kKbTouch = kKitSaveAs + 1;                         // 2: the keyboard's touch surface
+constexpr int kNumParams = kKbTouch + 2;
 const char* const kLfoRateNames[] = { "8 bars", "4 bars", "2 bars", "1 bar", "1/2D", "1/2", "1/2T", "1/4D", "1/4", "1/4T",
                                       "1/8D", "1/8", "1/8T", "1/16D", "1/16", "1/16T", "1/32", "1/32T", "1/64" };
 const double kLfoRateBars[] = { 8, 4, 2, 1, 0.75, 0.5, 1.0 / 3, 0.375, 0.25, 1.0 / 6, 0.1875, 0.125, 1.0 / 12, 0.09375, 0.0625,
@@ -842,6 +846,10 @@ public:
                 addParam(mpc::choiceParam("e_duck", "Duck", {"Off", "A", "B", "A+B"}, 0));
                 shown(mpc::intParam("probek", "Probe K", 0, 100000, 0));    // 0.47
                 shown(mpc::intParam("probesi", "Probe Si", 0, 100000, 0));
+                for (int k = 0; k < kInst; ++k) { char id[16], nm[20]; std::snprintf(id, sizeof id, "mixname%02d", k + 1); std::snprintf(nm, sizeof nm, "Mix Name %02d", k + 1); shown(mpc::intParam(id, nm, 0, 100000, 0)); }   // 0.49
+                addParam(mpc::boolParam("kitsaveas", "Save Kit As", false));
+                shown(mpc::floatParam("kbx", "KB X", 0.0f, 1.0f, 0.0f, "", 4));
+                shown(mpc::floatParam("kby", "KB Y", 0.0f, 1.0f, 0.0f, "", 4));
             }
             for (bool& a : touchArmed_) a = true;
             for (auto& m : ccMap_) m.store(kNoParam);
@@ -1192,6 +1200,12 @@ public:
             char b[16]; const int v = (int)std::lround(plain * 50.0f);
             if (v == 0) std::snprintf(b, sizeof b, "C"); else std::snprintf(b, sizeof b, "%s%d", v < 0 ? "L" : "R", std::abs(v));
             out = b; return true;
+        }
+        if (index >= kMixName0 && index < kMixName0 + kInst)   // 0.49: MIXER: the name alone (the number is above)
+        {
+            const int k = (int)std::lround(get(pidx(pSample, index - kMixName0)));
+            out = k >= 1 && k <= (int)names_.size() ? stripNumber(names_[(size_t)k - 1]).substr(0, 24) : std::string("-");
+            return true;
         }
         if (index >= kPadName0 && index < kPadName0 + kInst)
         {
@@ -1906,7 +1920,7 @@ private:
             if (key != gridKey_ || force_grid_)
             {
                 gridKey_ = key; force_grid_ = false; gridSeq_ = (gridSeq_ + 1) % 100000;
-                for (int i = 0; i < kInst; ++i) { set(kPadName0 + i, (float)gridSeq_); notifyHostParameterChanged(kPadName0 + i); }
+                for (int i = 0; i < kInst; ++i) { set(kPadName0 + i, (float)gridSeq_); notifyHostParameterChanged(kPadName0 + i); set(kMixName0 + i, (float)gridSeq_); notifyHostParameterChanged(kMixName0 + i); }
                 const int ci = std::min(std::max(curInst_.load(), 0), kInst - 1);
                 set(kGridX, (float)(ci % 4) / 3.0f); notifyHostParameterChanged(kGridX);
                 set(kGridY, (float)(ci / 4) / 3.0f); notifyHostParameterChanged(kGridY);   // pad 1..4 = bottom row = 0
@@ -2179,6 +2193,7 @@ private:
             const char c = editName_[(size_t)i];
             if (i + 1 == pos) { t += '['; t += c == ' ' ? '_' : c; t += ']'; } else t += c;
         }
+        t += kbLower_ ? "      abc" : "      ABC";   // 0.49: the keyboard's case
         { std::lock_guard<std::mutex> l(kitMx_); editNameText_ = t; }
         editSeq_ = (editSeq_ + 1) % 100000; set(kEditName, (float)editSeq_); notifyHostParameterChanged(kEditName);
     }
@@ -2198,7 +2213,7 @@ private:
     }
     void updateRename()
     {
-        if (stateLoaded_.load(std::memory_order_acquire) || !renBaseline_) { renBaseline_ = true; pushSync(psRenKit, psRenBank); }
+        if (stateLoaded_.load(std::memory_order_acquire) || !renBaseline_) { renBaseline_ = true; pushSync(psRenKit, psRenBank); pushSync(psKitSaveAs, psKitSaveAs); }
         const int bank = (int)std::lround(get(kKitBank)), prog = (int)std::lround(get(kKitProg));
         const int sel = (bank << 8) | prog;
         if (sel != renSel_)
@@ -2209,7 +2224,9 @@ private:
             editName_.assign((size_t)kNameLen, ' ');
             for (size_t i = 0; i < nm.size() && i < (size_t)kNameLen; ++i) editName_[i] = kNameChars[charIndex(nm[i])] == nm[i] ? nm[i] : '_';
             lastNamePos_ = -1;
-            set(kNamePos, 1.0f); notifyHostParameterChanged(kNamePos);
+            // 0.49: the cursor after the name (typing on the keyboard adds to it)
+            const float endPos = (float)std::min((int)trimmedName().size() + 1, kNameLen);
+            set(kNamePos, endPos); notifyHostParameterChanged(kNamePos);
         }
         const int pos = std::min(std::max((int)std::lround(get(kNamePos)), 1), kNameLen);
         const int chr = std::min(std::max((int)std::lround(get(kNameChr)), 0), kNumNameChars - 1);
@@ -2227,9 +2244,60 @@ private:
         }
         else if (renInfoUntil_.time_since_epoch().count() != 0 && std::chrono::steady_clock::now() >= renInfoUntil_)
         { renInfoUntil_ = {}; updateEditText(); }
+        // 0.49: the keyboard: a key acts when the finger leaves it (the key under the finger's first touch)
+        readTouch(21, kbTouch_);
+        if (!kbTouch_.down && kbWasDown_)
+            kbKey(std::min(3, std::max(0, (int)((1.0f - kbTouch_.y0) * 4.0f))), std::min(11, std::max(0, (int)(kbTouch_.x0 * 12.0f))));
+        kbWasDown_ = kbTouch_.down;
         if (took(psRenKit)) renameKit(bank, prog);
         if (took(psRenBank)) renameBank(bank);
+        if (took(psKitSaveAs)) saveKitAs(bank, prog);
     }
+    // 0.49: the KITS keyboard, 4 rows of 12 keys (= the picture drawn by make_skin.py). \b back, \1 clear, \2 / \3 cursor
+    // left / right, \4 lower / upper case; the four last keys of the bottom row are one space bar.
+    static constexpr const char* kKbRows[4] = {"1234567890-\b", "QWERTYUIOP_\1", "ASDFGHJKL.\2\3", "\4ZXCVBNM    "};
+    void kbKey(int row, int col)
+    {
+        const char c = kKbRows[row][col];
+        int pos = std::min(std::max(lastNamePos_ < 1 ? (int)std::lround(get(kNamePos)) : lastNamePos_, 1), kNameLen);
+        if (c == '\b') { if (pos > 1) { editName_.erase((size_t)pos - 2, 1); editName_.push_back(' '); --pos; } }
+        else if (c == '\1') { editName_.assign((size_t)kNameLen, ' '); pos = 1; }
+        else if (c == '\2') pos = std::max(1, pos - 1);
+        else if (c == '\3') pos = std::min(kNameLen, pos + 1);
+        else if (c == '\4') kbLower_ = !kbLower_;
+        else
+        {
+            const char w = (kbLower_ && c >= 'A' && c <= 'Z') ? (char)(c - 'A' + 'a') : c;
+            editName_.insert((size_t)pos - 1, 1, w); editName_.resize((size_t)kNameLen);
+            pos = std::min(kNameLen, pos + 1);
+        }
+        lastNamePos_ = pos; set(kNamePos, (float)pos); notifyHostParameterChanged(kNamePos);
+        lastNameChr_ = charIndex(editName_[(size_t)pos - 1]); set(kNameChr, (float)lastNameChr_); notifyHostParameterChanged(kNameChr);
+        updateEditText();
+    }
+  public:
+    void kbKeyForTest(int row, int col) { kbKey(row, col); }
+    std::string editNameForTest() const { return trimmedName(); }
+    // 0.49: SAVE AS: the pads as a new kit, named as typed, in the first free slot of the bank from Kit Prog on
+    KitState saveKitAs(int bank, int prog)
+    {
+        const std::string dir = bankDir(bank);
+        int slot = -1;
+        for (int t = 0; t < 128 && slot < 0; ++t) { const int p = (prog - 1 + t) % 128 + 1; if (tk::findKitFile(dir, p).empty()) slot = p; }
+        if (slot < 0) { setRenameInfo("SAVE AS: the bank is full (128 kits)"); return ksWriteErr; }
+        std::string nm = trimmedName();
+        if (nm.empty()) { char b[16]; std::snprintf(b, sizeof b, "Kit %03d", slot); nm = b; }
+        const KitState st = saveKit(bank, slot, &nm);
+        if (st == ksSaved)
+        {
+            lastSel_ = (bank << 8) | slot; selPending_ = false;   // no Auto Load of what was just saved
+            renSel_ = lastSel_;                                     // the name being edited stays
+            set(kKitProg, (float)slot); notifyHostParameterChanged(kKitProg);
+            char b[64]; std::snprintf(b, sizeof b, "saved as %03d %s", slot, nm.c_str()); setRenameInfo(b);
+        }
+        return st;
+    }
+  private:
   public:
     bool renameKit(int bank, int prog)
     {
@@ -2581,14 +2649,14 @@ private:
         const std::string f = tk::findBankFolder(kitsDir_, bank);
         return kitsDir_ + "/" + (f.empty() ? tk::bankFolder(bank) : f);
     }
-    KitState saveKit(int bank, int prog)
+    KitState saveKit(int bank, int prog, const std::string* newName = nullptr)   // 0.49: newName: SAVE AS into an empty slot
     {
         tk::makeDir(kitsDir_);
         const std::string dir = bankDir(bank);
         if (!tk::makeDir(dir)) { setKitState(ksNoFolder, prog); return ksNoFolder; }
         std::string name;
-        std::string file = tk::findKitFile(dir, prog, &name);
-        if (file.empty()) { char b[32]; std::snprintf(b, sizeof b, "Kit %03d", prog); name = b; char f[64]; std::snprintf(f, sizeof f, "%03d %s.json", prog, name.c_str()); file = f; }
+        std::string file = newName ? std::string() : tk::findKitFile(dir, prog, &name);
+        if (file.empty()) { char b[32]; std::snprintf(b, sizeof b, "Kit %03d", prog); name = newName ? *newName : std::string(b); char f[96]; std::snprintf(f, sizeof f, "%03d %s.json", prog, name.c_str()); file = f; }
         else { std::string old; if (tk::readFile(dir + "/" + file, old)) tk::writeFile(dir + "/" + file + ".bak", old); }
         int nk = 0; const KitKey* keys = kitKeys(nk);
         std::string t = "{\n  \"format\": \"MPCtakt kit\",\n  \"version\": 1,\n  \"name\": " + tk::jsonQuote(name) + ",\n  \"instruments\": [\n";
@@ -2930,7 +2998,7 @@ private:
 
     // touch surfaces: pads 0..12 at kTouch0, 13..14 at kTouchB0 (added in 0.16)
     struct Touch { bool down = false, pressed = false, grabbed = false; int which = -1; float x = 0, y = 0, x0 = 0, y0 = 0, h0 = 0; double z0 = 0, v00 = 0, p0 = 0; };
-    static int touchIndex(int pad) { return pad < 13 ? kTouch0 + 2 * pad : pad < 15 ? kTouchB0 + 2 * (pad - 13) : pad == 15 ? kTouchL : pad == 16 ? kTouchP : pad == 17 ? kTouchU : pad == 18 ? kTouchG : pad == 19 ? kSimTouch : kSrcTouch; }   // 19 / 20: SIMILAR (0.44)   // 15: BROWSE list (0.20), 16: places (0.21)
+    static int touchIndex(int pad) { return pad < 13 ? kTouch0 + 2 * pad : pad < 15 ? kTouchB0 + 2 * (pad - 13) : pad == 15 ? kTouchL : pad == 16 ? kTouchP : pad == 17 ? kTouchU : pad == 18 ? kTouchG : pad == 19 ? kSimTouch : pad == 20 ? kSrcTouch : kKbTouch; }   // 19 / 20: SIMILAR (0.44)   // 15: BROWSE list (0.20), 16: places (0.21)
     void readTouch(int pad, Touch& t)
     {
         const float x = get(touchIndex(pad)), y = get(touchIndex(pad) + 1);
@@ -5413,6 +5481,7 @@ private:
     std::atomic<bool> fxPageOpened_{false};
     std::vector<std::string> kitPrev_; size_t kitPrevStep_ = 0; std::chrono::steady_clock::time_point kitPrevAt_{};
     std::string editName_, editNameText_; int renSel_ = -1, lastNamePos_ = -1, lastNameChr_ = -1, editSeq_ = 0;
+    Touch kbTouch_; bool kbWasDown_ = false, kbLower_ = false;   // 0.49: the KITS keyboard
     bool renBaseline_ = false; std::chrono::steady_clock::time_point renInfoUntil_{};
     bool tsBaseline_ = false; std::chrono::steady_clock::time_point tsGuessUntil_{}, tsTextAt_{};
     std::string tsGuessText_, tsLastText_, tsLastRegion_, xInfo_; int tsSeq_ = 0, xSeq_ = 0;
@@ -5595,7 +5664,7 @@ private:
     // the button stayed on for more than 1.5 s (it is latching: an old skin, a Q-Link, automation), then it counts too.
     // The worker takes the presses with took(); a state load or the first pass only records the count.
     enum PushSlot { psKitLoad = 0, psKitSave, psLearn, psLearnClr, psUp, psOpen, psLoad, psFav, psClear, psRenKit, psRenBank, psTsGuess, psGenNew, psGenGo,
-                    psSimPrev, psSimNext, psSimLoad, psSimVary, psSimUndo, psSimRef, psSrcAdd, psSrcRemove, psSrcOn, psSrcScan, psSameKit, kNumPush };
+                    psSimPrev, psSimNext, psSimLoad, psSimVary, psSimUndo, psSimRef, psSrcAdd, psSrcRemove, psSrcOn, psSrcScan, psSameKit, psKitSaveAs, kNumPush };
     static int pushSlot(int index)
     {
         switch (index)
@@ -5607,7 +5676,7 @@ private:
             case kGenNew: return psGenNew; case kGenGo: return psGenGo;
             case kSimPrev: return psSimPrev; case kSimNext: return psSimNext; case kSimLoad: return psSimLoad; case kSimVary: return psSimVary;
             case kSimUndo: return psSimUndo; case kSimRef: return psSimRef; case kSrcAdd: return psSrcAdd; case kSrcRemove: return psSrcRemove;
-            case kSrcOn: return psSrcOn; case kSrcScan: return psSrcScan; case kKitSame: return psSameKit;
+            case kSrcOn: return psSrcOn; case kSrcScan: return psSrcScan; case kKitSame: return psSameKit; case kKitSaveAs: return psKitSaveAs;
             default: return -1;
         }
     }

@@ -3,7 +3,7 @@
 16-pad drum sampler for the Akai MPC standalone (made on an MPC Live III), by transistor2441. VST2 built with the
 MPC Plugin Builder SDK 1.2.
 
-**Status: prototype 0.48** (December 2026). It plays and is tested on the MPC every version; see the history below
+**Status: prototype 0.49** (December 2026). It plays and is tested on the MPC every version; see the history below
 and `docs/WISHLIST.md` for what is waiting for a test on the machine.
 
 ## What it does
@@ -66,6 +66,13 @@ g++ -std=c++17 -O2 -Isrc tools/genkits.cpp -o genkits && ./genkits <Content fold
 - A soft clipper keeps the output below 0 dBFS; it is a safety net, not a limiter.
 
 # History
+
+## 0.49
+- **KITS**: an on-screen **keyboard** for names (4 rows: digits, letters, `-` `_` `.`, DEL, CLR, cursor < >, Aa for
+  lower / upper case, SPACE; a key acts when the finger leaves it; the cursor starts after the kit's name) replaces
+  Name Pos / Name Chr. **SAVE AS** saves the 16 pads as a new kit, with the name typed, in the first free slot of the
+  bank from Kit Prog on (never over a kit), and Kit Prog goes there. Rename Kit / Rename Bank use the same name.
+- **MIXER**: the name under the pad number no longer repeats the number.
 
 ## 0.48
 - **MIXER**: the pad number on top of each strip (big, red); meters a little shorter, MUTE / SOLO / Out buttons lower.

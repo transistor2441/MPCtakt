@@ -842,25 +842,21 @@
           "overlay": "menu"
         },
         {
-          "param": "Kit FX",
-          "widget": "switch"
-        },
-        {
           "param": "Kit State",
           "widget": "knob",
           "overlay": "menu"
+        },
+        {
+          "param": "Kit FX",
+          "widget": "switch"
         },
         {
           "param": "Auto Load",
           "widget": "switch"
         },
         {
-          "param": "Name Pos",
-          "widget": "knob"
-        },
-        {
-          "param": "Name Chr",
-          "widget": "knob"
+          "param": "Save Kit As",
+          "widget": "switch"
         },
         {
           "param": "Rename Kit",

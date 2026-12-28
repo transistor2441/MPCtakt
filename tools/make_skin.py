@@ -756,7 +756,7 @@ def page_mixer(prm):
         set_(get(get(get(num, "componentData"), "data"), "textStyle"), "justification", "horizontallyCentred verticallyCentred")
         set_(get(get(get(get(num, "componentData"), "data"), "textStyle"), "font"), "style", "Bold")
         c += [image("strip bg %d" % k, "ff1a1a1c" if k % 2 == 0 else "ff202024", rect(x + 1, 0, MXW - 2, 628)), num,
-              label("name %d" % k, "Value", prm("Pad Name " + n), rect(x + 2, 32, MXW - 4, 30), 20.0, "ffffffff"),
+              label("name %d" % k, "Value", prm("Mix Name " + n), rect(x + 2, 32, MXW - 4, 30), 20.0, "ffffffff"),
               strip("meter %d" % k, "tk_meter.png", METER_FRAMES, prm("Meter " + n), rect(x + 8, MX_METER_Y, 14, MX_METER_H)),
               image("fader track %d" % k, "0", rect(x + 44, MX_METER_Y, 8, MX_METER_H), "tk_ftrack.png"),
               xypad("fader %d" % k, FIXED_MID, prm("Level " + n), "tk_fcap.png", rect(x + 24, MX_METER_Y - 9, 48, MX_METER_H + 18)),
@@ -1077,27 +1077,35 @@ def post032(tui, tabs, prm, done):
             comps.append(P(label("inst", "Value", prm("Inst Name"), rect(GX, 0, 700, 33), 26.0, "ffffffff")))
             comps.append(P(image("chain", "0", rect(40, 36, 1200, 150), "tk_chain.png")))   # 0.38: order of the effects
         elif name == "KITS":
-            # 0.46: SAME KIT went to GEN (Similar, Gen Scope)
+            # 0.49: three short rows (4 columns, as the Q-Links), the names, and a keyboard for the name below
+            place = {"Kit Bank": (16, 0, 300, 96), "Kit Prog": (336, 0, 300, 96), "Load Kit": (656, 17, 290, 62), "Save Kit": (976, 17, 290, 62),
+                     "PC Rx": (16, 100, 300, 96), "Kit State": (336, 100, 300, 96), "Kit FX": (656, 117, 290, 62), "Auto Load": (976, 117, 290, 62),
+                     "Save Kit As": (16, 200, 290, 56), "Rename Kit": (336, 200, 290, 56), "Rename Bank": (656, 200, 290, 56)}
             for e in comps:
-                nm = get(get(e, "componentData"), "name")
+                cd = get(e, "componentData"); nm = get(cd, "name")
+                if nm in place:
+                    set_(get(e, "bounds"), "bounds", "%d %d %d %d" % place[nm])
                 if nm == "kit name":
-                    set_(get(e, "bounds"), "bounds", "40 470 1200 56")
-            comps.append(P(label("edit name", "Value", prm("Edit Name"), rect(40, 530, 1200, 50), 34.0, "ff4ce06a")))
-            rows = [("Kit Bank", "Kit Prog", "Load Kit", "Save Kit"), ("PC Rx", "Kit FX", "Kit State", "Auto Load"),
-                    ("Name Pos", "Name Chr", "Rename Kit", "Rename Bank")]
+                    set_(get(e, "bounds"), "bounds", "24 260 1240 34")
+                    set_(get(get(get(cd, "data"), "textStyle"), "font"), "height", 26.0)
+            comps.append(P(label("edit name", "Value", prm("Edit Name"), rect(24, 294, 1240, 36), 30.0, "ff4ce06a")))
+            comps.append(P(image("kbd", "0", rect(KBX, KBY, KBW, KBH), "tk_kbd.png")))
+            comps.append(P(xypad("kb touch", "ResetOnGestureEnd/" + prm("KB X"), "ResetOnGestureEnd/" + prm("KB Y"), "tk_none.png", rect(KBX, KBY, KBW, KBH))))
+            rows = [("Kit Bank", "Kit Prog", "Load Kit", "Save Kit"), ("PC Rx", "Kit State", "Kit FX", "Auto Load"),
+                    ("Save Kit As", "Rename Kit", "Rename Bank")]
             bb = {get(get(e, "componentData"), "name"): [int(v) for v in get(get(e, "bounds"), "bounds").split()] for e in comps}
             rects = []
             for row in rows:
                 bs = [bb[n] for n in row if n in bb]
-                x0 = min(b[0] for b in bs) - 10; y0 = min(b[1] for b in bs) - 10
-                x1 = max(b[0] + b[2] for b in bs) + 10; y1 = max(b[1] + b[3] for b in bs) + 10
+                x0 = min(b[0] for b in bs) - 1; y0 = min(b[1] for b in bs) - 1
+                x1 = max(b[0] + b[2] for b in bs) + 1; y1 = max(b[1] + b[3] for b in bs) + 1
                 x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, 1280), min(y1, 628)
                 rects.append("%d %d %d %d" % (x0, y0, x1 - x0, y1 - y0))
             set_(t, "qlinkBoundsData", rects)
         if name not in ("WAVE", "AMP ENV", "STRETCH", "FILTER", "EQ", "LFO 1", "LFO 2", "LFO 3", "MIXER", "DELAY", "REVERB", "CHORUS", "SC A", "SC B", "GEN", "MUTE", "KITS", "SIMILAR"):
             comps.append(P(label("probe o", "Value", prm("Probe O"), rect(1180, 2, 90, 30), 22.0, "00000000")))
         if name in ("KITS", "SIMILAR"):   # 0.47: their own probes (the pad banks C, E, G act on these pages)
-            comps.append(P(label("probe k", "Value", prm("Probe K" if name == "KITS" else "Probe Si"), rect(1180, 2, 90, 30), 22.0, "00000000")))
+            comps.append(P(label("probe k", "Value", prm("Probe K" if name == "KITS" else "Probe Si"), rect(1100, 210, 90, 30) if name == "KITS" else rect(1180, 2, 90, 30), 22.0, "00000000")))
 
 
 TINY = {"Focus": "0 0 76 66", "Knob": "15 0 46 46", "Value": "0 46 76 20"}
@@ -1420,6 +1428,7 @@ def post041(tui, tabs, prm, done):
 
 # ---- page SIMILAR (0.44): the nearest sounds of Cur Pad's reference on the left, the library's folders on the right ----
 SLX, SLY, SLW, SRH, SROWS = 16, 44, 796, 46, 8        # result list
+KBX, KBY, KBW, KBH = 16, 332, 1248, 292             # 0.49: the KITS keyboard (4 rows of 12 keys = kKbRows in MPCtakt.cpp)
 SBW = 72                                                # 0.46.1: the scroll strip at the list's right edge (wheel focus)
 SPX, SPY, SPW, SPRH, SPROWS = 832, 44, 432, 46, 4     # folders list
 SIM_BTN = {"Sim Prev": "< PREV", "Sim Next": "NEXT >", "Sim Load": "LOAD", "Sim Ref": "SET REF", "Sim Undo": "UNDO",
@@ -1451,6 +1460,26 @@ def sim_pngs(out):
     ft = font(15); txt = "WHEEL"; tw = d.textlength(txt, font=ft)
     d.text((cx - tw / 2, H // 2 + 6), txt, fill=(0x9a, 0x9a, 0xa0, 0xff), font=ft)
     im.save(os.path.join(out, "tk_simbar.png"))
+    # 0.49: the KITS keyboard
+    rows = ["1234567890-\b", "QWERTYUIOP_\1", "ASDFGHJKL.\2\3", "\4ZXCVBNM    "]
+    special = {"\b": "DEL", "\1": "CLR", "\2": "<", "\3": ">", "\4": "Aa"}
+    kw, kh = KBW / 12.0, KBH / 4.0
+    im = Image.new("RGBA", (KBW, KBH), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    for r, row in enumerate(rows):
+        c = 0
+        while c < 12:
+            ch = row[c]; span = 1
+            if ch == " ": span = 12 - c
+            x0, y0 = int(c * kw) + 3, int(r * kh) + 3
+            x1, y1 = int((c + span) * kw) - 4, int((r + 1) * kh) - 4
+            sp = ch in special or ch == " "
+            d.rounded_rectangle([x0, y0, x1, y1], radius=10, fill=(0x2a, 0x2a, 0x30, 0xff) if sp else (0x3a, 0x3a, 0x40, 0xff), outline=(0x7a, 0x7a, 0x82, 0xff), width=2)
+            txt = "SPACE" if ch == " " else special.get(ch, ch)
+            ft = font(26 if len(txt) > 1 else 36, True)
+            tw = d.textlength(txt, font=ft); fh = 26 if len(txt) > 1 else 36
+            d.text(((x0 + x1) / 2 - tw / 2, (y0 + y1) / 2 - fh / 2 - 4), txt, fill=(0xd3, 0x11, 0x45, 0xff) if sp else (0xee, 0xee, 0xee, 0xff), font=ft)
+            c += span
+    im.save(os.path.join(out, "tk_kbd.png"))
     # 0.44.2: analysis progress, 41 frames: 0 = nothing, 1 = the empty track (listing), 2..40 = 1/39 .. 39/39 filled
     fr, ph = 41, 8
     im = Image.new("RGBA", (SLW, fr * ph), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
@@ -1915,7 +1944,7 @@ def main():
         # MPCtakt.cpp). 0.29: red while the finger is down (gestureBehaviour Hold), grey again when it lifts.
         pre041(tui, tabs, prm, done, params)
         pre044(tui, tabs, prm, done)
-        push_names = ("Load Kit", "Save Kit", "MIDI Learn", "Clear Learn", "Up", "Open", "Load", "Fav", "Clear", "Rename Kit", "Rename Bank", "Guess BPM",
+        push_names = ("Load Kit", "Save Kit", "MIDI Learn", "Clear Learn", "Up", "Open", "Load", "Fav", "Clear", "Rename Kit", "Rename Bank", "Save Kit As", "Guess BPM",
                       "New Kit", "Generate", "Gen Similar") + tuple(SIM_BTN)
         push = {prm(n): n for n in push_names}
         buttons = {}
@@ -1935,7 +1964,7 @@ def main():
                         w, h = int(b[2]), int(b[3])
                         img = "tk_btn_%s.png" % push[v].lower().replace(" ", "_")
                         imgp = img.replace(".png", "_on.png")
-                        txt = SIM_BTN.get(push[v], {"Gen Similar": "Similar"}.get(push[v], push[v]))
+                        txt = SIM_BTN.get(push[v], {"Gen Similar": "Similar", "Save Kit As": "Save As"}.get(push[v], push[v]))
                         buttons[img] = (txt, min(w - 24, 190), min(h - 20, 58), False)
                         buttons[imgp] = (txt, min(w - 24, 190), min(h - 20, 58), True)
                         set_(cd, "type", "Button")

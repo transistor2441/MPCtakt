@@ -46,7 +46,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 3104, "3104 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 3123, "3123 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -575,6 +575,22 @@ int main()
       CHECK(tk::readFile(dir + "/Bank 002 Drums/005 Drums.json", dummy) && kname.find("Bank 002 Drums") == 0, "Rename Bank: folder 'Bank 002 Drums', kits still found (%s)", kname.c_str());
       r.p.loadKit(2, 5); w();
       CHECK((int)G("kitState") == ksLoaded, "a kit of a renamed bank loads");
+      {   // 0.49: the keyboard and SAVE AS
+          r.setP("kitBank", 2.0f); r.setP("kitProg", 5.0f); w(); w();
+          const std::string start = r.p.editNameForTest();
+          r.p.kbKeyForTest(1, 11);                                   // CLR
+          r.p.kbKeyForTest(2, 0); r.p.kbKeyForTest(3, 5);            // A, B
+          r.p.kbKeyForTest(3, 0); r.p.kbKeyForTest(3, 3);            // Aa, c
+          r.p.kbKeyForTest(0, 11);                                   // DEL
+          r.p.kbKeyForTest(3, 9); r.p.kbKeyForTest(0, 0);            // space, 1
+          r.p.kbKeyForTest(3, 0);                                    // back to upper case
+          const std::string typed = r.p.editNameForTest();
+          press("kitsaveas"); w(); w();
+          std::string dummy2;
+          CHECK(start == "Drums" && typed == "AB 1" && tk::readFile(dir + "/Bank 002 Drums/007 AB 1.json", dummy2) && (int)G("kitProg") == 7
+                && dummy2.find("\"name\": \"AB 1\"") != std::string::npos,
+                "0.49: keyboard ('%s' -> '%s'), SAVE AS: the first free slot after 5 (006 is taken: 007 AB 1.json, Kit Prog %d)", start.c_str(), typed.c_str(), (int)G("kitProg"));
+      }
       r.p.setKitsDirForTest("/home/claude/mpctakt/Content/Kits"); r.setP("kitBank", 0.0f); r.setP("kitProg", 2.0f); w(); w(); r.p.loadKit(0, 2); w(); w();
       std::string st; r.p.formatValue(r.idx("kitState"), G("kitState"), st);
       CHECK(st == "Loaded 002", "Kit State names the kit (%s)", st.c_str());
