@@ -808,6 +808,12 @@ public:
         return out;
     }
     std::string pathOf(int entry) const { std::lock_guard<std::mutex> l(mx_); return entry >= 0 && entry < (int)entries_.size() ? entries_[(size_t)entry].path : std::string(); }
+    int clsOfFile(const std::string& path) const   // 0.50: the type of an indexed file (from its name or learnt), else -1
+    {
+        std::lock_guard<std::mutex> l(mx_);
+        auto it = byPath_.find(path);
+        return it != byPath_.end() && entries_[(size_t)it->second].f.ok ? entries_[(size_t)it->second].f.cls : -1;
+    }
     int clsOf(int entry) const { std::lock_guard<std::mutex> l(mx_); return entry >= 0 && entry < (int)entries_.size() ? entries_[(size_t)entry].f.cls : -1; }
     int srcOf(int entry) const { std::lock_guard<std::mutex> l(mx_); return entry >= 0 && entry < (int)entries_.size() ? entries_[(size_t)entry].f.src : -1; }
 

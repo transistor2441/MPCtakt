@@ -1429,6 +1429,9 @@ def post041(tui, tabs, prm, done):
 # ---- page SIMILAR (0.44): the nearest sounds of Cur Pad's reference on the left, the library's folders on the right ----
 SLX, SLY, SLW, SRH, SROWS = 16, 44, 796, 46, 8        # result list
 KBX, KBY, KBW, KBH = 16, 332, 1248, 292             # 0.49: the KITS keyboard (4 rows of 12 keys = kKbRows in MPCtakt.cpp)
+HUES = [(0x2c, 0x2c, 0x30, 0xff), (0xe5, 0x39, 0x35, 0xff), (0xfb, 0x8c, 0x00, 0xff), (0xfd, 0xd8, 0x35, 0xff), (0xc0, 0xca, 0x33, 0xff),
+        (0x43, 0xa0, 0x47, 0xff), (0x00, 0x89, 0x7b, 0xff), (0x00, 0xac, 0xc1, 0xff), (0x1e, 0x88, 0xe5, 0xff), (0x8e, 0x24, 0xaa, 0xff),
+        (0xd8, 0x1b, 0x60, 0xff), (0xf4, 0x8f, 0xb1, 0xff), (0xe0, 0xe0, 0xe0, 0xff)]   # 0.50: none, Red ... White (= MPCtakt.cpp)
 SBW = 72                                                # 0.46.1: the scroll strip at the list's right edge (wheel focus)
 SPX, SPY, SPW, SPRH, SPROWS = 832, 44, 432, 46, 4     # folders list
 SIM_BTN = {"Sim Prev": "< PREV", "Sim Next": "NEXT >", "Sim Load": "LOAD", "Sim Ref": "SET REF", "Sim Undo": "UNDO",
@@ -1480,6 +1483,11 @@ def sim_pngs(out):
             d.text(((x0 + x1) / 2 - tw / 2, (y0 + y1) / 2 - fh / 2 - 4), txt, fill=(0xd3, 0x11, 0x45, 0xff) if sp else (0xee, 0xee, 0xee, 0xff), font=ft)
             c += span
     im.save(os.path.join(out, "tk_kbd.png"))
+    # 0.50: pad colours, a film strip of 13 frames (0 = no sound) bound to Pad Hue NN / Cur Hue, stretched to its place
+    im = Image.new("RGBA", (24, 24 * len(HUES)), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    for k, c in enumerate(HUES):
+        d.rectangle([0, 24 * k, 23, 24 * k + 23], fill=c)
+    im.save(os.path.join(out, "tk_hue.png"))
     # 0.44.2: analysis progress, 41 frames: 0 = nothing, 1 = the empty track (listing), 2..40 = 1/39 .. 39/39 filled
     fr, ph = 41, 8
     im = Image.new("RGBA", (SLW, fr * ph), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
@@ -1663,6 +1671,46 @@ def shown_for(e, selector, n, i):
     set_(b, "version", 2)
     b.append(("additionalInvalidatingHandles", ["IndexedEnabling/%d/%d/Local/%d/%s" % (i, n, n, selector)]))
     return e
+
+
+def post050(tui, tabs, prm, done):
+    """0.50: pad colours on the screen: a film strip on Pad Hue NN (no sound = dark grey) beside each pad, wherever pads
+    are shown; on EDIT the pad's Color (a menu) on its colour, next to Cur Pad; on the pad / FX pages a tile before the
+    pad's name"""
+    import re
+    def hue(name, k, r):   # k: 1..16, 0 = Cur Hue
+        return P(strip(name, "tk_hue.png", len(HUES), prm("Pad Hue %02d" % k) if k else prm("Cur Hue"), r))
+    route = re.compile(r"^(Out|Choke|Mono|Sample|Duck|Color) (\d\d)$")
+    for t in tabs:
+        name = get(t, "tabName")
+        comps = get(get(t, "componentDefinition"), "componentsData")
+        add, n0 = [], 0
+        for i, e in enumerate(list(comps)):
+            nm = get(get(e, "componentData"), "name")
+            x, y, w, h = [int(v) for v in get(get(e, "bounds"), "bounds").split()]
+            m = route.match(nm)
+            if m and name in ("OUT", "CHOKE", "MONO", "SAMPLE", "DUCK", "COLOR"):
+                add.append(hue("hue %s" % m.group(2), int(m.group(2)), rect(x + 4, y + h - 9, w - 8, 7)))   # inside the cell (Q-Link frames)
+            elif name == "MUTE" and nm.startswith("name "):
+                add.append(hue("hue %s" % nm[5:], int(nm[5:]), rect(x, y + 25, 230, 5)))
+            elif name == "GEN" and nm.startswith("keep "):
+                add.append(hue("hue %s" % nm[5:], int(nm[5:]), rect(x + 4, y + h - 7, w - 8, 5)))
+            elif name == "BROWSE" and re.match(r"^pad \d+$", nm):
+                add.append(hue("hue %s" % nm[4:], int(nm[4:]), rect(x, y + 40, GCW - 16, 6)))
+            elif name == "MIXER" and nm.startswith("pad no "):
+                k = int(nm[7:]) + 1
+                comps.insert(comps.index(e), hue("hue %d" % k, k, rect(x + 2, y + 2, w - 4, h - 4)))   # under the number
+                set_(get(get(get(e, "componentData"), "data"), "textStyle"), "colour", "ffffffff")
+                n0 += 1
+            elif nm == "inst":   # a tile, then the name
+                add.append(hue("cur hue", 0, rect(x, y + 6, 30, h - 12)))
+                set_(get(e, "bounds"), "bounds", "%d %d %d %d" % (x + 40, y, w - 40, h))
+        if name == "EDIT":   # the Color menu on its colour, at the right of Cur Pad
+            add.append(hue("cur hue", 0, rect(226, 58, 86, 50)))
+            add.append(P(tiny_knob("edit color", "textMenuBig", prm("Color"), rect(231, 59, 76, 48))))
+        if add or n0:
+            comps.extend(add)
+            done.append("%s colours" % name)
 
 
 def write_desktop_gui(tui_path, out_path, done, scale=DESKTOP_SCALE, groups=None):
@@ -1999,6 +2047,7 @@ def main():
         post034(tui, tabs, prm, done)
         mixer_defs(get(get(get(tui, "pageData"), "componentDefinitions"), "localComponentDefinitions"))   # 0.45 (needs post033/034's defs)
         post041(tui, tabs, prm, done)
+        post050(tui, tabs, prm, done)   # before post039: it makes the list overlay of EDIT's Color
         post039(tui, tabs, prm, done)
         post044(tui, tabs, prm, done)
         add_rings(tui, tabs, prm, done)

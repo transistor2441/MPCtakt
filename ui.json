@@ -1657,6 +1657,92 @@
       ]
     },
     {
+      "name": "COLOR",
+      "key": "ROUTE",
+      "controls": [
+        {
+          "param": "Color 13",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Color 14",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Color 15",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Color 16",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Color 09",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Color 10",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Color 11",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Color 12",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Color 05",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Color 06",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Color 07",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Color 08",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Color 01",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Color 02",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Color 03",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Color 04",
+          "widget": "knob",
+          "overlay": "menu"
+        }
+      ]
+    },
+    {
       "name": "MIDI",
       "key": "SETUP",
       "controls": [

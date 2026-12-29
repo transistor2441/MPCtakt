@@ -46,7 +46,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 3123, "3123 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 3157, "3157 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -1401,6 +1401,16 @@ int main()
         CHECK(a1 != b1 && a2 == b2 && a3 != b3 && a3.find("/tmp/mpctakt_simlib/") == 0, "0.44: VARY KIT changes the pads that are not Keep (%s, %s)", a1.c_str(), a3.c_str());
         push("sundo");
         CHECK(r.p.padPathForTest(0) == b1 && r.p.padPathForTest(2) == b3, "0.44: UNDO puts the kit back");
+        {   // 0.50: pad colours: none without a sound, Auto by type (pad 1 = "01 Kick": red), or the chosen one
+            const int h1 = r.p.hueForTest(0);
+            r.setP("color01", 8.0f); std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            const int h1b = r.p.hueForTest(0);
+            r.setP("color01", 0.0f);
+            const float smp = r.p.get(r.idx("smp16")); r.setP("smp16", 0.0f); std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            const int h16 = r.p.hueForTest(15);
+            r.setP("smp16", smp);
+            CHECK(h1 >= 1 && h1b == 8 && h16 == 0, "0.50: colours: a sound on Auto has one (%d), Color Blue = %d, empty pad = none (%d)", h1, h1b, h16);
+        }
         {   // 0.48: VARY KIT, again and again: Close walks down the list (rank 1, 2, 3, 4), never the same sound twice
             r.setP("simamt", 0.0f); std::this_thread::sleep_for(std::chrono::milliseconds(100));
             std::vector<int> ranks; std::vector<std::string> got;

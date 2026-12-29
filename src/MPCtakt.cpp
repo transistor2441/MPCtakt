@@ -352,7 +352,14 @@ constexpr int kProbeK = kEDuck + 1, kProbeSi = kEDuck + 2;
 constexpr int kMixName0 = kProbeSi + 1;                          // [16] display: the sample name of pad k
 constexpr int kKitSaveAs = kMixName0 + kInst;                    // push: save the pads as a new kit (first free slot), named
 constexpr int kKbTouch = kKitSaveAs + 1;                         // 2: the keyboard's touch surface
-constexpr int kNumParams = kKbTouch + 2;
+// 0.50: pad colours (on the screen: the MPC's pads cannot be lit by a plugin). Color NN: Auto (by the type of sound)
+// or one of 12; Pad Hue NN: what is shown (0 = no sound = no colour); Cur Hue: the edited pad's; Color: EDIT's mirror.
+constexpr int kNumHues = 12;
+constexpr int kPadColor0 = kKbTouch + 2;                         // [16] choice: Auto, Red ... White
+constexpr int kPadHue0 = kPadColor0 + kInst;                     // [16] display 0..12
+constexpr int kCurHue = kPadHue0 + kInst;                        // display 0..12
+constexpr int kEColor = kCurHue + 1;                             // EDIT mirror of Color NN
+constexpr int kNumParams = kEColor + 1;
 const char* const kLfoRateNames[] = { "8 bars", "4 bars", "2 bars", "1 bar", "1/2D", "1/2", "1/2T", "1/4D", "1/4", "1/4T",
                                       "1/8D", "1/8", "1/8T", "1/16D", "1/16", "1/16T", "1/32", "1/32T", "1/64" };
 const double kLfoRateBars[] = { 8, 4, 2, 1, 0.75, 0.5, 1.0 / 3, 0.375, 0.25, 1.0 / 6, 0.1875, 0.125, 1.0 / 12, 0.09375, 0.0625,
@@ -376,7 +383,7 @@ constexpr double kPrevMaxSec = 30.0;                        // preview: the firs
 constexpr int kNoParam   = -1;
 enum KitState { ksNone = 0, ksLoaded, ksSaved, ksEmpty, ksBadFile, ksMissing, ksNoFolder, ksWriteErr };
 constexpr float kSusInf  = 10000.0f;                        // Sus Time at the top of its range = until the note-off / the end
-constexpr int kSyncCount = 11 + 1 + 5 + 3 + 1 + 1 + kNumFx + 7; // settings mirrored by the EDIT page: 11 pages + Out + 5 extras + 3 curves + Gain + Sus Time + effects (0.30) + Duck, LFO Polarity x3, Offset x3 (0.46)
+constexpr int kSyncCount = 11 + 1 + 5 + 3 + 1 + 1 + kNumFx + 8; /* 0.50: + Color */ // settings mirrored by the EDIT page: 11 pages + Out + 5 extras + 3 curves + Gain + Sus Time + effects (0.30) + Duck, LFO Polarity x3, Offset x3 (0.46)
 constexpr int kMaxBlock  = 1024;                            // largest block routed to buses (hosts use 32..512)
 inline int pidx(Page p, int inst) { return kPageBase + (int)p * kInst + inst; }
 inline int eidx(Page p) { return kEditBase + 1 + (int)p; }  // editor proxy of a setting
@@ -394,7 +401,8 @@ inline int realIdx(int j, int inst)
     const int x = j - (kNumPages + 11 + kNumFx);                                               // 0.46
     if (x == 0) return kDuck0 + inst;
     if (x <= 3) return kLfoPol0 + (x - 1) * 16 + inst;
-    return kLfoOfs0 + (x - 4) * 16 + inst;
+    if (x <= 6) return kLfoOfs0 + (x - 4) * 16 + inst;
+    return kPadColor0 + inst;                                                                  // 0.50
 }
 inline int proxyIdx(int j)
 {
@@ -408,7 +416,8 @@ inline int proxyIdx(int j)
     const int x = j - (kNumPages + 11 + kNumFx);                                               // 0.46
     if (x == 0) return kEDuck;
     if (x <= 3) return kELfoPol0 + (x - 1);
-    return kELfoOfs0 + (x - 4);
+    if (x <= 6) return kELfoOfs0 + (x - 4);
+    return kEColor;                                                                            // 0.50
 }
 constexpr int kSyncFx0 = kNumPages + 11;   // sync index of the first effect setting
 
@@ -850,6 +859,13 @@ public:
                 addParam(mpc::boolParam("kitsaveas", "Save Kit As", false));
                 shown(mpc::floatParam("kbx", "KB X", 0.0f, 1.0f, 0.0f, "", 4));
                 shown(mpc::floatParam("kby", "KB Y", 0.0f, 1.0f, 0.0f, "", 4));
+                {   // 0.50: pad colours
+                    static const std::vector<std::string> cols = {"Auto", "Red", "Orange", "Yellow", "Lime", "Green", "Teal", "Cyan", "Blue", "Purple", "Magenta", "Pink", "White"};
+                    for (int k = 0; k < kInst; ++k) { char id[16], nm[20]; std::snprintf(id, sizeof id, "color%02d", k + 1); std::snprintf(nm, sizeof nm, "Color %02d", k + 1); addParam(mpc::choiceParam(id, nm, cols, 0)); }
+                    for (int k = 0; k < kInst; ++k) { char id[16], nm[20]; std::snprintf(id, sizeof id, "hue%02d", k + 1); std::snprintf(nm, sizeof nm, "Pad Hue %02d", k + 1); shown(mpc::intParam(id, nm, 0, kNumHues, 0)); }
+                    shown(mpc::intParam("curhue", "Cur Hue", 0, kNumHues, 0));
+                    addParam(mpc::choiceParam("e_color", "Color", cols, 0));
+                }
             }
             for (bool& a : touchArmed_) a = true;
             for (auto& m : ccMap_) m.store(kNoParam);
@@ -2138,7 +2154,8 @@ private:
             {"choke",     [](int i) { return xidx(xChoke, i); }},    {"mono",      [](int i) { return xidx(xMono, i); }},
             // 0.46: LFO Polarity / Offset
             {"l1pol", [](int i) { return kLfoPol0 + i; }}, {"l2pol", [](int i) { return kLfoPol0 + 16 + i; }}, {"l3pol", [](int i) { return kLfoPol0 + 32 + i; }},
-            {"l1ofs", [](int i) { return kLfoOfs0 + i; }}, {"l2ofs", [](int i) { return kLfoOfs0 + 16 + i; }}, {"l3ofs", [](int i) { return kLfoOfs0 + 32 + i; }} };
+            {"l1ofs", [](int i) { return kLfoOfs0 + i; }}, {"l2ofs", [](int i) { return kLfoOfs0 + 16 + i; }}, {"l3ofs", [](int i) { return kLfoOfs0 + 32 + i; }},
+            {"color", [](int i) { return kPadColor0 + i; }} };   // 0.50
         constexpr int nb = (int)(sizeof base / sizeof base[0]);
         // 0.30: the effect settings, keyed by their parameter id without the instrument number ("fcut", "eq2gn", "l1spd")
         static char names[kNumFx][16];
@@ -2771,6 +2788,7 @@ private:
                 updateFxDisplay(now);
                 updateLive038(now);
                 updateGen(now);
+                updateHues(now);
                 updateRename();
                 updateStretch(now);
                 drainNotify();
@@ -4397,6 +4415,52 @@ private:
     // 0.39: kit generator (worker). New Kit: the 16 pads get the style's types and new sounds; Generate: the pads whose
     // Gen type is not Keep get new sounds. The sounds are written as WAV files in <samples>/Gen/<style> <date>/ and loaded
     // like any sample (the kit can then be saved).
+    // 0.50: the colour shown for each pad: none without a sound; else its Color, or on Auto the colour of its type
+    // (the library's type when the file is indexed, else from its name). 1 Red 2 Orange 3 Yellow 4 Lime 5 Green 6 Teal
+    // 7 Cyan 8 Blue 9 Purple 10 Magenta 11 Pink 12 White.
+    static int autoHue(int cls)
+    {
+        using namespace tk::sim;
+        switch (cls)
+        {
+        case cKick: return 1;
+        case cSnare: case cClap: case cRim: return 2;
+        case cHat: case cOpenHat: case cShaker: return 3;
+        case cPerc: return 5;
+        case cLoop: case cDrumLoop: case cMusicLoop: return 6;
+        case cVocal: return 7;
+        case cCymbal: case cCrash: case cRide: return 8;
+        case cTom: return 9;
+        case cBass: case c808: return 10;
+        case cTonal: case cChord: case cPadSnd: case cLead: case cKeys: return 11;
+        default: return 12;   // fx, riser, impact, texture, other
+        }
+    }
+    int hueOf(int k)
+    {
+        const std::string path = padPath(k);
+        if (path.empty()) return 0;
+        const int c = (int)std::lround(get(kPadColor0 + k));
+        if (c >= 1 && c <= kNumHues) return c;
+        int cls = lib_.clsOfFile(path);
+        if (cls < 0 || cls == tk::sim::cOther) cls = tk::sim::clsOfPath(path);
+        return autoHue(cls);
+    }
+    void updateHues(std::chrono::steady_clock::time_point now)
+    {
+        if (now < huesAt_ || stateLoaded_.load(std::memory_order_acquire)) return;
+        huesAt_ = now + std::chrono::milliseconds(150);
+        for (int k = 0; k < kInst; ++k)
+        {
+            const int h = hueOf(k);
+            if (h != hue_[k]) { hue_[k] = h; set(kPadHue0 + k, (float)h); notifyHostParameterChanged(kPadHue0 + k); }
+        }
+        const int ch = hue_[std::min(std::max(curInst_.load(), 0), kInst - 1)];
+        if (ch != curHue_) { curHue_ = ch; set(kCurHue, (float)ch); notifyHostParameterChanged(kCurHue); }
+    }
+  public:
+    int hueForTest(int k) { return hueOf(k); }
+  private:
     // 0.47: pad banks. On a plugin track each MPC bank is one octave above the previous one (A pad 1 = Base, B = +12,
     // C = +24, D = +36 ...), so neighbouring banks share 4 notes; A, C, E, G never overlap. A plays; C, E, G (Base+24,
     // +48, +72) act on the page shown, silently. Returns (bank 0 = C, 1 = E, 2 = G) * 16 + pad, or -1.
@@ -5561,7 +5625,9 @@ private:
     // 0.47: pad banks C, E, G
     std::atomic<uint32_t> bankRegen_{0}, bankSimilar_{0}, bankSimNext_{0}, bankSimPrev_{0}, bankPaste_{0};
     std::atomic<int> bankCopy_{-1};
-    uint32_t momMute_ = 0;                 // audio thread: pads muted while their bank G key is held
+    uint32_t momMute_ = 0;
+    int hue_[kInst] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}, curHue_ = -1;   // 0.50
+    std::chrono::steady_clock::time_point huesAt_{};                 // audio thread: pads muted while their bank G key is held
     std::vector<float> padClip_; int padClipFrom_ = 0;
     uint64_t mutePressAt_[16] = {};
     uint32_t mutePressed_ = 0;

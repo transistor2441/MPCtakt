@@ -3,7 +3,7 @@
 16-pad drum sampler for the Akai MPC standalone (made on an MPC Live III), by transistor2441. VST2 built with the
 MPC Plugin Builder SDK 1.2.
 
-**Status: prototype 0.49** (December 2026). It plays and is tested on the MPC every version; see the history below
+**Status: prototype 0.50** (December 2026). It plays and is tested on the MPC every version; see the history below
 and `docs/WISHLIST.md` for what is waiting for a test on the machine.
 
 ## What it does
@@ -66,6 +66,17 @@ g++ -std=c++17 -O2 -Isrc tools/genkits.cpp -o genkits && ./genkits <Content fold
 - A soft clipper keeps the output below 0 dBFS; it is a safety net, not a limiter.
 
 # History
+
+## 0.50
+- **Pad colours, on the screen** (a plugin cannot light the MPC's pads: the SDK has nothing for them and the MPC drops
+  a plugin's MIDI output). A pad without a sound has no colour. A pad with one is on **Auto**: the colour of its type
+  (the library's type when the file is indexed, else from its name): kick red; snare, clap, rim orange; hats and
+  shakers yellow; percussion green; loops teal; vocals cyan; cymbals blue; toms purple; bass and 808 magenta;
+  chords, pads, leads, keys pink; fx and the rest white. **Color NN** (Auto or one of 12) chooses another one; it is
+  kept in kits.
+- Where: the new page **ROUTE > COLOR** (the 16 pads, a menu each, Q-Links), and **EDIT** (the Color menu, on the pad's
+  colour, at the right of Cur Pad). Shown: MIXER (behind each pad number), MUTE, GEN, the ROUTE pages (a bar under
+  each pad), and a tile before the pad's name on the pad and FX pages.
 
 ## 0.49
 - **KITS**: an on-screen **keyboard** for names (4 rows: digits, letters, `-` `_` `.`, DEL, CLR, cursor < >, Aa for
