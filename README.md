@@ -3,7 +3,7 @@
 16-pad drum sampler for the Akai MPC standalone (made on an MPC Live III), by transistor2441. VST2 built with the
 MPC Plugin Builder SDK 1.2.
 
-**Status: prototype 0.51** (December 2026). It plays and is tested on the MPC every version; see the history below
+**Status: prototype 0.52** (December 2026). It plays and is tested on the MPC every version; see the history below
 and `docs/WISHLIST.md` for what is waiting for a test on the machine.
 
 ## What it does
@@ -66,6 +66,13 @@ g++ -std=c++17 -O2 -Isrc tools/genkits.cpp -o genkits && ./genkits <Content fold
 - A soft clipper keeps the output below 0 dBFS; it is a safety net, not a limiter.
 
 # History
+
+## 0.52
+- **OXI Colors, by page** (OXI firmware 1.3, script 1.11): MPCtakt sends 4 banks of colours (format 2, 199 bytes).
+  Bank A: the sounds, dimmer when muted, not soloed or held. Banks C, E, G after the page shown: GEN Keep (bright when
+  kept) / new sound / near sound; MUTE and MIXER mute (red) / solo (yellow) / held mute; KITS slots 1-48 of the bank
+  (current white, used teal, empty dark); SIMILAR the pad shown / next / previous; elsewhere select / copy (the copied
+  pad white) / paste (dark until something is copied). An older OXI firmware ignores format 2.
 
 ## 0.51
 - **OXI Colors** (MIDI page, Off by default): the 16 pad colours go to an OXI ONE MK1 running the firmware

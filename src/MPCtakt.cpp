@@ -4497,16 +4497,74 @@ private:
     // sequencer merges both, each message whole) and the 16 colours go out as SysEx whenever they change and every
     // 2 s; the script shows them on its Pads page for a track whose name contains "MPCtakt" (bank A: the sounds;
     // C, E, G: the actions, dimmer). The firmware drops them 5 s after the last one. Without the OXI nothing is sent.
-    static constexpr size_t kOxiPacket = 6 + kInst * 3 + 1;
+    // 0.52: format 2 = 4 x 16 colours: bank A (the sounds, dimmer when silenced) and banks C, E, G drawn after what
+    // they do on the page shown (padMode_): GEN Keep / new / similar, MUTE mute / solo / held, KITS the slots, SIMILAR
+    // this pad / next / previous, elsewhere select / copy / paste.
+    static constexpr size_t kOxiPacket = 6 + 4 * kInst * 3 + 1;
+    using Rgb = std::array<uint8_t, 3>;
+    static Rgb rgbScale(const Rgb& c, int pct) { return {(uint8_t)(c[0] * pct / 100), (uint8_t)(c[1] * pct / 100), (uint8_t)(c[2] * pct / 100)}; }
+    void oxiColours(Rgb (&out)[4][kInst]) const
+    {
+        static const Rgb off{0, 0, 0}, white{100, 100, 100}, red{127, 0, 0}, yellow{127, 100, 0}, orange{127, 40, 0},
+                         cyan{0, 100, 127}, green{0, 127, 0}, blue{0, 30, 127}, teal{0, 127, 60};
+        constexpr int kDim = 22;   // percent: a pad that offers an action
+        Rgb snd[kInst];
+        bool anySolo = false;
+        for (int k = 0; k < kInst; ++k) anySolo |= get(xidx(xSolo, k)) >= 0.5f;
+        const uint32_t held = momMute_;
+        const int cur = std::min(std::max(curInst_.load(), 0), kInst - 1);
+        for (int k = 0; k < kInst; ++k)
+        {
+            const int h = hue_[k] >= 1 && hue_[k] <= kNumHues ? hue_[k] : 0;
+            snd[k] = {kHueLed[h][0], kHueLed[h][1], kHueLed[h][2]};
+            const bool silent = get(xidx(xMute, k)) >= 0.5f || (anySolo && get(xidx(xSolo, k)) < 0.5f) || (held & (1u << k));
+            out[0][k] = silent ? rgbScale(snd[k], kDim) : snd[k];
+        }
+        const int mode = padMode_.load(std::memory_order_acquire);
+        for (int k = 0; k < kInst; ++k)
+        {
+            Rgb& c = out[1][k]; Rgb& e = out[2][k]; Rgb& g = out[3][k];
+            switch (mode)
+            {
+            case 1:   // GEN: Keep (the pad's colour, bright when kept), a new sound, a near sound
+                c = get(kGenKeep0 + k) >= 0.5f ? (hue_[k] > 0 ? snd[k] : white) : rgbScale(hue_[k] > 0 ? snd[k] : white, kDim);
+                e = rgbScale(orange, kDim); g = rgbScale(cyan, kDim);
+                break;
+            case 2:   // MUTE, MIXER: mute, solo, mute while held
+                c = get(xidx(xMute, k)) >= 0.5f ? red : rgbScale(red, 12);
+                e = get(xidx(xSolo, k)) >= 0.5f ? yellow : rgbScale(yellow, 12);
+                g = (held & (1u << k)) ? red : rgbScale(red, 12);
+                break;
+            case 3:   // KITS: slots 1..48 of the bank: the current one white, the others with a kit teal, empty ones dark
+                break;
+            case 4:   // SIMILAR: this pad (the pad shown bright), next, previous
+                c = k == cur ? (hue_[k] > 0 ? snd[k] : white) : rgbScale(hue_[k] > 0 ? snd[k] : white, kDim);
+                e = rgbScale(green, kDim); g = rgbScale(blue, kDim);
+                break;
+            default:  // select (the pad shown bright), copy (the copied pad white), paste
+                c = k == cur ? (hue_[k] > 0 ? snd[k] : white) : rgbScale(hue_[k] > 0 ? snd[k] : off, kDim);
+                e = !padClip_.empty() && k == padClipFrom_ ? white : rgbScale(white, 12);
+                g = !padClip_.empty() ? rgbScale(cyan, kDim) : off;   // nothing to paste yet: dark
+                break;
+            }
+        }
+        if (mode == 3)
+        {
+            const int bank = (int)std::lround(get(kKitBank)), prog = (int)std::lround(get(kKitProg));
+            std::lock_guard<std::mutex> l(kitMx_);
+            for (int s = 0; s < 48; ++s)
+            {
+                const bool used = bank == kitNamesBank_ && !kitNames_[s].empty();
+                out[1 + s / 16][s % 16] = s + 1 == prog ? white : used ? rgbScale(teal, 40) : off;
+            }
+        }
+    }
     std::array<uint8_t, kOxiPacket> oxiPacket() const
     {
         std::array<uint8_t, kOxiPacket> p{}; size_t n = 0;
-        for (int b : {0xF0, 0x7D, 0x4F, 0x58, 0x0B, 0x01}) p[n++] = (uint8_t)b;   // CMD_EXT_COLOURS, format 1 (proto.h)
-        for (int k = 0; k < kInst; ++k)
-        {
-            const int h = hue_[k] >= 1 && hue_[k] <= kNumHues ? hue_[k] : 0;   // 0: no sound, dark
-            for (int c = 0; c < 3; ++c) p[n++] = kHueLed[h][c];
-        }
+        for (int b : {0xF0, 0x7D, 0x4F, 0x58, 0x0B, 0x02}) p[n++] = (uint8_t)b;   // CMD_EXT_COLOURS, format 2 (proto.h)
+        Rgb c[4][kInst]; oxiColours(c);
+        for (int b = 0; b < 4; ++b) for (int k = 0; k < kInst; ++k) for (int i = 0; i < 3; ++i) p[n++] = (uint8_t)(c[b][k][i] & 127);
         p[n++] = 0xF7;
         return p;
     }

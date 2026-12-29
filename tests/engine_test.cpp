@@ -1416,10 +1416,14 @@ int main()
             const float smp = r.p.get(r.idx("smp16")); r.setP("smp16", 0.0f); std::this_thread::sleep_for(std::chrono::milliseconds(400));
             const std::vector<uint8_t> pk = r.p.oxiPacketForTest();
             bool seven = true; for (size_t i = 1; i + 1 < pk.size(); ++i) if (pk[i] > 127) seven = false;
-            CHECK(pk.size() == 55 && pk[0] == 0xF0 && pk[1] == 0x7D && pk[2] == 0x4F && pk[3] == 0x58 && pk[4] == 0x0B && pk[5] == 1 && pk[54] == 0xF7 && seven,
-                  "0.51: OXI packet: F0 7D 4F 58 0B 01, 16 x RGB in 7 bits, F7 (%d bytes)", (int)pk.size());
+            CHECK(pk.size() == 199 && pk[0] == 0xF0 && pk[1] == 0x7D && pk[2] == 0x4F && pk[3] == 0x58 && pk[4] == 0x0B && pk[5] == 2 && pk[198] == 0xF7 && seven,
+                  "0.52: OXI packet: F0 7D 4F 58 0B 02, 4 banks x 16 x RGB in 7 bits, F7 (%d bytes)", (int)pk.size());
             CHECK(pk[6] == 127 && pk[7] == 0 && pk[8] == 0 && pk[51] == 0 && pk[52] == 0 && pk[53] == 0,
                   "0.51: OXI packet: pad 1 Red = 127 0 0, empty pad 16 dark (%d %d %d / %d %d %d)", pk[6], pk[7], pk[8], pk[51], pk[52], pk[53]);
+            r.setP("mute01", 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            const std::vector<uint8_t> pm = r.p.oxiPacketForTest();
+            r.setP("mute01", 0.0f);
+            CHECK(pm[6] > 0 && pm[6] < 60 && pm[7] == 0, "0.52: OXI packet: a muted pad is dimmer on bank A (%d)", pm[6]);
             const std::string off = r.p.oxiStateForTest();
             r.setP("oxicolors", 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(200));
             const std::string on = r.p.oxiStateForTest();
