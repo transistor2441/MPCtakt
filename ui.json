@@ -1775,7 +1775,10 @@
           "param": "MIDI Out",
           "widget": "switch"
         },
-        "empty"
+        {
+          "param": "OXI Colors",
+          "widget": "switch"
+        }
       ]
     },
     {

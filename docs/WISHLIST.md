@@ -16,6 +16,7 @@ Efforts : **S** = 1 version, **M** = 2 à 3, **L** = 4 à 6, **XL** = plus de 6.
 | 0.32 | MIXER ; Drive Pre / Post ; courbes réelles du filtre et de l'EQ ; kits dans le navigateur ; renommage des kits et des banques |
 | 0.33 | SRR / BR ; 5 caractères de drive ; delay, reverb et chorus en envoi ; time-stretch (onglet STRETCH) ; boutons avec texte ; MIXER revu |
 | 0.34 | Envois vers les returns de la MPC (par bus) ; sorties des effets sur bus ; delay / chorus vers la reverb ; pages DELAY, REVERB, CHORUS avec images ; durée en mesures sur STRETCH |
+| 0.51 | OXI Colors : les couleurs des pads sur l'OXI ONE (firmware 1.2, script 1.10), option coupée par défaut |
 | 0.50.2 | Couleurs : plus d'attente de la bibliothèque (chargement lent) ; relevé MIDI dans son propre fil |
 | 0.50.1 | Relevé des ports MIDI de la MPC dans Content/midiports.txt (couleurs vers l'OXI ONE : faisabilité) |
 | 0.50 | Couleurs des pads à l'écran (Auto par type, ou au choix ; aucune pour un pad vide) : page ROUTE › COLOR, menu Color sur EDIT |

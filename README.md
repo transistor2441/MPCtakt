@@ -3,7 +3,7 @@
 16-pad drum sampler for the Akai MPC standalone (made on an MPC Live III), by transistor2441. VST2 built with the
 MPC Plugin Builder SDK 1.2.
 
-**Status: prototype 0.50.2** (December 2026). It plays and is tested on the MPC every version; see the history below
+**Status: prototype 0.51** (December 2026). It plays and is tested on the MPC every version; see the history below
 and `docs/WISHLIST.md` for what is waiting for a test on the machine.
 
 ## What it does
@@ -66,6 +66,16 @@ g++ -std=c++17 -O2 -Isrc tools/genkits.cpp -o genkits && ./genkits <Content fold
 - A soft clipper keeps the output below 0 dBFS; it is a safety net, not a limiter.
 
 # History
+
+## 0.51
+- **OXI Colors** (MIDI page, Off by default): the 16 pad colours go to an OXI ONE MK1 running the firmware
+  "OXI ONE MPC" 1.2 with its controller script 1.10 ([MPCoxiOne](https://github.com/transistor2441/MPCoxiOne)).
+  MPCtakt connects a port of its own to the OXI's USB port and sends the colours as SysEx (F0 7D 4F 58 0B 01, 16 x RGB,
+  F7) when they change and every 2 s. On a track whose name contains "MPCtakt", the OXI's Pads page shows them: bank A
+  in full (the sounds), C, E and G dimmer (the actions), B, D, F and H dark. It falls back to the MPC's colours 5 s after
+  the last message. Without the OXI nothing is sent. The state shows after the MIDI Out state. The MPC's own pads still
+  cannot be lit by a plugin (no SDK function): the screen colours of 0.50 are unchanged.
+- Turn it on in one instance only (two would send in turn).
 
 ## 0.50.2
 - Pad colours never wait for the SIMILAR library any more (a big index can keep it busy for seconds, and the colours

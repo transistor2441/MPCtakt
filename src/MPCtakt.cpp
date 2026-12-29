@@ -359,7 +359,12 @@ constexpr int kPadColor0 = kKbTouch + 2;                         // [16] choice:
 constexpr int kPadHue0 = kPadColor0 + kInst;                     // [16] display 0..12
 constexpr int kCurHue = kPadHue0 + kInst;                        // display 0..12
 constexpr int kEColor = kCurHue + 1;                             // EDIT mirror of Color NN
-constexpr int kNumParams = kEColor + 1;
+// 0.51: the pad colours on the OXI ONE's pads (its firmware "OXI ONE MPC" 1.2 and script 1.10), Off / On
+constexpr int kOxiColors = kEColor + 1;
+constexpr int kNumParams = kOxiColors + 1;
+// 0.51: the 12 colours for LEDs (7 bits, more saturated than the screen's, which look washed out on a pad)
+const uint8_t kHueLed[kNumHues + 1][3] = { {0, 0, 0}, {127, 0, 0}, {127, 40, 0}, {127, 100, 0}, {70, 127, 0}, {0, 127, 0},
+    {0, 127, 60}, {0, 110, 127}, {0, 30, 127}, {70, 0, 127}, {127, 0, 90}, {127, 30, 50}, {100, 100, 100} };
 const char* const kLfoRateNames[] = { "8 bars", "4 bars", "2 bars", "1 bar", "1/2D", "1/2", "1/2T", "1/4D", "1/4", "1/4T",
                                       "1/8D", "1/8", "1/8T", "1/16D", "1/16", "1/16T", "1/32", "1/32T", "1/64" };
 const double kLfoRateBars[] = { 8, 4, 2, 1, 0.75, 0.5, 1.0 / 3, 0.375, 0.25, 1.0 / 6, 0.1875, 0.125, 1.0 / 12, 0.09375, 0.0625,
@@ -866,6 +871,7 @@ public:
                     shown(mpc::intParam("curhue", "Cur Hue", 0, kNumHues, 0));
                     addParam(mpc::choiceParam("e_color", "Color", cols, 0));
                 }
+                addParam(mpc::choiceParam("oxicolors", "OXI Colors", {"Off", "On"}, 0));   // 0.51
             }
             for (bool& a : touchArmed_) a = true;
             for (auto& m : ccMap_) m.store(kNoParam);
@@ -1059,7 +1065,12 @@ public:
         if (index >= kRulerT0 && index < kRulerT0 + kNumRulerT) { std::lock_guard<std::mutex> l(kitMx_); out = rulerText_[index - kRulerT0]; return true; }
         if (index == kGenInfo) { std::lock_guard<std::mutex> l(kitMx_); out = genInfo_.empty() ? std::string("New Kit, Generate or Similar") : genInfo_; return true; }
         if (index == kXInfo) { std::lock_guard<std::mutex> l(kitMx_); out = xInfo_; return true; }
-        if (index == kMidiOutState) { std::lock_guard<std::mutex> l(kitMx_); out = midiOutShown_.empty() ? std::string("off") : midiOutShown_; return true; }
+        if (index == kMidiOutState)
+        {
+            std::lock_guard<std::mutex> l(kitMx_); out = midiOutShown_.empty() ? std::string("off") : midiOutShown_;
+            if (!oxiShown_.empty()) out += "  |  " + oxiShown_;   // 0.51
+            return true;
+        }
         if (index == kProbeG || index == kProbeMu || index == kProbeK || index == kProbeSi)   // 0.41: GEN / MUTE shown (0.47: + KITS, SIMILAR): banks C, E, G act on the page (see padMode_)
         {
             page_.store(index == kProbeG ? pgGen : index == kProbeMu ? pgMute : index == kProbeK ? pgKits : pgSim, std::memory_order_release);
@@ -2790,6 +2801,7 @@ private:
                 updateLive038(now);
                 updateGen(now);
                 updateHues(now);
+                processOxi(now);   // 0.51
 #ifndef MPCTAKT_NO_ENTRY
                 if (!surveyDone_ && now - startedAt_ > std::chrono::seconds(8))   // 0.50.1: the MIDI ports, once, in Content/midiports.txt
                 {   // 0.50.2: in a thread of its own, with a fresh ALSA handle: nothing here waits for it
@@ -4480,8 +4492,61 @@ private:
         const int ch = hue_[std::min(std::max(curInst_.load(), 0), kInst - 1)];
         if (ch != curHue_) { curHue_ = ch; set(kCurHue, (float)ch); notifyHostParameterChanged(kCurHue); }
     }
+    // 0.51: OXI Colors. The MPC's pads cannot be lit by a plugin; the OXI ONE's can. With its firmware "OXI ONE MPC"
+    // 1.2 and script 1.10, a port of our own is connected to the OXI's USB port (the MPC uses it too: the ALSA
+    // sequencer merges both, each message whole) and the 16 colours go out as SysEx whenever they change and every
+    // 2 s; the script shows them on its Pads page for a track whose name contains "MPCtakt" (bank A: the sounds;
+    // C, E, G: the actions, dimmer). The firmware drops them 5 s after the last one. Without the OXI nothing is sent.
+    static constexpr size_t kOxiPacket = 6 + kInst * 3 + 1;
+    std::array<uint8_t, kOxiPacket> oxiPacket() const
+    {
+        std::array<uint8_t, kOxiPacket> p{}; size_t n = 0;
+        for (int b : {0xF0, 0x7D, 0x4F, 0x58, 0x0B, 0x01}) p[n++] = (uint8_t)b;   // CMD_EXT_COLOURS, format 1 (proto.h)
+        for (int k = 0; k < kInst; ++k)
+        {
+            const int h = hue_[k] >= 1 && hue_[k] <= kNumHues ? hue_[k] : 0;   // 0: no sound, dark
+            for (int c = 0; c < 3; ++c) p[n++] = kHueLed[h][c];
+        }
+        p[n++] = 0xF7;
+        return p;
+    }
+    void processOxi(std::chrono::steady_clock::time_point now)
+    {
+        if (get(kOxiColors) < 0.5f)
+        {
+            if (oxiOut_.isOpen()) { oxiOut_.close(); oxiAddr_.clear(); }
+            oxiText("");
+            return;
+        }
+        if (!oxiOut_.isOpen())
+        {
+            if (now < oxiRetry_) return;
+            oxiRetry_ = now + std::chrono::seconds(5);
+            if (!oxiOut_.open("MPCtakt OXI", "MPCtakt OXI Colors", true)) { oxiText("OXI: " + oxiOut_.state()); return; }
+            oxiLinkAt_ = now; oxiAddr_.clear();
+        }
+        if (now >= oxiLinkAt_)   // look again: unplugged and plugged back, the OXI comes back as a new client
+        {
+            oxiLinkAt_ = now + std::chrono::seconds(2);
+            const std::string a = oxiOut_.connectByName("OXI");
+            if (a != oxiAddr_) { oxiAddr_ = a; oxiSendAt_ = now; }
+        }
+        if (oxiAddr_.empty()) { oxiText("OXI ONE not found"); return; }
+        const auto pk = oxiPacket();
+        if ((pk != oxiLast_ || now >= oxiSendAt_) && oxiOut_.sysex(pk.data(), pk.size()))
+        { oxiLast_ = pk; oxiSendAt_ = now + std::chrono::seconds(2); }
+        oxiText("OXI " + oxiAddr_ + ", " + std::to_string(oxiOut_.sysexSent()) + " sent");
+    }
+    void oxiText(const std::string& t)
+    {
+        if (t == oxiShown_) return;
+        { std::lock_guard<std::mutex> l(kitMx_); oxiShown_ = t; }
+        midiOutSeq_ = (midiOutSeq_ + 1) % 100000; set(kMidiOutState, (float)midiOutSeq_); notifyHostParameterChanged(kMidiOutState);
+    }
   public:
     int hueForTest(int k) { return hueOf(k); }
+    std::vector<uint8_t> oxiPacketForTest() const { const auto p = oxiPacket(); return std::vector<uint8_t>(p.begin(), p.end()); }
+    std::string oxiStateForTest() const { return oxiShown_; }
   private:
     // 0.47: pad banks. On a plugin track each MPC bank is one octave above the previous one (A pad 1 = Base, B = +12,
     // C = +24, D = +36 ...), so neighbouring banks share 4 notes; A, C, E, G never overlap. A plays; C, E, G (Base+24,
@@ -5650,6 +5715,10 @@ private:
     uint32_t momMute_ = 0;
     int hue_[kInst] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}, curHue_ = -1;   // 0.50
     int hueKey_[kInst] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}; bool hueRetry_[kInst] = {};   // 0.50.2
+    tk::AlsaMidiOut oxiOut_;                                   // 0.51 (worker thread)
+    std::string oxiShown_, oxiAddr_;
+    std::array<uint8_t, kOxiPacket> oxiLast_{};
+    std::chrono::steady_clock::time_point oxiRetry_{}, oxiLinkAt_{}, oxiSendAt_{};
     std::thread surveyThread_;   // 0.50.2: the MIDI port survey runs apart (no lock held)
     std::chrono::steady_clock::time_point huesAt_{};
     bool surveyDone_ = false; std::chrono::steady_clock::time_point startedAt_ = std::chrono::steady_clock::now();   // 0.50.1                 // audio thread: pads muted while their bank G key is held

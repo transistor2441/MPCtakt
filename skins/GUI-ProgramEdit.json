@@ -97590,6 +97590,40 @@
                 "version": 2,
                 "componentData": {
                   "version": 1,
+                  "name": "OXI Colors",
+                  "type": "Button",
+                  "data": {
+                    "version": 2,
+                    "onImage": "tk_sw_oxi_colors_on.png",
+                    "offImage": "tk_sw_oxi_colors.png",
+                    "buttonId": 1,
+                    "numButtonsInGroup": 1,
+                    "handleName": "Data",
+                    "gestureBehaviour": "Instant"
+                  }
+                },
+                "handle remapping": {
+                  "version": 1,
+                  "map": [
+                    {
+                      "key": "Data",
+                      "value": "Parameter 3157"
+                    }
+                  ]
+                },
+                "bounds": {
+                  "version": 1,
+                  "acceptsHWFocus": "Yes",
+                  "showWhenDataModelInvalid": "Hide",
+                  "whenVisible": "Always",
+                  "boundsType": "Absolute",
+                  "bounds": "983 196 278 107"
+                }
+              },
+              {
+                "version": 2,
+                "componentData": {
+                  "version": 1,
                   "name": "learn info",
                   "type": "Label",
                   "data": {
@@ -101580,6 +101614,13 @@
           "Magenta",
           "Pink",
           "White"
+        ]
+      },
+      {
+        "key": "Parameter 3157",
+        "value": [
+          "Off",
+          "On"
         ]
       },
       {

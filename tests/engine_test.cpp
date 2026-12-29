@@ -46,7 +46,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 3157, "3157 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 3158, "3158 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -1410,6 +1410,23 @@ int main()
             const int h16 = r.p.hueForTest(15);
             r.setP("smp16", smp);
             CHECK(h1 >= 1 && h1b == 8 && h16 == 0, "0.50: colours: a sound on Auto has one (%d), Color Blue = %d, empty pad = none (%d)", h1, h1b, h16);
+        }
+        {   // 0.51: OXI Colors: the SysEx for the OXI ONE (proto.h CMD_EXT_COLOURS), and the option's state
+            r.setP("color01", 1.0f);
+            const float smp = r.p.get(r.idx("smp16")); r.setP("smp16", 0.0f); std::this_thread::sleep_for(std::chrono::milliseconds(400));
+            const std::vector<uint8_t> pk = r.p.oxiPacketForTest();
+            bool seven = true; for (size_t i = 1; i + 1 < pk.size(); ++i) if (pk[i] > 127) seven = false;
+            CHECK(pk.size() == 55 && pk[0] == 0xF0 && pk[1] == 0x7D && pk[2] == 0x4F && pk[3] == 0x58 && pk[4] == 0x0B && pk[5] == 1 && pk[54] == 0xF7 && seven,
+                  "0.51: OXI packet: F0 7D 4F 58 0B 01, 16 x RGB in 7 bits, F7 (%d bytes)", (int)pk.size());
+            CHECK(pk[6] == 127 && pk[7] == 0 && pk[8] == 0 && pk[51] == 0 && pk[52] == 0 && pk[53] == 0,
+                  "0.51: OXI packet: pad 1 Red = 127 0 0, empty pad 16 dark (%d %d %d / %d %d %d)", pk[6], pk[7], pk[8], pk[51], pk[52], pk[53]);
+            const std::string off = r.p.oxiStateForTest();
+            r.setP("oxicolors", 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(200));
+            const std::string on = r.p.oxiStateForTest();
+            r.setP("oxicolors", 0.0f); std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            CHECK(off.empty() && on.rfind("OXI", 0) == 0 && r.p.oxiStateForTest().empty(),
+                  "0.51: OXI Colors: nothing when off, a state when on (\"%s\"), nothing again", on.c_str());
+            r.setP("color01", 0.0f); r.setP("smp16", smp);
         }
         {   // 0.48: VARY KIT, again and again: Close walks down the list (rank 1, 2, 3, 4), never the same sound twice
             r.setP("simamt", 0.0f); std::this_thread::sleep_for(std::chrono::milliseconds(100));
