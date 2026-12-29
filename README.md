@@ -3,7 +3,7 @@
 16-pad drum sampler for the Akai MPC standalone (made on an MPC Live III), by transistor2441. VST2 built with the
 MPC Plugin Builder SDK 1.2.
 
-**Status: prototype 0.50.1** (December 2026). It plays and is tested on the MPC every version; see the history below
+**Status: prototype 0.50.2** (December 2026). It plays and is tested on the MPC every version; see the history below
 and `docs/WISHLIST.md` for what is waiting for a test on the machine.
 
 ## What it does
@@ -66,6 +66,12 @@ g++ -std=c++17 -O2 -Isrc tools/genkits.cpp -o genkits && ./genkits <Content fold
 - A soft clipper keeps the output below 0 dBFS; it is a safety net, not a limiter.
 
 # History
+
+## 0.50.2
+- Pad colours never wait for the SIMILAR library any more (a big index can keep it busy for seconds, and the colours
+  were looked up with the state lock held: a project's loading could wait). Each pad's colour is worked out again only
+  when its sample or Color changes.
+- The MIDI port survey runs in a thread of its own; `Content/midiports.txt` says "survey started" until it is done.
 
 ## 0.50.1
 - **MIDI port survey** (for the OXI ONE): 8 s after it loads, MPCtakt writes `Content/midiports.txt`: every client and

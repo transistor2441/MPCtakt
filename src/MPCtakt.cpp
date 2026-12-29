@@ -887,6 +887,7 @@ public:
         lib_.stop();   // 0.44: the analysis thread first
         running_.store(false);
         if (worker_.joinable()) worker_.join();
+        if (surveyThread_.joinable()) surveyThread_.join();   // 0.50.2
         for (int i = 0; i < kInst; ++i) { delete published_[i].load(); }
         tktbus::close(bus_);
         for (auto& r : retired_) delete r.first;
@@ -2791,11 +2792,15 @@ private:
                 updateHues(now);
 #ifndef MPCTAKT_NO_ENTRY
                 if (!surveyDone_ && now - startedAt_ > std::chrono::seconds(8))   // 0.50.1: the MIDI ports, once, in Content/midiports.txt
-                {
+                {   // 0.50.2: in a thread of its own, with a fresh ALSA handle: nothing here waits for it
                     surveyDone_ = true;
-                    const std::string rep = midiOut_.survey("OXI");
-                    tk::writeFile(mpc::contentPath("midiports.txt"), rep);
-                    mpc::log("MPCtakt: MIDI ports surveyed (Content/midiports.txt)");
+                    tk::writeFile(mpc::contentPath("midiports.txt"), "survey started\n");
+                    surveyThread_ = std::thread([] {
+                        tk::AlsaMidiOut probe;
+                        const std::string rep = probe.survey("OXI");
+                        tk::writeFile(mpc::contentPath("midiports.txt"), rep);
+                        mpc::log("MPCtakt: MIDI ports surveyed (Content/midiports.txt)");
+                    });
                 }
 #endif
                 updateRename();
@@ -4445,13 +4450,16 @@ private:
         default: return 12;   // fx, riser, impact, texture, other
         }
     }
-    int hueOf(int k)
+    int hueOf(int k, bool* retry = nullptr)
     {
         const std::string path = padPath(k);
         if (path.empty()) return 0;
         const int c = (int)std::lround(get(kPadColor0 + k));
         if (c >= 1 && c <= kNumHues) return c;
-        int cls = lib_.clsOfFile(path);
+        int cls = -1;
+        // 0.50.2: never wait for the library (it can be busy for seconds with a big index, and the worker holds the
+        // state lock: a project's loading waited on it); its type comes on a later pass
+        if (!lib_.clsOfFileTry(path, cls) && retry) *retry = true;
         if (cls < 0 || cls == tk::sim::cOther) cls = tk::sim::clsOfPath(path);
         return autoHue(cls);
     }
@@ -4461,7 +4469,12 @@ private:
         huesAt_ = now + std::chrono::milliseconds(150);
         for (int k = 0; k < kInst; ++k)
         {
-            const int h = hueOf(k);
+            // 0.50.2: only when the pad's sample or Color changed (or the library was busy last time)
+            const int key = (int)std::lround(get(pidx(pSample, k))) * 32 + (int)std::lround(get(kPadColor0 + k));
+            if (key == hueKey_[k] && !hueRetry_[k]) continue;
+            bool retry = false;
+            const int h = hueOf(k, &retry);
+            hueKey_[k] = key; hueRetry_[k] = retry;
             if (h != hue_[k]) { hue_[k] = h; set(kPadHue0 + k, (float)h); notifyHostParameterChanged(kPadHue0 + k); }
         }
         const int ch = hue_[std::min(std::max(curInst_.load(), 0), kInst - 1)];
@@ -5636,6 +5649,8 @@ private:
     std::atomic<int> bankCopy_{-1};
     uint32_t momMute_ = 0;
     int hue_[kInst] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}, curHue_ = -1;   // 0.50
+    int hueKey_[kInst] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}; bool hueRetry_[kInst] = {};   // 0.50.2
+    std::thread surveyThread_;   // 0.50.2: the MIDI port survey runs apart (no lock held)
     std::chrono::steady_clock::time_point huesAt_{};
     bool surveyDone_ = false; std::chrono::steady_clock::time_point startedAt_ = std::chrono::steady_clock::now();   // 0.50.1                 // audio thread: pads muted while their bank G key is held
     std::vector<float> padClip_; int padClipFrom_ = 0;

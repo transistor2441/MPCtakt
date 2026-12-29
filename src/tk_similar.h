@@ -814,6 +814,15 @@ public:
         auto it = byPath_.find(path);
         return it != byPath_.end() && entries_[(size_t)it->second].f.ok ? entries_[(size_t)it->second].f.cls : -1;
     }
+    // 0.50.2: the same without waiting: false when the library is busy (loading, learning); the caller retries later
+    bool clsOfFileTry(const std::string& path, int& cls) const
+    {
+        std::unique_lock<std::mutex> l(mx_, std::try_to_lock);
+        if (!l.owns_lock()) return false;
+        auto it = byPath_.find(path);
+        cls = it != byPath_.end() && entries_[(size_t)it->second].f.ok ? entries_[(size_t)it->second].f.cls : -1;
+        return true;
+    }
     int clsOf(int entry) const { std::lock_guard<std::mutex> l(mx_); return entry >= 0 && entry < (int)entries_.size() ? entries_[(size_t)entry].f.cls : -1; }
     int srcOf(int entry) const { std::lock_guard<std::mutex> l(mx_); return entry >= 0 && entry < (int)entries_.size() ? entries_[(size_t)entry].f.src : -1; }
 
