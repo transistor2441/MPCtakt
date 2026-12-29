@@ -2789,6 +2789,15 @@ private:
                 updateLive038(now);
                 updateGen(now);
                 updateHues(now);
+#ifndef MPCTAKT_NO_ENTRY
+                if (!surveyDone_ && now - startedAt_ > std::chrono::seconds(8))   // 0.50.1: the MIDI ports, once, in Content/midiports.txt
+                {
+                    surveyDone_ = true;
+                    const std::string rep = midiOut_.survey("OXI");
+                    tk::writeFile(mpc::contentPath("midiports.txt"), rep);
+                    mpc::log("MPCtakt: MIDI ports surveyed (Content/midiports.txt)");
+                }
+#endif
                 updateRename();
                 updateStretch(now);
                 drainNotify();
@@ -5627,7 +5636,8 @@ private:
     std::atomic<int> bankCopy_{-1};
     uint32_t momMute_ = 0;
     int hue_[kInst] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}, curHue_ = -1;   // 0.50
-    std::chrono::steady_clock::time_point huesAt_{};                 // audio thread: pads muted while their bank G key is held
+    std::chrono::steady_clock::time_point huesAt_{};
+    bool surveyDone_ = false; std::chrono::steady_clock::time_point startedAt_ = std::chrono::steady_clock::now();   // 0.50.1                 // audio thread: pads muted while their bank G key is held
     std::vector<float> padClip_; int padClipFrom_ = 0;
     uint64_t mutePressAt_[16] = {};
     uint32_t mutePressed_ = 0;

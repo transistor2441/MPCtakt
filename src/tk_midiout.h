@@ -90,6 +90,64 @@ public:
         if (r >= 0) ++notes_;
         return r >= 0;
     }
+    // 0.50.1: a report of the ALSA sequencer seen from inside the MPC: every client and port (name, capabilities),
+    // and for the ports whose name contains `probe` a connection test from a port of ours (made, then undone at once:
+    // nothing is sent). Tells whether a second program may write to a device that the MPC uses (the OXI ONE).
+    std::string survey(const char* probe)
+    {
+#if defined(_WIN32)
+        (void)probe; return "not available on this system\n";
+#else
+        void* lib = lib_ ? lib_ : dlopen("libasound.so.2", RTLD_NOW | RTLD_LOCAL);
+        if (!lib) return "no libasound on this system\n";
+        if (!lib_) lib_ = lib;
+        auto sym = [&](const char* n) { return dlsym(lib, n); };
+        auto open = (FnOpen)sym("snd_seq_open"); auto close = (FnClose)sym("snd_seq_close");
+        auto setName = (FnSetName)sym("snd_seq_set_client_name"); auto createPort = (FnCreatePort)sym("snd_seq_create_simple_port");
+        auto myId = (FnClientId)sym("snd_seq_client_id");
+        auto ciMalloc = (int (*)(void**))sym("snd_seq_client_info_malloc"); auto ciFree = (void (*)(void*))sym("snd_seq_client_info_free");
+        auto ciSet = (void (*)(void*, int))sym("snd_seq_client_info_set_client"); auto nextClient = (int (*)(void*, void*))sym("snd_seq_query_next_client");
+        auto ciGet = (int (*)(void*))sym("snd_seq_client_info_get_client"); auto ciName = (const char* (*)(void*))sym("snd_seq_client_info_get_name");
+        auto piMalloc = (int (*)(void**))sym("snd_seq_port_info_malloc"); auto piFree = (void (*)(void*))sym("snd_seq_port_info_free");
+        auto piSetC = (void (*)(void*, int))sym("snd_seq_port_info_set_client"); auto piSetP = (void (*)(void*, int))sym("snd_seq_port_info_set_port");
+        auto nextPort = (int (*)(void*, void*))sym("snd_seq_query_next_port"); auto piPort = (int (*)(void*))sym("snd_seq_port_info_get_port");
+        auto piName = (const char* (*)(void*))sym("snd_seq_port_info_get_name"); auto piCap = (unsigned (*)(void*))sym("snd_seq_port_info_get_capability");
+        auto connectTo = (int (*)(void*, int, int, int))sym("snd_seq_connect_to"); auto disconnectTo = (int (*)(void*, int, int, int))sym("snd_seq_disconnect_to");
+        if (!open || !close || !setName || !createPort || !myId || !ciMalloc || !ciFree || !ciSet || !nextClient || !ciGet || !ciName
+            || !piMalloc || !piFree || !piSetC || !piSetP || !nextPort || !piPort || !piName || !piCap || !connectTo || !disconnectTo)
+            return "libasound without the sequencer functions\n";
+        void* h = nullptr;
+        int r = open(&h, "default", 3 /* duplex */, kNonBlock);
+        if (r < 0 || !h) return "cannot open the ALSA sequencer (" + std::to_string(r) + ")\n";
+        setName(h, "MPCtakt survey");
+        const int mine = createPort(h, "survey", kCapRead | kCapSubsRead, kTypeMidiGeneric | kTypeApplication);
+        std::string out = "ALSA sequencer, seen by MPCtakt (client " + std::to_string(myId(h)) + ")\n";
+        void* ci = nullptr; void* pi = nullptr; ciMalloc(&ci); piMalloc(&pi);
+        ciSet(ci, -1);
+        while (nextClient(h, ci) >= 0)
+        {
+            const int c = ciGet(ci);
+            out += "client " + std::to_string(c) + " \"" + ciName(ci) + "\"\n";
+            piSetC(pi, c); piSetP(pi, -1);
+            while (nextPort(h, pi) >= 0)
+            {
+                const int pt = piPort(pi); const unsigned cap = piCap(pi);
+                const std::string nm = piName(pi);
+                char b[64]; std::snprintf(b, sizeof b, "  port %d caps 0x%x%s%s", pt, cap, (cap & 2u) ? " write" : "", (cap & 64u) ? " subs-write" : "");
+                out += b + std::string(" \"") + nm + "\"";
+                if (probe && *probe && nm.find(probe) != std::string::npos && mine >= 0)
+                {
+                    const int cr = connectTo(h, mine, c, pt);
+                    out += cr >= 0 ? "  -> connection test: OK" : "  -> connection test: refused (" + std::to_string(cr) + ")";
+                    if (cr >= 0) disconnectTo(h, mine, c, pt);
+                }
+                out += "\n";
+            }
+        }
+        ciFree(ci); piFree(pi); close(h);
+        return out;
+#endif
+    }
     unsigned notes() const { return notes_; }
     unsigned sent() const { return sent_; }
 
