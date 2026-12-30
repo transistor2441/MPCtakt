@@ -361,8 +361,7 @@ constexpr int kCurHue = kPadHue0 + kInst;                        // display 0..1
 constexpr int kEColor = kCurHue + 1;                             // EDIT mirror of Color NN
 // 0.51: the pad colours on the OXI ONE's pads (its firmware "OXI ONE MPC" 1.2 and script 1.10), Off / On
 constexpr int kOxiColors = kEColor + 1;
-constexpr int kSrcUp = kOxiColors + 1;                          // 0.53: SIMILAR > UP (push): ADD's folder, one level up
-constexpr int kNumParams = kSrcUp + 1;
+constexpr int kNumParams = kOxiColors + 1;
 // 0.51: the 12 colours for LEDs (7 bits, more saturated than the screen's, which look washed out on a pad)
 const uint8_t kHueLed[kNumHues + 1][3] = { {0, 0, 0}, {127, 0, 0}, {127, 40, 0}, {127, 100, 0}, {70, 127, 0}, {0, 127, 0},
     {0, 127, 60}, {0, 110, 127}, {0, 30, 127}, {70, 0, 127}, {127, 0, 90}, {127, 30, 50}, {100, 100, 100} };
@@ -873,7 +872,6 @@ public:
                     addParam(mpc::choiceParam("e_color", "Color", cols, 0));
                 }
                 addParam(mpc::choiceParam("oxicolors", "OXI Colors", {"Off", "On"}, 0));   // 0.51
-                addParam(mpc::boolParam("supx", "Src Up", false));                         // 0.53
             }
             for (bool& a : touchArmed_) a = true;
             for (auto& m : ccMap_) m.store(kNoParam);
@@ -5141,11 +5139,6 @@ private:
             if (c.empty()) srcMsg("open a folder in BROWSE first", now);
             else { srcMsg(simShort(c, 2) + ": " + lib_.addSource(c), now); simPollAt_ = {}; }
         }
-        if (took(psSrcUp))   // 0.53: the folder ADD would add, one level up (BROWSE follows)
-        {
-            if (srcCandidate().empty()) srcMsg("open a folder in BROWSE first", now);
-            else { brwUp(); const std::string c = srcCandidate(); srcMsg(c.empty() ? std::string("top: open a folder in BROWSE") : "ADD would add " + simShort(c, 2), now); }
-        }
         if (took(psSrcRemove))
         {
             if (!haveSel) srcMsg("choose a folder (touch it) first", now);
@@ -5914,7 +5907,7 @@ private:
     // the button stayed on for more than 1.5 s (it is latching: an old skin, a Q-Link, automation), then it counts too.
     // The worker takes the presses with took(); a state load or the first pass only records the count.
     enum PushSlot { psKitLoad = 0, psKitSave, psLearn, psLearnClr, psUp, psOpen, psLoad, psFav, psClear, psRenKit, psRenBank, psTsGuess, psGenNew, psGenGo,
-                    psSimPrev, psSimNext, psSimLoad, psSimVary, psSimUndo, psSimRef, psSrcAdd, psSrcRemove, psSrcOn, psSrcScan, psSameKit, psKitSaveAs, psSrcUp, kNumPush };
+                    psSimPrev, psSimNext, psSimLoad, psSimVary, psSimUndo, psSimRef, psSrcAdd, psSrcRemove, psSrcOn, psSrcScan, psSameKit, psKitSaveAs, kNumPush };
     static int pushSlot(int index)
     {
         switch (index)
@@ -5927,7 +5920,6 @@ private:
             case kSimPrev: return psSimPrev; case kSimNext: return psSimNext; case kSimLoad: return psSimLoad; case kSimVary: return psSimVary;
             case kSimUndo: return psSimUndo; case kSimRef: return psSimRef; case kSrcAdd: return psSrcAdd; case kSrcRemove: return psSrcRemove;
             case kSrcOn: return psSrcOn; case kSrcScan: return psSrcScan; case kKitSame: return psSameKit; case kKitSaveAs: return psKitSaveAs;
-            case kSrcUp: return psSrcUp;
             default: return -1;
         }
     }

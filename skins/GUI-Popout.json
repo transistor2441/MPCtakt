@@ -71855,7 +71855,7 @@
                   "showWhenDataModelInvalid": "Hide",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "979 274 138 58"
+                  "bounds": "832 274 212 58"
                 }
               },
               {
@@ -71889,41 +71889,7 @@
                   "showWhenDataModelInvalid": "Hide",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "1126 274 138 58"
-                }
-              },
-              {
-                "version": 2,
-                "componentData": {
-                  "version": 1,
-                  "name": "Src Up",
-                  "type": "Button",
-                  "data": {
-                    "version": 2,
-                    "onImage": "tk_btn_src_up_on.png",
-                    "offImage": "tk_btn_src_up.png",
-                    "buttonId": 1,
-                    "numButtonsInGroup": 1,
-                    "handleName": "Data",
-                    "gestureBehaviour": "Hold"
-                  }
-                },
-                "handle remapping": {
-                  "version": 1,
-                  "map": [
-                    {
-                      "key": "Data",
-                      "value": "ResetOnGestureEnd/Parameter 3158"
-                    }
-                  ]
-                },
-                "bounds": {
-                  "version": 1,
-                  "acceptsHWFocus": "No",
-                  "showWhenDataModelInvalid": "Hide",
-                  "whenVisible": "Always",
-                  "boundsType": "Absolute",
-                  "bounds": "832 274 138 58"
+                  "bounds": "1052 274 212 58"
                 }
               },
               {
