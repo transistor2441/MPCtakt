@@ -1471,6 +1471,13 @@ int main()
               "0.46: chord, pad, lead, keys, drum loop, music loop; Same Type: tonal finds keys, a drum loop not a music loop");
         { const double sec = tk::sim::fileSecOf("/tmp/mpctakt_simlib/named/Kick 00.wav");
           CHECK(sec > 0.05 && sec < 10.0, "0.45: Length: a WAV's duration from its header (%.2f s)", sec); }
+        {   // 0.53.4: a kit load tells the MPC nothing setting by setting (it froze the MPC while playing): one display update
+            r.setP("autoLoad", 0.0f);
+            const int before = r.p.automateCountForTest();
+            r.p.loadKitForTest(0, 1);
+            const int burst = r.p.automateCountForTest() - before;
+            CHECK(burst == 0 && r.p.displayUpdatesForTest() >= 1, "0.53.4: loading a kit: %d settings told one by one (none), %d display update(s)", burst, r.p.displayUpdatesForTest());
+        }
         {   // 0.53: the folders' dates: the next passes only list the folders that changed
             auto settleLib = [&](size_t want) { for (int k = 0; k < 400 && !(lib.idleForTest() && lib.sizeForTest() == want); ++k) std::this_thread::sleep_for(std::chrono::milliseconds(20)); };
             FILE* fb = std::fopen("/home/claude/mpctakt/Content/Similar/folders.bin", "rb"); const bool saved = fb != nullptr; if (fb) std::fclose(fb);

@@ -3,7 +3,7 @@
 16-pad drum sampler for the Akai MPC standalone (made on an MPC Live III), by transistor2441. VST2 built with the
 MPC Plugin Builder SDK 1.2.
 
-**Status: prototype 0.53.3** (December 2026). It plays and is tested on the MPC every version; see the history below
+**Status: prototype 0.53.4** (December 2026). It plays and is tested on the MPC every version; see the history below
 and `docs/WISHLIST.md` for what is waiting for a test on the machine.
 
 ## What it does
@@ -66,6 +66,13 @@ g++ -std=c++17 -O2 -Isrc tools/genkits.cpp -o genkits && ./genkits <Content fold
 - A soft clipper keeps the output below 0 dBFS; it is a safety net, not a limiter.
 
 # History
+
+## 0.53.4
+- **Fix: the MPC froze when the kit changed while playing** (sound, pads, buttons and screen stopped; Kit Prog with Auto
+  Load). With Sync = Automate, a kit load told the MPC about its ~1300 settings one by one, at once; the black box
+  showed that MPCtakt's own calls had all returned and that the MPC then stopped calling it. Sync = Display did not
+  freeze. Now a kit load, an empty slot, a kit file, an MPC program, GEN, paste and pad defaults tell nothing setting
+  by setting, whatever Sync is: one display update follows, as with Sync = Display.
 
 ## 0.53.3
 - **Black box** (src/tk_blackbox.h): on a crash (SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGABRT), Content/blackbox.txt gets

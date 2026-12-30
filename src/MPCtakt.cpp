@@ -886,7 +886,7 @@ public:
         }
         for (int i = 0; i < kInst; ++i) { for (int v = 0; v < kVoicesPerInst; ++v) voices_[i][v].env.setSampleRate(44100.0); }
         running_.store(true);
-        tk::bb::install(mpc::contentPath("blackbox.txt"), mpc::contentPath("blackbox-alive.txt"), "0.53.3");   // 0.53.3
+        tk::bb::install(mpc::contentPath("blackbox.txt"), mpc::contentPath("blackbox-alive.txt"), "0.53.4");   // 0.53.3
         tk::bb::event(tk::bb::thHost, "plugin created");
         worker_ = std::thread([this] { workerLoop(); });
     }
@@ -2454,8 +2454,28 @@ private:
   public:
     // Load kit (bank, prog 1..128): samples are read first, then every setting and every sample of the 16 instruments
     // switch together. Voices already playing finish with their old sample (hot swap). Worker thread (or tests).
+    // 0.53.4: a kit, a paste, GEN... change hundreds of settings at once (about 1300 for a kit). Told to the MPC one by
+    // one (Sync = Automate), they froze it while playing (MPC Live III, 3.x: sound, pads and screen stopped; MPCtakt's
+    // own calls had all returned). Inside such a change nothing is told one by one: one display update follows,
+    // whatever Sync is (as Sync = Display, which did not freeze). Per thread: the host's own calls are not held back.
+    static int& bulkDepth() { static thread_local int d = 0; return d; }
+    bool bulkTouched_ = false;
+    std::atomic<int> automates_{0}, displayUpdates_{0};   // for the tests
+    struct Bulk
+    {
+        MPCtakt& p;
+        explicit Bulk(MPCtakt& q) : p(q) { ++bulkDepth(); }
+        ~Bulk() { if (--bulkDepth() == 0 && p.bulkTouched_) { p.bulkTouched_ = false; ++p.displayUpdates_; p.requestDisplayUpdate(); tk::bb::event(tk::bb::thWorker, "bulk change: one display update"); } }
+    };
+    void notifyHostParameterChanged(int i)   // hides mpc::Plugin's: every call in MPCtakt comes here
+    {
+        if (bulkDepth() > 0) { bulkTouched_ = true; return; }
+        automates_.fetch_add(1, std::memory_order_relaxed);
+        mpc::Plugin::notifyHostParameterChanged(i);
+    }
     KitState loadKit(int bank, int prog)
     {
+        Bulk bulk(*this);
         tk::bb::event(tk::bb::thWorker, "load kit (bank*1000+prog)", bank * 1000 + prog);
         const std::string dir = bankDir(bank);
         const std::string file = tk::findKitFile(dir, prog);
@@ -2584,6 +2604,7 @@ private:
     }
     KitState importXpm(const std::string& path, int* found = nullptr, int* total = nullptr)
     {
+        Bulk bulk(*this);
         std::vector<tk::XpmPad> pads; std::string name;
         if (!tk::readXpm(path, pads, name, 0)) { mpc::log("MPCtakt: %s is not a readable MPC program", path.c_str()); return ksBadFile; }
         tk::Json kit; kit.t = tk::Json::T::Arr;
@@ -2634,6 +2655,7 @@ private:
     // finish with their old sample.
     void clearKit()
     {
+        Bulk bulk(*this);
         tk::bb::event(tk::bb::thWorker, "clear kit");
         const bool notify = notifying();
         int nk = 0; const KitKey* keys = kitKeys(nk);
@@ -2668,6 +2690,7 @@ private:
     }
     KitState loadKitFile(const std::string& path)
     {
+        Bulk bulk(*this);   // 0.53.4
         std::string text; tk::Json j;
         if (!tk::readFile(path, text) || !tk::JsonReader(text).parse(j) || j.t != tk::Json::T::Obj) { setKitState(ksBadFile, 0); return ksBadFile; }
         const tk::Json* ins = j.get("instruments");
@@ -4681,6 +4704,9 @@ private:
         midiOutSeq_ = (midiOutSeq_ + 1) % 100000; set(kMidiOutState, (float)midiOutSeq_); notifyHostParameterChanged(kMidiOutState);
     }
   public:
+    int automateCountForTest() const { return automates_.load(); }
+    int displayUpdatesForTest() const { return displayUpdates_.load(); }
+    void loadKitForTest(int bank, int prog) { std::lock_guard<std::mutex> l(stateMutex_); loadKit(bank, prog); }
     int hueForTest(int k) { return hueOf(k); }
     std::vector<uint8_t> oxiPacketForTest() const { const auto p = oxiPacket(); return std::vector<uint8_t>(p.begin(), p.end()); }
     std::string oxiStateForTest() const { return oxiShown_; }
@@ -4732,6 +4758,7 @@ private:
     // 0.47: copy / paste of a pad's settings (everything a kit keeps for the pad, but its sample)
     void bankCopyPaste()
     {
+        Bulk bulk(*this);
         int nk = 0; const KitKey* keys = kitKeys(nk);
         const int c = bankCopy_.exchange(-1, std::memory_order_acq_rel);
         if (c >= 0 && c < kInst)
@@ -5346,6 +5373,7 @@ private:
     // to its default, then as 0. Returns the number of pads made.
     int genRun(bool fresh, int scope, uint32_t only = 0xFFFFu)   // 0.47: only = these pads (bank E on GEN: even on Keep)
     {
+        Bulk bulk(*this);
         const bool forced = only != 0xFFFFu;
         const int style = std::min(std::max((int)std::lround(get(kGenStyle)), 0), tk::syn::kNumStyles - 1);
         if (fresh)   // 0.41: pads on Keep are left alone
@@ -5390,6 +5418,7 @@ private:
     // 0.45: every setting a kit keeps (level, envelope, filter, effects, LFOs ...) back to its default, for pad i
     void padDefaults(int i)
     {
+        Bulk bulk(*this);
         int nk = 0; const KitKey* keys = kitKeys(nk);
         for (int q = 0; q < nk; ++q) { const int idx = keys[q].index(i); set(idx, param(idx).def); notifyHostParameterChanged(idx); }
         lastRev_[i] = false;
