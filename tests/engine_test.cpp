@@ -46,7 +46,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 3158, "3158 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 3159, "3159 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -1471,6 +1471,35 @@ int main()
               "0.46: chord, pad, lead, keys, drum loop, music loop; Same Type: tonal finds keys, a drum loop not a music loop");
         { const double sec = tk::sim::fileSecOf("/tmp/mpctakt_simlib/named/Kick 00.wav");
           CHECK(sec > 0.05 && sec < 10.0, "0.45: Length: a WAV's duration from its header (%.2f s)", sec); }
+        {   // 0.53: the folders' dates: the next passes only list the folders that changed
+            auto settleLib = [&](size_t want) { for (int k = 0; k < 400 && !(lib.idleForTest() && lib.sizeForTest() == want); ++k) std::this_thread::sleep_for(std::chrono::milliseconds(20)); };
+            FILE* fb = std::fopen("/home/claude/mpctakt/Content/Similar/folders.bin", "rb"); const bool saved = fb != nullptr; if (fb) std::fclose(fb);
+            CHECK(lib.quickReadyForTest() && saved && lib.foldersForTest() == 5, "0.53: after a complete pass, the 5 folders' dates kept (folders.bin %s, %d)", saved ? "written" : "missing", (int)lib.foldersForTest());
+            tk::syn::writeWav("/tmp/mpctakt_simlib/named/Kick 99.wav", tk::syn::render(tk::syn::stKick, 1, 5, 44100.0, 36), 44100);
+            lib.requestScan(); std::this_thread::sleep_for(std::chrono::milliseconds(60)); settleLib(31);
+            CHECK(lib.sizeForTest() == 31, "0.53: quick pass: a sound added in a folder is found (%d)", (int)lib.sizeForTest());
+            std::system("mkdir -p /tmp/mpctakt_simlib/misc/deeper/still/new");
+            tk::syn::writeWav("/tmp/mpctakt_simlib/misc/deeper/still/new/n1.wav", tk::syn::render(tk::syn::stSnare, 2, 6, 44100.0, 36), 44100);
+            lib.requestScan(); std::this_thread::sleep_for(std::chrono::milliseconds(60)); settleLib(32);
+            CHECK(lib.sizeForTest() == 32 && lib.foldersForTest() == 6, "0.53: quick pass: a new folder, deep down, is found (%d sounds, %d folders)", (int)lib.sizeForTest(), (int)lib.foldersForTest());
+            std::remove("/tmp/mpctakt_simlib/named/Kick 99.wav");
+            lib.requestScan(); std::this_thread::sleep_for(std::chrono::milliseconds(60)); settleLib(31);
+            CHECK(lib.sizeForTest() == 31, "0.53: quick pass: a sound removed leaves the library (%d)", (int)lib.sizeForTest());
+            std::system("rm -rf /tmp/mpctakt_simlib/misc/deeper/still/new");
+            lib.requestScan(false, true); std::this_thread::sleep_for(std::chrono::milliseconds(60)); settleLib(30);
+            CHECK(lib.sizeForTest() == 30 && lib.foldersForTest() == 5, "0.53: SCAN (every file listed): back to 30 sounds, 5 folders (%d, %d)", (int)lib.sizeForTest(), (int)lib.foldersForTest());
+        }
+        {   // 0.53: the list goes on: 8 at a time here (96 on the MPC), the first ones stay where they are
+            const float typeWas = r.p.get(r.idx("simtype"));
+            r.setP("simfold", 0.0f); r.setP("simtype", 0.0f); r.p.simStepForTest(8); r.p.simRefreshForTest(0);
+            const int n0 = r.p.simListForTest(0); const bool more0 = r.p.simMoreForTest(0);
+            const std::string p3 = r.p.simPathForTest(0, 3);
+            r.p.simGrowForTest(0, 6); const int n1 = r.p.simListForTest(0);
+            CHECK(n0 == 8 && more0 && n1 >= 14 && r.p.simPathForTest(0, 3) == p3, "0.53: near the end the list grows (%d -> %d), the first sounds unchanged", n0, n1);
+            for (int k = 0; k < 6 && r.p.simMoreForTest(0); ++k) r.p.simGrowForTest(0, r.p.simListForTest(0) - 1);
+            CHECK(!r.p.simMoreForTest(0) && r.p.simListForTest(0) >= 20, "0.53: down to the end of the library (%d sounds)", r.p.simListForTest(0));
+            r.p.simStepForTest(96); r.setP("simfold", 3.0f); r.setP("simtype", typeWas); r.p.simRefreshForTest(0);
+        }
         r.setP("genk02", 0.0f);
         CHECK(lib.removeSource("/tmp/mpctakt_simlib").find("removed") == 0 && lib.sizeForTest() == 0, "0.44: REMOVE takes the folder's sounds out of the library");
         std::system("rm -rf /tmp/mpctakt_simlib /home/claude/mpctakt/Content/Similar /home/claude/mpctakt/Content/Samples/Gen");

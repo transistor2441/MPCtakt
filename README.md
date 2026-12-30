@@ -3,7 +3,7 @@
 16-pad drum sampler for the Akai MPC standalone (made on an MPC Live III), by transistor2441. VST2 built with the
 MPC Plugin Builder SDK 1.2.
 
-**Status: prototype 0.52** (December 2026). It plays and is tested on the MPC every version; see the history below
+**Status: prototype 0.53** (December 2026). It plays and is tested on the MPC every version; see the history below
 and `docs/WISHLIST.md` for what is waiting for a test on the machine.
 
 ## What it does
@@ -66,6 +66,18 @@ g++ -std=c++17 -O2 -Isrc tools/genkits.cpp -o genkits && ./genkits <Content fold
 - A soft clipper keeps the output below 0 dBFS; it is a safety net, not a limiter.
 
 # History
+
+## 0.53
+- **SIMILAR: the list goes on.** It used to stop at 96 sounds; near its end it now takes the next 96, as far as the
+  library goes (the first ones stay in place). NEXT >, the wheel, the touch list and VARY KIT go on down instead of
+  starting again from the top. The count shows "+" while more is to come.
+- **SIMILAR: UP** (beside ADD): the folder ADD would add, one level up (BROWSE follows), without going back to BROWSE.
+- **Library: quick checks.** After a complete pass, Content/Similar/folders.bin keeps each folder's date. The passes
+  at start and every 30 s then only look at the folders: a folder whose date has not changed (nothing added, removed
+  or renamed in it) is not listed again. New sounds, new folders and removed sounds are found as before. SCAN lists
+  every file again (a sound changed in place under the same name: only SCAN sees it); SCAN twice analyses everything.
+  The first start after the update lists everything once more, to write folders.bin.
+- The library holds up to 1 000 000 files (was 200 000).
 
 ## 0.52
 - **OXI Colors, by page** (OXI firmware 1.3, script 1.11): MPCtakt sends 4 banks of colours (format 2, 199 bytes).

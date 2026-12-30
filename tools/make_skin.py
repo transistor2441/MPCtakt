@@ -1435,7 +1435,8 @@ HUES = [(0x2c, 0x2c, 0x30, 0xff), (0xe5, 0x39, 0x35, 0xff), (0xfb, 0x8c, 0x00, 0
 SBW = 72                                                # 0.46.1: the scroll strip at the list's right edge (wheel focus)
 SPX, SPY, SPW, SPRH, SPROWS = 832, 44, 432, 46, 4     # folders list
 SIM_BTN = {"Sim Prev": "< PREV", "Sim Next": "NEXT >", "Sim Load": "LOAD", "Sim Ref": "SET REF", "Sim Undo": "UNDO",
-           "Sim Vary": "VARY KIT", "Src Add": "ADD", "Src Remove": "REMOVE", "Src On": "ON / OFF", "Src Scan": "SCAN"}
+           "Sim Vary": "VARY KIT", "Src Add": "ADD", "Src Remove": "REMOVE", "Src On": "ON / OFF", "Src Scan": "SCAN",
+           "Src Up": "UP"}
 
 
 def sim_pngs(out):
@@ -1505,12 +1506,14 @@ def sim_place():
     """0.45: left = the list, its keys, Same Type / Per Folder / Vary Amt / Analyse; right = the library, then the 5 weights"""
     bw, bh, bgap = 124, 66, 10
     half = SPW // 2
+    third = SPW // 3
     return {"Sim Prev": (SLX + 0 * (bw + bgap), 458, bw, bh), "Sim Next": (SLX + 1 * (bw + bgap), 458, bw, bh),
             "Sim Load": (SLX + 2 * (bw + bgap), 458, bw, bh), "Sim Ref": (SLX + 3 * (bw + bgap), 458, bw, bh),
             "Sim Undo": (SLX + 4 * (bw + bgap), 458, bw, bh), "Sim Vary": (SLX + 5 * (bw + bgap), 458, bw + 2, bh),
             "Same Type": (SLX, 542, 230, 72), "Per Folder": (SLX + 244, 528, 180, 90), "Vary Amt": (SLX + 432, 528, 180, 90),
             "Analyse": (SLX + 620, 548, 176, 70),
-            "Src Add": (SPX, 274, half - 4, 58), "Src Remove": (SPX + half + 4, 274, half - 4, 58),
+            # 0.53: UP | ADD | REMOVE
+            "Src Up": (SPX, 274, third - 6, 58), "Src Add": (SPX + third + 3, 274, third - 6, 58), "Src Remove": (SPX + 2 * third + 6, 274, SPW - 2 * third - 6, 58),
             "Src On": (SPX, 338, half - 4, 58), "Src Scan": (SPX + half + 4, 338, half - 4, 58),
             "Timbre": (SPX, 406, half - 4, 70), "Tone": (SPX + half + 4, 406, half - 4, 70),
             "Shape": (SPX, 478, half - 4, 70), "Pitch Wt": (SPX + half + 4, 478, half - 4, 70),
@@ -1535,6 +1538,7 @@ def pre044(tui, tabs, prm, done):
         comps = get(get(t, "componentDefinition"), "componentsData")
         place = sim_place()
         comps.append(knob_entry("Src Remove", "toggle", prm("Src Remove"), rect(*place["Src Remove"])))
+        comps.append(knob_entry("Src Up", "toggle", prm("Src Up"), rect(*place["Src Up"])))   # 0.53
         comps.append(knob_entry("Src On", "toggle", prm("Src On"), rect(*place["Src On"])))
         comps.append(knob_entry("Analyse", "knobUniMenuS", prm("Analyse"), rect(*place["Analyse"])))
         comps.append(knob_entry("Src Scan", "toggle", prm("Src Scan"), rect(*place["Src Scan"])))   # 0.45: off the Q-Links (Length took its place)

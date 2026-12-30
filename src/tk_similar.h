@@ -12,6 +12,10 @@
 // pitched. Search = all sounds compared (66 numbers x 10 000 sounds: about a millisecond).
 // The index lives in Content/Similar (index.bin, sources.json): files are analysed again only when their size or
 // date changes; sounds of an unplugged drive stay in the index (offline) and come back with the drive.
+// 0.53: folders.bin keeps each folder's date after a complete pass. The passes at start and every 30 s then only
+// look at the folders: a folder whose date has not changed (no file added, removed or renamed in it) is not listed
+// again, its files are taken as they were. SCAN lists every file again (a file changed in place, same name: only
+// SCAN sees it); SCAN twice analyses everything again.
 #pragma once
 #include <algorithm>
 #include <atomic>
@@ -27,6 +31,7 @@
 #include <string>
 #include <thread>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 #include <sys/stat.h>
 #if defined(_WIN32)
@@ -655,6 +660,21 @@ inline bool fileStat(const std::string& p, uint64_t& size, int64_t& mtime, bool&
     dir = S_ISDIR(st.st_mode); size = (uint64_t)st.st_size; mtime = (int64_t)st.st_mtime;
     return true;
 }
+// 0.53: a folder's date, to the nanosecond where the system has it
+inline bool dirStamp(const std::string& p, int64_t& stamp)
+{
+    struct stat st;
+    if (::stat(p.c_str(), &st) != 0 || !S_ISDIR(st.st_mode)) return false;
+#if defined(__APPLE__)
+    stamp = (int64_t)st.st_mtimespec.tv_sec * 1000000000LL + (int64_t)st.st_mtimespec.tv_nsec;
+#elif defined(_WIN32)
+    stamp = (int64_t)st.st_mtime * 1000000000LL;
+#else
+    stamp = (int64_t)st.st_mtim.tv_sec * 1000000000LL + (int64_t)st.st_mtim.tv_nsec;
+#endif
+    return true;
+}
+constexpr size_t kMaxFiles = 1000000;   // 0.53 (was 200 000)
 inline std::string parentDir(const std::string& p) { const size_t s = p.find_last_of('/'); return s == std::string::npos || s == 0 ? std::string() : p.substr(0, s); }
 inline std::string baseOf(const std::string& p) { const size_t s = p.find_last_of('/'); return s == std::string::npos ? p : p.substr(s + 1); }
 inline bool under(const std::string& path, const std::string& root)
@@ -683,9 +703,10 @@ public:
         cv_.notify_all();
         if (thread_.joinable()) thread_.join();
     }
-    void requestScan(bool full = false)
+    // full: analyse everything again; deep (0.53, SCAN): list every file again, not only the folders that changed
+    void requestScan(bool full = false, bool deep = false)
     {
-        { std::lock_guard<std::mutex> l(cvMx_); scanAsked_ = true; fullAsked_ = fullAsked_ || full; }
+        { std::lock_guard<std::mutex> l(cvMx_); scanAsked_ = true; fullAsked_ = fullAsked_ || full; deepAsked_ = deepAsked_ || deep; }
         cv_.notify_all();
     }
     void pause(bool p) { paused_.store(p); cv_.notify_all(); }
@@ -737,7 +758,7 @@ public:
     }
 
     // ---- status
-    struct Status { int sounds = 0, active = 0, offline = 0, todo = 0, done = 0, listed = 0, folders = 0; bool scanning = false, waiting = false, learning = false, lengths = false;
+    struct Status { int sounds = 0, active = 0, offline = 0, todo = 0, done = 0, listed = 0, folders = 0; bool scanning = false, waiting = false, learning = false, lengths = false, quick = false;
                     double etaSec = -1.0, busySec = 0.0; std::string current;     // etaSec: time left (-1 = not known yet)
                     int lastFiles = 0; double lastSec = 0.0, lastWall = 0.0; int64_t lastWhen = 0;   // the last pass that analysed files
                     double elapsed() const { return busySec; } };
@@ -840,6 +861,8 @@ public:
 
     // tests
     size_t sizeForTest() const { std::lock_guard<std::mutex> l(mx_); return entries_.size(); }
+    bool quickReadyForTest() const { std::lock_guard<std::mutex> l(mx_); return snapOk_; }   // 0.53
+    size_t foldersForTest() const { std::lock_guard<std::mutex> l(mx_); return dirSnap_.size(); }
     bool idleForTest() const { std::lock_guard<std::mutex> l(mx_); return !st_.scanning && !scanAsked_; }
 
 private:
@@ -859,7 +882,9 @@ private:
     std::chrono::steady_clock::time_point scanT0_{};
     std::atomic<bool> running_{false}, paused_{false};
     std::mutex cvMx_; std::condition_variable cv_;
-    bool scanAsked_ = true, fullAsked_ = false;   // a first (incremental) pass at start
+    bool scanAsked_ = true, fullAsked_ = false, deepAsked_ = false;   // a first (incremental) pass at start
+    std::unordered_map<std::string, int64_t> dirSnap_;   // 0.53: the folders' dates of the last complete pass (under mx_)
+    bool snapOk_ = false, snapDirty_ = false;
     Analyzer scanAn_, qAn_;
     // labelled sounds kept for learning (indices into entries_), rebuilt with the statistics
     std::vector<int> labelled_;
@@ -1013,17 +1038,23 @@ private:
         setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), 15);   // below the audio and the plugin's worker
 #endif
         loadIndex();
+        {
+            const bool folders = loadFolders();
+            std::lock_guard<std::mutex> l(mx_);
+            bool older = false; for (const auto& e : entries_) if (e.mtime == -1) { older = true; break; }   // to analyse again: list them
+            snapOk_ = folders && !entries_.empty() && !older;
+        }
         while (running_.load())
         {
-            bool full = false;
+            bool full = false, deep = false;
             {
                 std::unique_lock<std::mutex> l(cvMx_);
                 cv_.wait_for(l, std::chrono::seconds(30), [this] { return !running_.load() || scanAsked_; });
                 if (!running_.load()) break;
                 if (!scanAsked_) { scanAsked_ = true; continue; }   // every 30 s: look again (a drive plugged in)
-                scanAsked_ = false; full = fullAsked_; fullAsked_ = false;
+                scanAsked_ = false; full = fullAsked_; fullAsked_ = false; deep = deepAsked_; deepAsked_ = false;
             }
-            scan(full);
+            scan(full, deep);
         }
     }
     bool waitIdle()   // while the transport runs (or Pause): wait; false = stop
@@ -1037,24 +1068,59 @@ private:
         if (waited) { std::lock_guard<std::mutex> l(mx_); st_.waiting = false; }
         return running_.load();
     }
-    void walk(const std::string& dir, int depth, std::vector<std::string>& out, int& folders)
+    using Stamps = std::unordered_map<std::string, int64_t>;
+    void walk(const std::string& dir, int depth, std::vector<std::string>& out, int& folders, Stamps& stamps)
     {
-        if (depth > 16 || out.size() >= 200000 || !running_.load()) return;
+        if (depth > 16 || out.size() >= kMaxFiles || !running_.load()) return;
+        int64_t ds; if (dirStamp(dir, ds)) stamps[dir] = ds;   // taken before the listing: a file added meanwhile changes it
         for (const std::string& n : list_(dir))
         {
             if (n.empty() || n[0] == '.') continue;
             const std::string p = dir + "/" + n;
             if (isAudioName(n)) { out.push_back(p); continue; }
             uint64_t s; int64_t m; bool d = false;
-            if (fileStat(p, s, m, d) && d) { ++folders; walk(p, depth + 1, out, folders); }
+            if (fileStat(p, s, m, d) && d) { ++folders; walk(p, depth + 1, out, folders, stamps); }
         }
         std::lock_guard<std::mutex> l(mx_); st_.listed = (int)out.size(); st_.folders = folders;
     }
-    void scan(bool full)
+    // 0.53: the same, but a folder whose date is the one of the last complete pass is not listed: its files are taken
+    // as they were (trusted); its subfolders (known from that pass) are looked at the same way
+    void walkQuick(const std::string& dir, int depth, std::vector<std::string>& out, int& folders, const Stamps& old,
+                   const std::unordered_map<std::string, std::vector<std::string>>& kids, Stamps& stamps, std::unordered_set<std::string>& trusted)
+    {
+        if (depth > 16 || out.size() >= kMaxFiles || !running_.load()) return;
+        int64_t ds; if (!dirStamp(dir, ds)) return;
+        stamps[dir] = ds;
+        const auto it = old.find(dir);
+        if (it != old.end() && it->second == ds)
+        {
+            trusted.insert(dir);
+            const auto k = kids.find(dir);
+            if (k != kids.end()) for (const auto& c : k->second) { ++folders; walkQuick(c, depth + 1, out, folders, old, kids, stamps, trusted); }
+            return;
+        }
+        for (const std::string& n : list_(dir))
+        {
+            if (n.empty() || n[0] == '.') continue;
+            const std::string p = dir + "/" + n;
+            if (isAudioName(n)) { out.push_back(p); continue; }
+            uint64_t s; int64_t m; bool d = false;
+            if (fileStat(p, s, m, d) && d) { ++folders; walkQuick(p, depth + 1, out, folders, old, kids, stamps, trusted); }
+        }
+        std::lock_guard<std::mutex> l(mx_); st_.listed = (int)out.size(); st_.folders = folders;
+    }
+    void scan(bool full, bool deep = false)
     {
         std::vector<Source> src;
-        { std::lock_guard<std::mutex> l(mx_); src = sources_; st_.scanning = true; st_.done = 0; st_.todo = 0; st_.listed = 0; st_.folders = 0; st_.etaSec = -1.0; st_.busySec = 0.0; st_.current = "listing";
+        Stamps old;
+        bool quick;
+        { std::lock_guard<std::mutex> l(mx_); src = sources_; quick = !full && !deep && snapOk_; if (quick) old = dirSnap_;
+              st_.scanning = true; st_.done = 0; st_.todo = 0; st_.listed = 0; st_.folders = 0; st_.etaSec = -1.0; st_.busySec = 0.0;
+              st_.current = quick ? "checking folders" : "listing"; st_.quick = quick;
               scanT0_ = std::chrono::steady_clock::now(); recountLocked(); }
+        std::unordered_map<std::string, std::vector<std::string>> kids;
+        for (const auto& kv : old) kids[parentDir(kv.first)].push_back(kv.first);
+        Stamps stamps; std::unordered_set<std::string> trusted;
         if (!waitIdle()) return;
         // 1. list the files of the folders that are on and plugged in
         std::vector<std::string> files;
@@ -1065,7 +1131,8 @@ private:
             uint64_t sz; int64_t m; bool d = false;
             if (!s.on || !fileStat(s.path, sz, m, d) || !d) continue;
             const int f0 = folders;
-            walk(s.path, 0, files, folders);   // every subfolder, 16 levels deep
+            if (quick) walkQuick(s.path, 0, files, folders, old, kids, stamps, trusted);
+            else walk(s.path, 0, files, folders, stamps);   // every subfolder, 16 levels deep
             listedRoots.push_back(s.path);
             std::lock_guard<std::mutex> l(mx_);
             for (auto& so : sources_) if (so.path == s.path) so.folders = folders - f0;
@@ -1098,6 +1165,14 @@ private:
                 todo.push_back({p, sz, mt, false});
             }
             std::lock_guard<std::mutex> l(mx_);
+            if (!trusted.empty())   // 0.53: the files of the folders that did not change are there as they were
+                for (size_t k = 0; k < entries_.size(); ++k)
+                {
+                    const Entry& e = entries_[k];
+                    if (seen[k] || !trusted.count(parentDir(e.path))) continue;
+                    seen[k] = 1;
+                    if (e.f.ok && e.f.fileSec < 0.0f && !e.lenTried) todo.push_back({e.path, e.size, e.mtime, true});
+                }
             std::vector<char> drop(entries_.size(), 0); int gone = 0;
             for (size_t k = 0; k < entries_.size(); ++k)
             {
@@ -1155,11 +1230,24 @@ private:
             if (std::chrono::steady_clock::now() - lastSave > std::chrono::minutes(2)) { saveIndex(); lastSave = std::chrono::steady_clock::now(); }
             std::this_thread::sleep_for(std::chrono::microseconds(300));
         }
-        { std::lock_guard<std::mutex> l(mx_); st_.learning = true; st_.etaSec = -1.0; }
+        if (!running_.load()) return;
+        {   // 0.53: a complete pass: the folders' dates, for the quick passes (those of the folders not listed now kept)
+            std::lock_guard<std::mutex> l(mx_);
+            for (const auto& kv : dirSnap_)
+            {
+                bool listed = false; for (const auto& r : listedRoots) if (kv.first == r || under(kv.first, r)) { listed = true; break; }
+                if (!listed) stamps.insert(kv);
+            }
+            const bool changed = !snapOk_ || stamps != dirSnap_;
+            dirSnap_.swap(stamps); snapOk_ = true;
+            if (changed) snapDirty_ = true;
+        }
+        { std::lock_guard<std::mutex> l(mx_); st_.learning = analysed > 0; st_.etaSec = -1.0; }   // 0.53: shown only after new sounds
         learnAll();
         bool d;
         { std::lock_guard<std::mutex> l(mx_); d = dirty_; }
         if (d) saveIndex();
+        saveFolders();
         if (analysed > 0 && running_.load())
         {   // 0.45: how long this pass took (shown, and kept in sources.json)
             std::lock_guard<std::mutex> l(mx_);
@@ -1205,6 +1293,46 @@ private:
 
     // ---- files
     std::string idxPath() const { return folder_ + "/index.bin"; }
+    std::string dirPath() const { return folder_ + "/folders.bin"; }
+    // 0.53: folders.bin: "MTDIR1", count, then per folder: length (2), path, date (8)
+    void saveFolders()
+    {
+        Stamps copy;
+        { std::lock_guard<std::mutex> l(mx_); if (!snapDirty_) return; copy = dirSnap_; snapDirty_ = false; }
+        ensureFolder();
+        const std::string tmp = dirPath() + ".tmp";
+        FILE* f = std::fopen(tmp.c_str(), "wb"); if (!f) return;
+        const uint32_t n = (uint32_t)copy.size();
+        bool ok = std::fwrite("MTDIR1\0\0", 1, 8, f) == 8 && std::fwrite(&n, 4, 1, f) == 1;
+        for (const auto& kv : copy)
+        {
+            const uint16_t len = (uint16_t)std::min<size_t>(kv.first.size(), 65535);
+            ok = ok && std::fwrite(&len, 2, 1, f) == 1 && std::fwrite(kv.first.data(), 1, len, f) == len && std::fwrite(&kv.second, 8, 1, f) == 1;
+        }
+        ok = (std::fclose(f) == 0) && ok;
+        if (ok) std::rename(tmp.c_str(), dirPath().c_str()); else std::remove(tmp.c_str());
+    }
+    bool loadFolders()
+    {
+        FILE* f = std::fopen(dirPath().c_str(), "rb"); if (!f) return false;
+        std::vector<uint8_t> d; uint8_t b[65536]; size_t r;
+        while ((r = std::fread(b, 1, sizeof b, f)) > 0) d.insert(d.end(), b, b + r);
+        std::fclose(f);
+        if (d.size() < 12 || std::memcmp(d.data(), "MTDIR1", 6) != 0) return false;
+        uint32_t n; std::memcpy(&n, &d[8], 4);
+        Stamps m; size_t p = 12;
+        for (uint32_t i = 0; i < n; ++i)
+        {
+            if (p + 2 > d.size()) return false;
+            uint16_t len; std::memcpy(&len, &d[p], 2); p += 2;
+            if (p + len + 8 > d.size()) return false;
+            std::string path((const char*)&d[p], len); p += len;
+            int64_t st; std::memcpy(&st, &d[p], 8); p += 8;
+            m[path] = st;
+        }
+        std::lock_guard<std::mutex> l(mx_); dirSnap_.swap(m);
+        return true;
+    }
     std::string srcPath() const { return folder_ + "/sources.json"; }
     void ensureFolder() const
     {
