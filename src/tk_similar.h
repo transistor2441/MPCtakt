@@ -32,6 +32,7 @@
 #include <thread>
 #include <unordered_map>
 #include <unordered_set>
+#include "tk_blackbox.h"
 #include <vector>
 #include <sys/stat.h>
 #if defined(_WIN32)
@@ -1111,6 +1112,7 @@ private:
     }
     void scan(bool full, bool deep = false)
     {
+        tk::bb::phase(tk::bb::thLibrary, "library pass (full*2+deep)", (int)full * 2 + (int)deep);
         std::vector<Source> src;
         Stamps old;
         bool quick;
@@ -1246,8 +1248,10 @@ private:
         learnAll();
         bool d;
         { std::lock_guard<std::mutex> l(mx_); d = dirty_; }
+        tk::bb::phase(tk::bb::thLibrary, "library: saving the index", (int)d);
         if (d) saveIndex();
         saveFolders();
+        tk::bb::phase(tk::bb::thLibrary, "library: idle");
         if (analysed > 0 && running_.load())
         {   // 0.45: how long this pass took (shown, and kept in sources.json)
             std::lock_guard<std::mutex> l(mx_);

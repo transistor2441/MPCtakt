@@ -32,6 +32,7 @@
 #include "tk_sendfx.h"
 #include "tk_stretch.h"
 #include "tk_midiout.h"
+#include "tk_blackbox.h"
 #include "tk_sidechain.h"
 #include "tk_synth.h"
 #if defined(_WIN32)
@@ -885,6 +886,8 @@ public:
         }
         for (int i = 0; i < kInst; ++i) { for (int v = 0; v < kVoicesPerInst; ++v) voices_[i][v].env.setSampleRate(44100.0); }
         running_.store(true);
+        tk::bb::install(mpc::contentPath("blackbox.txt"), mpc::contentPath("blackbox-alive.txt"), "0.53.3");   // 0.53.3
+        tk::bb::event(tk::bb::thHost, "plugin created");
         worker_ = std::thread([this] { workerLoop(); });
     }
 
@@ -897,6 +900,8 @@ public:
         for (int i = 0; i < kInst; ++i) { delete published_[i].load(); }
         tktbus::close(bus_);
         for (auto& r : retired_) delete r.first;
+        tk::bb::event(tk::bb::thHost, "plugin deleted");
+        tk::bb::uninstall();   // 0.53.3
     }
 
     void prepare(double sampleRate, int maxBlockSize) override
@@ -933,6 +938,7 @@ public:
     // name even if files were added to or removed from the samples folder since it was saved ("TK01" = 0.10..0.17).
     void saveExtraState(std::vector<uint8_t>& out) override
     {
+        tk::bb::Scope bbScope(tk::bb::thHost); tk::bb::phase(tk::bb::thHost, "save state (project)"); tk::bb::event(tk::bb::thHost, "save state (project)");
         const uint8_t m[4] = {'T', 'K', '0', '2'}; out.insert(out.end(), m, m + 4);
         for (int i = 0; i < kInst; ++i)
         {
@@ -956,6 +962,7 @@ public:
     }
     void loadExtraState(const uint8_t* data, size_t size) override
     {
+        tk::bb::Scope bbScope(tk::bb::thHost); tk::bb::phase(tk::bb::thHost, "load state (project)", (int)size);
         if (data && size >= 4 && std::memcmp(data, "TK02", 4) == 0)
         {
             size_t pos = 4;
@@ -985,6 +992,7 @@ public:
             // 0.42 projects may end with the BEAT lines ("BT01"): ignored since 0.43
         }
         stateLoaded_.store(true, std::memory_order_release);
+        tk::bb::event(tk::bb::thHost, "state loaded", (int)size);
     }
     // 1-based index of a file in the samples list (case-insensitive), 0 if absent
     int sampleIndexOf(const std::string& file)
@@ -1040,6 +1048,7 @@ public:
 
     bool formatValue(int index, float plain, std::string& out) override
     {
+        tk::bb::Scope bbScope(tk::bb::thHost); tk::bb::phase(tk::bb::thHost, "parameter text", index);   // 0.53.3
         if (index == kDlyMs && get(kDlySync) >= 0.5f)   // 0.41: Dly Time in Sync shows its note value
         {
             static const char* nm[13] = {"1/32", "1/16T", "1/16", "1/8T", "1/16D", "1/8", "1/4T", "1/8D", "1/4", "1/4D", "1/2", "1/2D", "1 bar"};
@@ -1303,6 +1312,7 @@ public:
 
     void process(mpc::ProcessContext& ctx) override
     {
+        tk::bb::Scope bbScope(tk::bb::thAudio); tk::bb::phase(tk::bb::thAudio, "process", ctx.numMidiEvents);   // 0.53.3
         struct Internal { Internal() { tInternal() = true; } ~Internal() { tInternal() = false; } } internal;   // changes made while processing are not "the user touched a control" (MIDI Learn)
         const int n = ctx.numFrames;
         float* outL = ctx.outputs[0];
@@ -1368,12 +1378,16 @@ public:
             const int at = std::min(std::max(ev.sampleOffset, 0), n);
             if (at > cursor) { render(outL, outR, cursor, at); cursor = at; }
             evAt_ = at;
+            tk::bb::phase(tk::bb::thAudio, "midi", ev.data[0] | (ev.data[1] << 8));
             handleMidi(ev, takeLive(ev));
+            tk::bb::phase(tk::bb::thAudio, "render");
         }
         if (cursor < n) render(outL, outR, cursor, n);
+        tk::bb::phase(tk::bb::thAudio, "effects");
         samplesDone_ += (uint64_t)n;   // 0.41: running sample clock (MUTE page long press)
         fxStage(outL, outR, std::min(n, kMaxBlock));
 
+        tk::bb::phase(tk::bb::thAudio, "preview");
         renderPreview(outL, outR, n);
 
         // master gain (smoothed) + safety clip on the direct output and on every bus
@@ -2201,6 +2215,7 @@ private:
     }
     void refreshKitNames(int bank)
     {
+        tk::bb::event(tk::bb::thWorker, "kit names of bank", bank);
         const std::string dir = bankDir(bank);
         std::string names[128];
         for (int k = 1; k <= 128; ++k) { std::string nm; if (!tk::findKitFile(dir, k, &nm).empty()) names[k - 1] = nm.empty() ? std::string("(kit)") : nm; }
@@ -2311,6 +2326,7 @@ private:
     // 0.49: SAVE AS: the pads as a new kit, named as typed, in the first free slot of the bank from Kit Prog on
     KitState saveKitAs(int bank, int prog)
     {
+        tk::bb::event(tk::bb::thWorker, "save kit as (bank*1000+prog)", bank * 1000 + prog);
         const std::string dir = bankDir(bank);
         int slot = -1;
         for (int t = 0; t < 128 && slot < 0; ++t) { const int p = (prog - 1 + t) % 128 + 1; if (tk::findKitFile(dir, p).empty()) slot = p; }
@@ -2440,6 +2456,7 @@ private:
     // switch together. Voices already playing finish with their old sample (hot swap). Worker thread (or tests).
     KitState loadKit(int bank, int prog)
     {
+        tk::bb::event(tk::bb::thWorker, "load kit (bank*1000+prog)", bank * 1000 + prog);
         const std::string dir = bankDir(bank);
         const std::string file = tk::findKitFile(dir, prog);
         if (file.empty()) { clearKit(); setKitState(ksEmpty, prog); return ksEmpty; }   // 0.22: an empty slot = empty instruments
@@ -2531,6 +2548,7 @@ private:
             set(pidx(pSample, i), (float)want[i]);
             if (notify) notifyHostParameterChanged(pidx(pSample, i));
             if (want[i] == loadedIdx_[i]) continue;
+            tk::bb::event(tk::bb::thWorker, "kit: new sample on pad", i + 1);
             Sample* old = published_[i].exchange(fresh[i], std::memory_order_acq_rel);
             lenFrames_[i].store(fresh[i] ? fresh[i]->frames : 0);
             loadedIdx_[i] = want[i]; fresh[i] = nullptr;
@@ -2616,6 +2634,7 @@ private:
     // finish with their old sample.
     void clearKit()
     {
+        tk::bb::event(tk::bb::thWorker, "clear kit");
         const bool notify = notifying();
         int nk = 0; const KitKey* keys = kitKeys(nk);
         for (int i = 0; i < kInst; ++i)
@@ -2681,6 +2700,7 @@ private:
     }
     KitState saveKit(int bank, int prog, const std::string* newName = nullptr)   // 0.49: newName: SAVE AS into an empty slot
     {
+        tk::bb::event(tk::bb::thWorker, "save kit (bank*1000+prog)", bank * 1000 + prog);
         tk::makeDir(kitsDir_);
         const std::string dir = bankDir(bank);
         if (!tk::makeDir(dir)) { setKitState(ksNoFolder, prog); return ksNoFolder; }
@@ -2762,6 +2782,7 @@ private:
         bool displayPending = false;
         while (running_.load())
         {
+            tk::bb::enter(tk::bb::thWorker); tk::bb::phase(tk::bb::thWorker, "samples");   // 0.53.3
             for (int i = 0; i < kInst; ++i)
             {
                 const int want = (int)std::lround(get(pidx(pSample, i)));
@@ -2785,11 +2806,11 @@ private:
             if (now.time_since_epoch().count() >= quietUntil_.load())   // not just after a state save (see quietFor)
             {
                 std::lock_guard<std::mutex> lock(stateMutex_);   // never during a state load (see lockForStateLoad)
-                processKits();
-                processLearn();
-                processMidiOut(now);
-                processBrowser(now);
-                processSimilar(now);
+                tk::bb::phase(tk::bb::thWorker, "kits"); processKits();
+                tk::bb::phase(tk::bb::thWorker, "learn"); processLearn();
+                tk::bb::phase(tk::bb::thWorker, "midi out"); processMidiOut(now);
+                tk::bb::phase(tk::bb::thWorker, "browser"); processBrowser(now);
+                tk::bb::phase(tk::bb::thWorker, "similar"); processSimilar(now);
                 {   // the instrument's name on WAVE / VOL ENV (0.23)
                     const int ci = std::min(std::max(curInst_.load(), 0), kInst - 1);
                     const int key = ci * 1000 + (int)std::lround(get(pidx(pSample, ci)));
@@ -2800,14 +2821,14 @@ private:
                         notifyHostParameterChanged(kCurInst);   // 0.26: its text shows the sample's name (or "-")
                     }
                 }
-                syncEditor(now, lastRefresh, lastDisplay, lastProxy, displayPending);
-                followDrain(now);   // 0.53.2 diagnostic
-                updateWave(now);
-                updateFxDisplay(now);
-                updateLive038(now);
-                updateGen(now);
-                updateHues(now);
-                processOxi(now);   // 0.51
+                tk::bb::phase(tk::bb::thWorker, "editor"); syncEditor(now, lastRefresh, lastDisplay, lastProxy, displayPending);
+                tk::bb::phase(tk::bb::thWorker, "follow log"); followDrain(now);   // 0.53.2 diagnostic
+                tk::bb::phase(tk::bb::thWorker, "wave"); updateWave(now);
+                tk::bb::phase(tk::bb::thWorker, "fx display"); updateFxDisplay(now);
+                tk::bb::phase(tk::bb::thWorker, "live"); updateLive038(now);
+                tk::bb::phase(tk::bb::thWorker, "gen"); updateGen(now);
+                tk::bb::phase(tk::bb::thWorker, "colours"); updateHues(now);
+                tk::bb::phase(tk::bb::thWorker, "oxi"); processOxi(now);   // 0.51
 #ifndef MPCTAKT_NO_ENTRY
                 if (!surveyDone_ && now - startedAt_ > std::chrono::seconds(8))   // 0.50.1: the MIDI ports, once, in Content/midiports.txt
                 {   // 0.50.2: in a thread of its own, with a fresh ALSA handle: nothing here waits for it
@@ -2821,10 +2842,11 @@ private:
                     });
                 }
 #endif
-                updateRename();
-                updateStretch(now);
-                drainNotify();
+                tk::bb::phase(tk::bb::thWorker, "rename"); updateRename();
+                tk::bb::phase(tk::bb::thWorker, "stretch"); updateStretch(now);
+                tk::bb::phase(tk::bb::thWorker, "notify host"); drainNotify();
             }
+            tk::bb::leave(tk::bb::thWorker);
             std::this_thread::sleep_for(std::chrono::milliseconds(5));
         }
     }
@@ -4746,6 +4768,7 @@ private:
             if (t - probeFetchMs_.load(std::memory_order_acquire) < 1500)
                 mode = pg == pgGen ? 1 : (pg == pgMute || pg == pgMixer) ? 2 : pg == pgKits ? 3 : 4;
         }
+        if (mode != padMode_.load(std::memory_order_relaxed)) tk::bb::event(tk::bb::thWorker, "page mode", mode);
         padMode_.store(mode, std::memory_order_release);
         const uint32_t gt = genToggle_.exchange(0, std::memory_order_acq_rel), mt = muteToggle_.exchange(0, std::memory_order_acq_rel),
                        stg = soloToggle_.exchange(0, std::memory_order_acq_rel);

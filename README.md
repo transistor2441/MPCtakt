@@ -3,7 +3,7 @@
 16-pad drum sampler for the Akai MPC standalone (made on an MPC Live III), by transistor2441. VST2 built with the
 MPC Plugin Builder SDK 1.2.
 
-**Status: prototype 0.53.2** (December 2026). It plays and is tested on the MPC every version; see the history below
+**Status: prototype 0.53.3** (December 2026). It plays and is tested on the MPC every version; see the history below
 and `docs/WISHLIST.md` for what is waiting for a test on the machine.
 
 ## What it does
@@ -66,6 +66,13 @@ g++ -std=c++17 -O2 -Isrc tools/genkits.cpp -o genkits && ./genkits <Content fold
 - A soft clipper keeps the output below 0 dBFS; it is a safety net, not a limiter.
 
 # History
+
+## 0.53.3
+- **Black box** (src/tk_blackbox.h): on a crash (SIGSEGV, SIGBUS, SIGFPE, SIGILL, SIGABRT), Content/blackbox.txt gets
+  the signal, the program counter and the call stack (file + offset), what each MPCtakt thread was doing and the last
+  events (kit loads, saves, page changes...); then the MPC's own handler runs as before. A watchdog writes the same when
+  a thread stays too long in one of MPCtakt's calls (audio 1.5 s, host 3 s, worker 20 s), with that thread's stack.
+  Every 5 s, Content/blackbox-alive.txt shows the state. tests/blackbox_test.cpp, tests/stress_test.cpp (sanitizers).
 
 ## 0.53.2
 - Diagnostic: while playing, every note-on (and every pressure or note-off that confirms a pad) is written with how
