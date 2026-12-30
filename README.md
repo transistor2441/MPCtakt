@@ -3,7 +3,7 @@
 16-pad drum sampler for the Akai MPC standalone (made on an MPC Live III), by transistor2441. VST2 built with the
 MPC Plugin Builder SDK 1.2.
 
-**Status: prototype 0.53** (December 2026). It plays and is tested on the MPC every version; see the history below
+**Status: prototype 0.53.2** (December 2026). It plays and is tested on the MPC every version; see the history below
 and `docs/WISHLIST.md` for what is waiting for a test on the machine.
 
 ## What it does
@@ -66,6 +66,11 @@ g++ -std=c++17 -O2 -Isrc tools/genkits.cpp -o genkits && ./genkits <Content fold
 - A soft clipper keeps the output below 0 dBFS; it is a safety net, not a limiter.
 
 # History
+
+## 0.53.2
+- Diagnostic: while playing, every note-on (and every pressure or note-off that confirms a pad) is written with how
+  it was judged, and every change of the selected pad, to Content/follow-log.txt (the last 400 lines, every 2 s): the
+  selected pad sometimes follows sequencer notes on WAVE / AMP ENV.
 
 ## 0.53.1
 - UP taken off the SIMILAR page again (ADD takes the folder open in BROWSE).

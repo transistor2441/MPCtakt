@@ -1316,6 +1316,7 @@ public:
         }
         playing_.store(ctx.transport.valid && ctx.transport.playing, std::memory_order_relaxed);
         blockPpqValid_ = ctx.transport.valid && ctx.transport.ppqValid && ctx.transport.tempoValid && ctx.transport.bpm > 1.0;
+        ++blkCount_;   // 0.53.2 diagnostic
         blockPpq_ = ctx.transport.ppqPos; blockBpm_ = ctx.transport.bpm; blockSr_ = ctx.sampleRate > 0 ? ctx.sampleRate : 44100.0;
         blockTempo_ = ctx.transport.valid && ctx.transport.tempoValid && ctx.transport.bpm > 1.0 ? ctx.transport.bpm : 120.0;
         base_ = (int)std::lround(get(gBase));
@@ -2800,6 +2801,7 @@ private:
                     }
                 }
                 syncEditor(now, lastRefresh, lastDisplay, lastProxy, displayPending);
+                followDrain(now);   // 0.53.2 diagnostic
                 updateWave(now);
                 updateFxDisplay(now);
                 updateLive038(now);
@@ -2904,7 +2906,10 @@ private:
         }
         const auto holdFor = std::chrono::milliseconds(1000 * (int)std::lround(get(kHold)));
         if (pad >= 0 && pad != ci && mayFollow)
-        { ci = pad; switched = true; set(kCurInst, (float)(ci + 1)); set(kLastWhy, (float)(follow == 0 && !selectNote ? kWhyAlways : (why ? why : kWhyStopped))); }
+        {
+            if (!stopped) followLine(">>> SELECTED pad " + std::to_string(pad + 1) + " (was " + std::to_string(ci + 1) + "), why " + std::to_string(why) + (selectNote ? " sel-note" : "") + (held ? " held" : ""));
+            ci = pad; switched = true; set(kCurInst, (float)(ci + 1)); set(kLastWhy, (float)(follow == 0 && !selectNote ? kWhyAlways : (why ? why : kWhyStopped)));
+        }
         else
         {
             const int user = (int)std::lround(get(kCurInst)) - 1;
@@ -3962,6 +3967,51 @@ public:
         }
     }
 private:
+    // 0.53.2 diagnostic: why the selected pad follows a note while playing. The audio thread fills a ring, the worker
+    // writes the last 400 lines to Content/follow-log.txt (every 2 s when new). kind 0 note-on, 1 pressure, 2 note-off.
+    struct FollowEv { uint32_t blk; int16_t pad, off, tickDist; uint8_t kind, why, onTick, live, playing, atZero; double ppq; };
+    std::array<FollowEv, 256> fev_{}; std::atomic<uint32_t> fevW_{0}; uint32_t fevR_ = 0, blkCount_ = 0;
+    std::vector<std::string> followLines_; bool followDirty_ = false; std::chrono::steady_clock::time_point followWriteAt_{}, followT0_ = std::chrono::steady_clock::now();
+    void followLog(int kind, int pad, int off, int why, bool onTick, bool live, bool atZero)
+    {
+        const uint32_t w = fevW_.load(std::memory_order_relaxed);
+        FollowEv& f = fev_[w % 256];
+        f.blk = blkCount_; f.pad = (int16_t)pad; f.off = (int16_t)std::min(off, 32767); f.tickDist = (int16_t)tickDist_; f.kind = (uint8_t)kind; f.why = (uint8_t)why;
+        f.onTick = onTick; f.live = live; f.playing = playing_.load(std::memory_order_relaxed); f.atZero = atZero; f.ppq = blockPpqValid_ ? blockPpq_ : -1.0;
+        fevW_.store(w + 1, std::memory_order_release);
+    }
+    void followLine(const std::string& t)
+    {
+        char ts[24]; std::snprintf(ts, sizeof ts, "%9.3f ", std::chrono::duration<double>(std::chrono::steady_clock::now() - followT0_).count());
+        followLines_.push_back(ts + t); if (followLines_.size() > 400) followLines_.erase(followLines_.begin(), followLines_.begin() + 100);
+        followDirty_ = true;
+    }
+    void followDrain(std::chrono::steady_clock::time_point now)   // worker
+    {
+        static const char* const kWhyNames[9] = {"-", "Stopped", "Ofs 0", "Pressure", "Sel Note", "Flag", "Always", "Cur Pad", "Release"};
+        const uint32_t w = fevW_.load(std::memory_order_acquire);
+        if (w - fevR_ > 256) fevR_ = w - 256;
+        for (; fevR_ != w; ++fevR_)
+        {
+            const FollowEv& f = fev_[fevR_ % 256];
+            if (!f.playing) continue;   // stopped: every note is a pad, nothing to learn
+            char b[200];
+            std::snprintf(b, sizeof b, "%s pad %02d  block %u  offset %d  ppq %.4f  tickDist %.1f  onTick %d  flag %d  padsAt0 %d  -> %s",
+                          f.kind == 0 ? "note on " : f.kind == 1 ? "pressure" : "note off", f.pad + 1, f.blk, f.off, f.ppq, f.tickDist / 10.0,
+                          f.onTick, f.live, f.atZero, f.why < 9 ? kWhyNames[f.why] : "?");
+            followLine(b);
+        }
+        if (followDirty_ && now >= followWriteAt_)
+        {
+            followWriteAt_ = now + std::chrono::seconds(2); followDirty_ = false;
+            std::string t = "MPCtakt 0.53.2 follow diagnostic (only while playing). Follow " + std::to_string((int)std::lround(get(kFollow)))
+                            + " (0 Always, 1 Stopped, 2 Locked, 3 Pads), Pad Rule " + std::to_string((int)std::lround(get(kPadRule))) + " (0 Fast, 1 Safe)\n";
+            for (const auto& l : followLines_) t += l + "\n";
+#ifndef MPCTAKT_NO_ENTRY
+            tk::writeFile(mpc::contentPath("follow-log.txt"), t);
+#endif
+        }
+    }
     bool takeLive(const mpc::MidiEvent& e)
     {
         if (!e.isNoteOn()) return false;
@@ -4011,6 +4061,7 @@ private:
             }
             else if (!playing) why = kWhyStopped;
             const int bits = why ? (kLiveBit | (why << 12)) : 0;
+            if (k >= 0 && k < kInst) followLog(0, k, e.sampleOffset, why, onTick, live, padsAtZero);   // 0.53.2 diagnostic
             if (k >= 0 && k < kInst && bits && get(kPadLoad) >= 0.5f && padLoadArmed_.exchange(false))
             {   // Pad Load (0.21): this hit loads the selected file into the pad (silent); the next hits play it
                 padLoadHit_.store(k, std::memory_order_release); pendingPad_.store(k | bits, std::memory_order_release);
@@ -4052,6 +4103,7 @@ private:
                 {
                     candidateFrames_[k] = 0;
                     pendingPad_.store(k | kLiveBit | (kWhyPress << 12), std::memory_order_release);
+                    followLog(1, k, e.sampleOffset, kWhyPress, false, false, true);
                 }
             }
         }
@@ -4069,6 +4121,7 @@ private:
             {
                 candidateFrames_[k] = 0;
                 pendingPad_.store(k | kLiveBit | (kWhyRelease << 12), std::memory_order_release);
+                followLog(2, k, e.sampleOffset, kWhyRelease, false, false, true);
             }
             if (k >= 0 && k < kInst)
             {
