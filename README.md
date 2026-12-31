@@ -1,14 +1,18 @@
 # MPCtakt
 
+**English** · [Français](README.fr.md)
+
+![MPCtakt tile](docs/images/tile.png) ![MPCtakt Out tile](docs/images/tile-out.png)
+
 A 16-pad drum sampler plugin for standalone Akai MPCs, with per-pad effects, a sound generator and multiple outputs.
 
 ![The EDIT page](docs/images/edit.png)
 
-> **Beta, version 0.55.1.** Tested on an **MPC Live III** only. It changes quickly: save your projects often, and keep a
+> **In development, beta 0.55.1.** Tested on an **MPC Live III** only. It changes quickly: save your projects often, and keep a
 > copy before you update.
 
 **[Download the latest version](https://github.com/transistor2441/MPCtakt/raw/main/download/mpctakt-0.55.1-mpc.zip)** ·
-[Changelog](CHANGELOG.md) · [Multi-output guide](docs/multiout.md)
+**[User manual](docs/MANUAL.md)** · [Changelog](CHANGELOG.md) · [Multi-output guide](docs/multiout.md)
 
 ## What it does
 
@@ -74,9 +78,12 @@ model, the MPC OS version and what happened, even if everything works.
 | ROUTE | OUT, CHOKE, MONO, SAMPLE, DUCK |
 | SETUP | MIDI, MAIN, COLOR |
 
-Press a key again to step through its pages.
+Press a key again to step through its pages. **Every control is described in the [user manual](docs/MANUAL.md).**
 
 ## Known limits
+- **Selecting a pad with bank A during playback is not fully reliable.** The MPC does not tell a plugin whether a note comes
+  from a pad or from the sequencer, so the pad shown can be wrong. The sound is not affected. Use bank C (it selects
+  without playing) or the Cur Pad knob instead; see the [manual](docs/MANUAL.md#known-limits).
 - 4 voices per pad (a 5th hit fades the oldest out in 2 ms); files longer than 60 s are truncated; samples are kept
   in RAM as 32-bit float.
 - The MPC's own list overlay stays empty for plugins: lists of up to 40 choices open our own list (knob overlay +
