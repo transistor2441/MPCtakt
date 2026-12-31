@@ -802,3 +802,7 @@ file was loaded from) and the drives (`/media/*` on the MPC, `/Volumes/*` on a M
   the pads: 1..4 on the bottom row, 13..16 on the top row.
 - **BROWSE**: Browse is the only control of the page that takes the data wheel; **Clear** (in place of Open) leaves
   the current pad without sample. Cur Inst shows `-` when its pad has no sample. Page BROWSE 2 removed (its code stays).
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). The decoders and `stb_image.h` in `src/third_party/` keep their own licences (public domain, MIT-0 or MIT).
