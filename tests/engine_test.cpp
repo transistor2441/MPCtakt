@@ -51,6 +51,13 @@ int main()
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
 
+    {   // 0.53.5: the sidechain's play head moves for a note inside a 16-frame chunk (sequencer notes), not only at offset 0
+        Rig r; settle(); r.run(1024, { noteOn(0, 127, 37), noteOff(0, 90) });
+        const double want = (1024 - 37) / 44100.0, got = r.p.scPosForTest(0);
+        Rig q; settle(); q.run(1024, { noteOn(0, 127, 32) });
+        CHECK(std::fabs(got - want) < 1e-4 && std::fabs(q.p.scPosForTest(0) - (1024 - 32) / 44100.0) < 1e-4,
+              "0.53.5: SC A play head after a note at offset 37 with a quick note-off: %.4f s (want %.4f), at offset 32: %.4f s", got, want, q.p.scPosForTest(0));
+    }
     { Rig r; settle(); r.run(2048, { noteOn(0, 127) });
       CHECK(r.peak(0, 4096) > 0.05f, "note 0 (instrument 1) is audible, peak %.3f", r.peak(0, 4096));
       CHECK(r.finite(), "output finite"); }

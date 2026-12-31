@@ -1575,42 +1575,22 @@
       "key": "ROUTE",
       "controls": [
         {
-          "param": "Duck 01",
+          "param": "Duck 13",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Duck 02",
+          "param": "Duck 14",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Duck 03",
+          "param": "Duck 15",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Duck 04",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Duck 05",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Duck 06",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Duck 07",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Duck 08",
+          "param": "Duck 16",
           "widget": "knob",
           "overlay": "menu"
         },
@@ -1635,22 +1615,42 @@
           "overlay": "menu"
         },
         {
-          "param": "Duck 13",
+          "param": "Duck 05",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Duck 14",
+          "param": "Duck 06",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Duck 15",
+          "param": "Duck 07",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "Duck 16",
+          "param": "Duck 08",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Duck 01",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Duck 02",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Duck 03",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Duck 04",
           "widget": "knob",
           "overlay": "menu"
         }

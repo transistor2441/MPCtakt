@@ -886,7 +886,7 @@ public:
         }
         for (int i = 0; i < kInst; ++i) { for (int v = 0; v < kVoicesPerInst; ++v) voices_[i][v].env.setSampleRate(44100.0); }
         running_.store(true);
-        tk::bb::install(mpc::contentPath("blackbox.txt"), mpc::contentPath("blackbox-alive.txt"), "0.53.4");   // 0.53.3
+        tk::bb::install(mpc::contentPath("blackbox.txt"), mpc::contentPath("blackbox-alive.txt"), "0.53.5");   // 0.53.3
         tk::bb::event(tk::bb::thHost, "plugin created");
         worker_ = std::thread([this] { workerLoop(); });
     }
@@ -4437,14 +4437,18 @@ private:
             for (int c0 = 0, ci = 0; c0 < n; c0 += 16, ++ci)
             {
                 const int cn = std::min(16, n - c0);
+                bool hit = false;
                 for (; e < scEvN_ && scEv_[e].at < c0 + cn; ++e)
                 {
                     if (scEv_[e].pad != pad) continue;
-                    if (scEv_[e].on) { sc_[g].trigger(st, scEv_[e].vel); scTrigN_[g].fetch_add(1, std::memory_order_relaxed); scElapsed_[g] = -cn + (c0 + cn - scEv_[e].at); }
+                    // 0.53.5: frames since the hit at the end of this chunk. Before, a hit inside the chunk (a sequencer
+                    // note, at its sample offset) left the count negative for good: the play head only moved for hits on a
+                    // chunk boundary (pads hit by hand arrive at offset 0)
+                    if (scEv_[e].on) { sc_[g].trigger(st, scEv_[e].vel); scTrigN_[g].fetch_add(1, std::memory_order_relaxed); scElapsed_[g] = c0 + cn - std::max(scEv_[e].at, c0); hit = true; }
                     else sc_[g].release();
                 }
                 sc_[g].advance(cn);
-                if (scElapsed_[g] >= 0) scElapsed_[g] += cn;
+                if (!hit && scElapsed_[g] >= 0) scElapsed_[g] += cn;
                 const float a = sc_[g].amount();
                 scAmt_[g][ci] = a;
                 if (cc)
@@ -4705,6 +4709,7 @@ private:
     }
   public:
     int automateCountForTest() const { return automates_.load(); }
+    float scPosForTest(int g) const { return scPosSec_[g].load(); }
     int displayUpdatesForTest() const { return displayUpdates_.load(); }
     void loadKitForTest(int bank, int prog) { std::lock_guard<std::mutex> l(stateMutex_); loadKit(bank, prog); }
     int hueForTest(int k) { return hueOf(k); }

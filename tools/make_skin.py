@@ -2038,7 +2038,13 @@ def main():
         name_chars = " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_."   # = kNameChars in MPCtakt.cpp
         for name, values in (("Kit Prog", ["%03d" % k for k in range(1, 129)]), ("Kit Bank", ["%03d" % k for k in range(128)]),
                              ("Browse", ["<  >"] * 128), ("Sim Browse", ["<  >"] * 128), ("Name Pos", [str(k) for k in range(1, 25)]),
-                             ("Name Chr", ["(space)" if ch == " " else ch for ch in name_chars])):
+                             ("Name Chr", ["(space)" if ch == " " else ch for ch in name_chars]),
+                             # 0.53.5: the sidechains' whole numbers, one step per click (they showed plain numbers anyway)
+                             ("SCA Pad", [str(k) for k in range(1, 17)]), ("SCB Pad", [str(k) for k in range(1, 17)]),
+                             ("SCA Out Ch", [str(k) for k in range(1, 17)]), ("SCB Out Ch", [str(k) for k in range(1, 17)]),
+                             ("SCA Out CC", [str(k) for k in range(0, 120)]), ("SCB Out CC", [str(k) for k in range(0, 120)]),
+                             ("SCA Min", [str(k) for k in range(0, 128)]), ("SCB Min", [str(k) for k in range(0, 128)]),
+                             ("SCA Max", [str(k) for k in range(0, 128)]), ("SCB Max", [str(k) for k in range(0, 128)])):
             key = prm(name)
             if not any(get(e, "key") == key for e in reps):
                 reps.append(P({"key": key, "value": values}))

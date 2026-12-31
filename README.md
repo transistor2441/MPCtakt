@@ -3,7 +3,7 @@
 16-pad drum sampler for the Akai MPC standalone (made on an MPC Live III), by transistor2441. VST2 built with the
 MPC Plugin Builder SDK 1.2.
 
-**Status: prototype 0.53.4** (December 2026). It plays and is tested on the MPC every version; see the history below
+**Status: prototype 0.53.5** (December 2026). It plays and is tested on the MPC every version; see the history below
 and `docs/WISHLIST.md` for what is waiting for a test on the machine.
 
 ## What it does
@@ -66,6 +66,13 @@ g++ -std=c++17 -O2 -Isrc tools/genkits.cpp -o genkits && ./genkits <Content fold
 - A soft clipper keeps the output below 0 dBFS; it is a safety net, not a limiter.
 
 # History
+
+## 0.53.5
+- **Fix: the sidechain play heads (SC A, SC B) stood still for sequencer notes** and only moved for pads hit by hand.
+  A note inside a 16-frame chunk (sequencer notes arrive at their sample offset) left the count of frames since the hit
+  negative for good; hits by hand arrive at offset 0. The curves themselves always ran; only the head was wrong.
+- DUCK: the knobs in the same order as MUTE, OUT, COLOR (pads 1-4 on the bottom row).
+- SC A / SC B: Pad, Out Ch, Out CC, Min and Max move one whole number per click.
 
 ## 0.53.4
 - **Fix: the MPC froze when the kit changed while playing** (sound, pads, buttons and screen stopped; Kit Prog with Auto
