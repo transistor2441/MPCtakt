@@ -204,6 +204,26 @@ Un kit contient les 16 pads avec leurs samples et leurs réglages, plus les effe
 | **RENAME KIT**, **RENAME BANK** | Donnent le nom tapé au kit ou au dossier de la banque. |
 | **Clavier** | Tape le nom. DEL efface, CLR vide, `<` `>` déplacent le curseur, Aa change la casse. |
 
+#### Changer de kit depuis la séquence
+
+Les kits et les banques peuvent changer tout seuls pendant la lecture : un kit pour le couplet, un autre pour le drop. Il y
+a deux façons :
+
+| | Automation | Program Change |
+|---|---|---|
+| **Où** | Sur la piste de MPCtakt | Dans une piste MIDI envoyée vers MPCtakt |
+| **Quoi enregistrer** | **Kit Bank** et **Kit Prog** | Bank Select, puis Program Change |
+| **Ce qui doit être activé** | **AUTO LOAD** | **PC Rx** sur Load Kit, et **Bank CC** (SETUP > MIDI) sur le CC utilisé |
+| **Numérotation** | Kit Prog 1 = kit 1 | Program Change 0 = kit 1 |
+| **Quand il se charge** | 0,4 s après le dernier mouvement | dès l'arrivée du message |
+
+- Pour un changement sur le temps, préfère le Program Change. Dans les deux cas, les samples sont lus avant la bascule :
+  place donc le changement un peu en avance.
+- Les notes déjà lancées finissent avec leur ancien son.
+- Ne passe pas par un emplacement vide : il vide les pads.
+- Éteins **KIT FX** pour garder les mêmes delay, reverb, chorus et sidechains d'un kit à l'autre.
+- Enregistre d'abord tes kits : un changement de kit remplace les réglages non sauvegardés.
+
 ### GEN
 
 Fabrique des sons par synthèse. Les fichiers vont dans `Samples/Gen`.

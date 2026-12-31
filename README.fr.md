@@ -26,7 +26,9 @@ multiples.
 - **GEN** : fabrique des sons de batterie et des kits entiers par synthèse, dans 10 styles, sans aucun sample.
 - **SIMILAR** : trouve dans ta bibliothèque des sons proches de celui d'un pad.
 - **Navigateur et kits** : préécoute, favoris, WAV / AIFF / FLAC / MP3 / OGG, import des programmes MPC (.xpm), 128 banques
-  de kits qui changent par Program Change.
+  de kits.
+- **Changements de kit dans la séquence** : automatise le kit et la banque, ou envoie Bank Select et Program Change, pour
+  passer d'un kit à l'autre pendant la lecture ([comment faire](docs/MANUAL.fr.md#changer-de-kit-depuis-la-séquence)).
 - **MIDI** : une table de CC inspirée du Digitakt II (un canal par pad) et le MIDI Learn.
 - **Sorties multiples** : chaque pad peut partir vers un des 16 bus, joués sur d'autres pistes par le plugin compagnon
   **MPCtakt Out**.

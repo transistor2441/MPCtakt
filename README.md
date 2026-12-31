@@ -23,8 +23,9 @@ A 16-pad drum sampler plugin for standalone Akai MPCs, with per-pad effects, a s
 - **Sidechain A / B**: a pad ducks other pads and the effect returns, and can send its curve as a MIDI CC.
 - **GEN**: makes drum sounds and whole kits by synthesis, in 10 styles. No samples needed.
 - **SIMILAR**: finds sounds in your own library that are close to the one on a pad.
-- **Browser and kits**: preview, favourites, WAV / AIFF / FLAC / MP3 / OGG, MPC program (.xpm) import, 128 banks of kits
-  that change with Program Change.
+- **Browser and kits**: preview, favourites, WAV / AIFF / FLAC / MP3 / OGG, MPC program (.xpm) import, 128 banks of kits.
+- **Kit changes in your sequence**: automate the kit and the bank, or send Bank Select and Program Change, to move from
+  one kit to another while the MPC plays ([how to](docs/MANUAL.md#changing-kits-from-the-sequence)).
 - **MIDI**: a CC table modelled on the Digitakt II (one channel per pad) and MIDI Learn.
 - **Multi-output**: send each pad to one of 16 buses, played on other MPC tracks by the companion plugin
   **MPCtakt Out**.
