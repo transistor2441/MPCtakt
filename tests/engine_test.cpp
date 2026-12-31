@@ -46,11 +46,64 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 3158, "3158 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 3231, "3231 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
 
+    {   // 0.54: the LFO page's views edit the LFO chosen by LFO Sel (of Cur Pad); the SIDECHAIN page's, sidechain A or B
+        Rig v; settle();
+        v.setP("lfosel", 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        v.setP("lv_Depth", 30.0f); std::this_thread::sleep_for(std::chrono::milliseconds(500));
+        const float d2 = v.p.get(v.idx("l2dep01")), d1 = v.p.get(v.idx("l1dep01"));
+        v.setP("l3dep01", -20.0f); std::this_thread::sleep_for(std::chrono::milliseconds(400));
+        v.setP("lfosel", 2.0f); std::this_thread::sleep_for(std::chrono::milliseconds(400));
+        const float shown = v.p.get(v.idx("lv_Depth"));
+        CHECK(std::fabs(d2 - 30.0f) < 0.5f && std::fabs(d1) < 0.5f && std::fabs(shown + 20.0f) < 0.5f,
+              "0.54: LFO page: Depth turned with LFO 2 chosen sets L2 Depth (%.1f, L1 %.1f); LFO 3 chosen shows L3's (%.1f)", d2, d1, shown);
+        v.setP("scsel", 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        v.setP("scvpad", 5.0f); std::this_thread::sleep_for(std::chrono::milliseconds(400));
+        CHECK(std::lround(v.p.get(v.idx("scbpad"))) == 5 && std::lround(v.p.get(v.idx("scapad"))) == 1,
+              "0.54: SIDECHAIN page with B chosen: Pad sets SCB Pad (%d), SCA Pad stays (%d)", (int)std::lround(v.p.get(v.idx("scbpad"))), (int)std::lround(v.p.get(v.idx("scapad"))));
+        std::string txt, t2, t3; v.p.formatValue(v.idx("scapad"), 0.0f, txt); v.p.formatValue(v.idx("scacc"), -1.0f, t2); v.p.formatValue(v.idx("scvch"), 0.0f, t3);
+        CHECK(txt == "Off" && t2 == "Off" && t3 == "Off", "0.54: SC Pad 0, Out CC -1, Out Ch 0 (view) read Off ('%s', '%s', '%s')", txt.c_str(), t2.c_str(), t3.c_str());
+    }
+    {   // 0.54: SC Pad Off: the sidechain never starts
+        Rig o; settle(); o.setP("scapad", 0.0f); o.run(1024, { noteOn(0, 127, 0) });
+        CHECK(o.p.scPosForTest(0) < 0.0f, "0.54: SC A Pad Off: a note on pad 1 starts nothing (%.3f)", o.p.scPosForTest(0));
+    }
+    {   // 0.54: STRETCH: Orig BPM / 2 and x 2, within 40..240
+        Rig b; settle();
+        auto pushB = [&](const char* id) { b.setP(id, 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(60)); b.setP(id, 0.0f); std::this_thread::sleep_for(std::chrono::milliseconds(200)); };
+        b.setP("tsbpm01", 120.0f); std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        pushB("bpmhalf"); const float h = b.p.get(b.idx("tsbpm01"));
+        pushB("bpmdouble"); pushB("bpmdouble"); pushB("bpmdouble"); const float d = b.p.get(b.idx("tsbpm01"));
+        CHECK(std::fabs(h - 60.0f) < 0.01f && std::fabs(d - 240.0f) < 0.01f, "0.54: Orig BPM 120 / 2 = %.1f; x 2 three times stops at %.1f", h, d);
+    }
+    {   // 0.54: the spectrum of Cur Pad while FILTER is shown, nothing on another page
+        Rig sp; settle();
+        std::string dummy; sp.p.formatValue(sp.idx("probef"), 0.0f, dummy);
+        int lit = 0;
+        for (int k = 0; k < 6 && lit == 0; ++k)
+        {
+            sp.run(8192, { noteOn(0, 127, 0) }); std::this_thread::sleep_for(std::chrono::milliseconds(150));
+            for (int b = 0; b < 30; ++b) { char id[16]; std::snprintf(id, sizeof id, "spec%02d", b); if (std::lround(sp.p.get(sp.idx(id))) > 0) ++lit; }
+        }
+        CHECK(lit >= 5, "0.54: FILTER shown, pad 1 playing: %d of 30 spectrum bands lit", lit);
+    }
+    {   // 0.54: the new types render (808, Shaker, Lead); Vocal and Break Loop come from the library
+        bool ok = true; int n808 = 0;
+        for (int t : {tk::syn::st808, tk::syn::stShaker, tk::syn::stLead})
+            for (int st = 0; st < tk::syn::kNumStyles; ++st)
+            {
+                const tk::syn::Sound s = tk::syn::render(t, st, 11u + (uint32_t)st, 44100.0, 36);
+                float pk = 0.0f; for (float x : s.l) { if (!std::isfinite(x)) ok = false; pk = std::max(pk, std::fabs(x)); }
+                if (s.l.size() < 1000 || pk < 0.1f || pk > 1.01f) ok = false;
+                if (t == tk::syn::st808) n808 += s.l.size() > 44100 ? 1 : 0;
+            }
+        CHECK(ok && n808 >= 8 && tk::syn::libraryOnly(tk::syn::stVocal) && tk::syn::libraryOnly(tk::syn::stBreak),
+              "0.54: 808, Shaker and Lead render in every style (808 long in %d of 10); Vocal, Break Loop from the library", n808);
+    }
     {   // 0.53.5: the sidechain's play head moves for a note inside a 16-frame chunk (sequencer notes), not only at offset 0
         Rig r; settle(); r.run(1024, { noteOn(0, 127, 37), noteOff(0, 90) });
         const double want = (1024 - 37) / 44100.0, got = r.p.scPosForTest(0);
@@ -1460,8 +1513,9 @@ int main()
             CHECK(r.p.padPathForTest(0) != p1 && r.p.padPathForTest(1) == p2 && std::fabs(r.p.get(r.idx("lvl01")) - 0.8f) < 0.01f
                   && std::fabs(r.p.get(r.idx("l1ofs01"))) < 0.01f && info.find("pads new") != std::string::npos,
                   "0.46: GEN > SIMILAR (Sample + Settings): new sounds, settings (LFO Offset too) back to default, Keep pad untouched ('%s')", info.c_str());
-            r.setP("l1ofs01", 25.0f); r.setP("samescope", 0.0f); std::this_thread::sleep_for(std::chrono::milliseconds(200));
+            r.setP("l1ofs01", 25.0f); r.setP("samescope", 0.0f); r.setP("lvl01", 0.5f); std::this_thread::sleep_for(std::chrono::milliseconds(200));
             push("gengo"); std::this_thread::sleep_for(std::chrono::milliseconds(800));
+            CHECK(std::fabs(r.p.get(r.idx("lvl01")) - 0.5f) < 0.001f, "0.54: GENERATE (Sample Only) keeps the pad's level (%.2f)", r.p.get(r.idx("lvl01")));
             CHECK(r.p.padPathForTest(0).find("/Gen/") != std::string::npos && std::fabs(r.p.get(r.idx("l1ofs01")) - 25.0f) < 0.01f && r.p.padPathForTest(1) == p2,
                   "0.46: GENERATE (Sample Only): generated sounds, the pad's other settings kept (%s)", r.p.padPathForTest(0).c_str());
             r.setP("l1ofs01", 0.0f);
@@ -1478,6 +1532,16 @@ int main()
               "0.46: chord, pad, lead, keys, drum loop, music loop; Same Type: tonal finds keys, a drum loop not a music loop");
         { const double sec = tk::sim::fileSecOf("/tmp/mpctakt_simlib/named/Kick 00.wav");
           CHECK(sec > 0.05 && sec < 10.0, "0.45: Length: a WAV's duration from its header (%.2f s)", sec); }
+        {   // 0.54: GEN > RANDOM: a pad that is not Keep gets a sound of its type from the library
+            for (int k = 0; k < 16; ++k) r.setP((std::string("genk") + (k < 9 ? "0" : "") + std::to_string(k + 1)).c_str(), k == 0 ? 0.0f : 1.0f);
+            r.setP("gen01", (float)tk::syn::stSnare); std::this_thread::sleep_for(std::chrono::milliseconds(200));
+            const std::string before = r.p.padPathForTest(0);
+            push("genrandom"); std::this_thread::sleep_for(std::chrono::milliseconds(600));
+            const std::string after = r.p.padPathForTest(0);
+            const int cls = lib.clsOfFile(after);
+            CHECK(after != before && (cls == tk::sim::cSnare || tk::sim::clsMatch(tk::sim::cSnare, cls)), "0.54: RANDOM: pad 1 (Snare) got a snare of the library (%s, type %d)", after.c_str(), cls);
+            for (int k = 0; k < 16; ++k) r.setP((std::string("genk") + (k < 9 ? "0" : "") + std::to_string(k + 1)).c_str(), 0.0f);
+        }
         {   // 0.53.4: a kit load tells the MPC nothing setting by setting (it froze the MPC while playing): one display update
             r.setP("autoLoad", 0.0f);
             const int before = r.p.automateCountForTest();

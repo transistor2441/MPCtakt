@@ -4,7 +4,7 @@
 
 // ---------------------------------------------------------------- bass
 enum BassArch { baSubtract, baRolling, baReese, ba808, baDubSub, baOffbeat, baFM, baAcid, baFold, baDrone, kNumBassArch };
-inline Sound bass(int st, Rng& r, double sr, int root, bool longOne, double bpm)
+inline Sound bass(int st, Rng& r, double sr, int root, bool longOne, double bpm, int force = -1)   // 0.54: force = an archetype (808)
 {
     static const float w[kNumStyles][kNumBassArch] = {
         // sub  roll reese 808  dub  offb fm   acid fold drone
@@ -19,7 +19,7 @@ inline Sound bass(int st, Rng& r, double sr, int root, bool longOne, double bpm)
         {1.0f, 1.0f, 0.4f, 3.0f, 0.0f, 0.4f, 3.0f, 1.5f, 0.6f, 0.0f},   // electro
         {1.0f, 1.0f, 1.0f, 0.4f, 0.0f, 0.0f, 2.0f, 1.5f, 5.0f, 0.6f},   // industrial
     };
-    const int a = r.weighted(w[clampStyle(st)], kNumBassArch);
+    const int a = force >= 0 && force < kNumBassArch ? force : r.weighted(w[clampStyle(st)], kNumBassArch);
     const Character c = character(st);
     const double hz = noteHz(root - (root >= 40 ? 12 : 0) + (a == baOffbeat || a == baAcid ? 12 : 0));
     const double beat = 60.0 / bpm;
@@ -309,4 +309,38 @@ inline Sound fx(int st, Rng& r, double sr, int root, double bpm)
     static const char* nm[8] = {"FX zap", "FX down", "FX impact", "FX siren", "FX laser", "FX glitch", "FX drop", "FX vox"};
     s.name = nm[a];
     finish(s, -2.0f); s.level = 0.6f; return s;
+}
+
+// ---------------------------------------------------------------- lead (0.54)
+// a monophonic synth note of the kit's key (root, fifth or octave, two octaves up): saw / square / pulse, a resonant
+// low-pass with its own envelope, a little vibrato after the attack
+inline Sound lead(int st, Rng& r, double sr, int root, double bpm)
+{
+    (void)st;
+    static const int iv[5] = {24, 31, 36, 27, 34};
+    const double hz = noteHz(root + iv[r.pick(5)]);
+    const float dur = (float)std::min(2.4, std::max(0.35, 60.0 / bpm * (double)std::vector<float>{0.5f, 1.0f, 1.5f, 2.0f}[(size_t)r.pick(4)]));
+    const int wave = r.pick(3);   // 0 saw, 1 square, 2 pulse
+    const float cut0 = r.logr(500, 1800), cutEnv = r.logr(1500, 7000), q = r.range(1.0f, 4.0f), decF = r.logr(0.08f, 0.5f);
+    const float vib = r.range(0.0f, 0.012f), vibHz = r.range(4.5f, 6.5f), det = r.range(0.0f, 0.006f);
+    const int n = (int)(sr * (dur + 0.25));
+    Sound s = mono(n); s.r.assign((size_t)n, 0.0f);
+    Svf fl, fr; double ph[2] = {0, 0.37};
+    for (int i = 0; i < n; ++i)
+    {
+        const double t = i / sr;
+        const double v = 1.0 + vib * std::min(1.0, t / 0.3) * std::sin(2.0 * kPi * vibHz * t);
+        float o[2];
+        for (int c = 0; c < 2; ++c)
+        {
+            ph[c] += hz * v * (1.0 + (c ? det : -det)) / sr; ph[c] -= std::floor(ph[c]);
+            const double p = ph[c];
+            o[c] = wave == 0 ? (float)(2.0 * p - 1.0) : wave == 1 ? (p < 0.5 ? 1.0f : -1.0f) : (p < 0.25 ? 1.0f : -0.35f);
+        }
+        const float env = att(t, 0.004) * (float)std::min(1.0, std::max(0.0, (dur + 0.2 - t) / 0.2));
+        if ((i & 7) == 0) { const double fc = cut0 + cutEnv * dec(t, decF); fl.set(fc, q, sr); fr.set(fc * 1.01, q, sr); }
+        s.l[(size_t)i] = fl.lp(o[0]) * env; s.r[(size_t)i] = fr.lp(o[1]) * env;
+    }
+    finish(s, -2.0f); s.level = 0.6f; s.gate = true; s.name = wave == 0 ? "Lead Saw" : wave == 1 ? "Lead Square" : "Lead Pulse";
+    return s;
 }

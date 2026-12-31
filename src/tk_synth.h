@@ -19,17 +19,23 @@
 namespace tk { namespace syn {
 
 enum Type { stKeep = 0, stKick, stSnare, stClap, stHatC, stHatO, stRim, stTom, stPerc, stBassShort, stBassLong, stChord,
-            stStab, stPad, stRiser, stFx, stCrash, stRide, stRumble, kNumTypes };
+            stStab, stPad, stRiser, stFx, stCrash, stRide, stRumble,
+            st808, stShaker, stLead, stVocal, stBreak,   // 0.54: from MPCbeatGen's types (Vocal, Break Loop: from the library only)
+            kNumTypes };
+// 0.54: the types the generator cannot make: GENERATE takes them from the library (as RANDOM)
+inline bool libraryOnly(int t) { return t == stVocal || t == stBreak; }
 inline const char* typeName(int t)
 {
     static const char* n[kNumTypes] = {"Keep", "Kick", "Snare", "Clap", "HatC", "HatO", "Rim", "Tom", "Perc", "Bass Short",
-                                       "Bass Long", "Chord", "Stab", "Pad", "Riser", "FX", "Crash", "Ride", "Rumble"};
+                                       "Bass Long", "Chord", "Stab", "Pad", "Riser", "FX", "Crash", "Ride", "Rumble",
+                                       "808", "Shaker", "Lead", "Vocal", "Break Loop"};
     return t >= 0 && t < kNumTypes ? n[t] : "?";
 }
 inline const char* typeShort(int t)   // for file names
 {
     static const char* n[kNumTypes] = {"Keep", "Kick", "Snare", "Clap", "HatC", "HatO", "Rim", "Tom", "Perc", "BassS",
-                                       "BassL", "Chord", "Stab", "Pad", "Riser", "FX", "Crash", "Ride", "Rumble"};
+                                       "BassL", "Chord", "Stab", "Pad", "Riser", "FX", "Crash", "Ride", "Rumble",
+                                       "808", "Shaker", "Lead", "Vocal", "Break"};
     return t >= 0 && t < kNumTypes ? n[t] : "x";
 }
 
@@ -589,7 +595,7 @@ inline Sound render(int t, int style, uint32_t seed, double sr, int root, double
     if (bpm < 40.0 || bpm > 300.0) bpm = styleBpm(style);
     Sound s = renderRaw(t, style, r, sr, root, bpm);
     // longest sample per type (reverb and echo tails cut with a fade): pads stay playable and light
-    static const float cap[kNumTypes] = {0, 2.0f, 1.8f, 1.8f, 0.4f, 1.8f, 1.5f, 2.0f, 2.5f, 1.5f, 8.0f, 6.0f, 3.0f, 10.0f, 10.0f, 5.0f, 5.0f, 4.0f, 10.0f};
+    static const float cap[kNumTypes] = {0, 2.0f, 1.8f, 1.8f, 0.4f, 1.8f, 1.5f, 2.0f, 2.5f, 1.5f, 8.0f, 6.0f, 3.0f, 10.0f, 10.0f, 5.0f, 5.0f, 4.0f, 10.0f, 3.5f, 0.6f, 3.0f, 10.0f, 10.0f};
     const float mx = t > 0 && t < kNumTypes ? cap[t] * (t == stKick && s.name == "Kick 808" ? 1.5f : 1.0f) : 10.0f;
     const size_t m = (size_t)(mx * sr);
     if (t != stRumble && s.l.size() > m)
@@ -622,7 +628,10 @@ inline Sound renderRaw(int t, int style, Rng& r, double sr, int root, double bpm
         case stCrash: return cymbal(style, r, sr, false);
         case stRide: return cymbal(style, r, sr, true);
         case stRumble: return rumble(style, r, sr, root, bpm);
-        default: return Sound();
+        case st808: return bass(style, r, sr, root, true, bpm, ba808);   // 0.54
+        case stShaker: return shaker(style, r, sr);
+        case stLead: return lead(style, r, sr, root, bpm);
+        default: return Sound();   // Vocal, Break Loop: from the library
     }
 }
 

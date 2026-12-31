@@ -257,7 +257,8 @@
           "widget": "knob"
         },
         {
-          "widget": "empty"
+          "param": "Pitch",
+          "widget": "knob"
         }
       ]
     },
@@ -424,47 +425,47 @@
       ]
     },
     {
-      "name": "LFO 1",
+      "name": "LFO",
       "key": "FX",
       "controls": [
         {
-          "param": "L1 Speed",
+          "param": "LFO Speed",
           "widget": "knob"
         },
         {
-          "param": "L1 Mult",
+          "param": "LFO Mult",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "L1 Fade",
+          "param": "LFO Fade",
           "widget": "knob"
         },
         {
-          "param": "L1 Dest",
+          "param": "LFO Dest",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "L1 Wave",
+          "param": "LFO Wave",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "L1 Phase",
+          "param": "LFO Phase",
           "widget": "knob"
         },
         {
-          "param": "L1 Mode",
+          "param": "LFO Mode",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "L1 Depth",
+          "param": "LFO Depth",
           "widget": "knob"
         },
         {
-          "param": "L1 Sync",
+          "param": "LFO Sync",
           "widget": "switch"
         },
         {
@@ -472,284 +473,89 @@
           "widget": "knob"
         },
         {
-          "param": "L1 Polarity",
+          "param": "LFO Polarity",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "L1 Offset",
+          "param": "LFO Offset",
           "widget": "knob"
         }
       ]
     },
     {
-      "name": "LFO 2",
+      "name": "SIDECHAIN",
       "key": "FX",
       "controls": [
         {
-          "param": "L2 Speed",
+          "param": "SC Pad",
           "widget": "knob"
         },
         {
-          "param": "L2 Mult",
+          "param": "SC Curve",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "L2 Fade",
+          "param": "SC Tension",
           "widget": "knob"
         },
         {
-          "param": "L2 Dest",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "L2 Wave",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "L2 Phase",
+          "param": "SC Attack",
           "widget": "knob"
         },
         {
-          "param": "L2 Mode",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "L2 Depth",
+          "param": "SC Hold",
           "widget": "knob"
         },
         {
-          "param": "L2 Sync",
+          "param": "SC Len Mode",
           "widget": "switch"
         },
         {
-          "param": "Cur Pad",
-          "widget": "knob"
-        },
-        {
-          "param": "L2 Polarity",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "L2 Offset",
-          "widget": "knob"
-        }
-      ]
-    },
-    {
-      "name": "LFO 3",
-      "key": "FX",
-      "controls": [
-        {
-          "param": "L3 Speed",
-          "widget": "knob"
-        },
-        {
-          "param": "L3 Mult",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "L3 Fade",
-          "widget": "knob"
-        },
-        {
-          "param": "L3 Dest",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "L3 Wave",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "L3 Phase",
-          "widget": "knob"
-        },
-        {
-          "param": "L3 Mode",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "L3 Depth",
-          "widget": "knob"
-        },
-        {
-          "param": "L3 Sync",
-          "widget": "switch"
-        },
-        {
-          "param": "Cur Pad",
-          "widget": "knob"
-        },
-        {
-          "param": "L3 Polarity",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "L3 Offset",
-          "widget": "knob"
-        }
-      ]
-    },
-    {
-      "name": "SC A",
-      "key": "FX",
-      "controls": [
-        {
-          "param": "SCA Pad",
-          "widget": "knob"
-        },
-        {
-          "param": "SCA Curve",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "SCA Tension",
-          "widget": "knob"
-        },
-        {
-          "param": "SCA Attack",
-          "widget": "knob"
-        },
-        {
-          "param": "SCA Hold",
-          "widget": "knob"
-        },
-        {
-          "param": "SCA Len Mode",
-          "widget": "switch"
-        },
-        {
-          "param": "SCA Len Sync",
+          "param": "SC Len Sync",
           "widget": "knob",
           "overlay": "menu",
           "visibleWhen": {
-            "param": "SCA Len Mode",
+            "param": "SC Len Mode",
             "choice": "Sync"
           }
         },
         {
-          "param": "SCA Depth",
+          "param": "SC Depth",
           "widget": "knob"
         },
         {
-          "param": "SCA Vel Sens",
+          "param": "SC Vel Sens",
           "widget": "knob"
         },
         {
-          "param": "SCA Trig Mode",
+          "param": "SC Trig Mode",
           "widget": "switch"
         },
         {
-          "param": "SCA Duck FX",
+          "param": "SC Duck FX",
           "widget": "knob",
           "overlay": "menu"
         },
         {
-          "param": "SCA CC Out",
+          "param": "SC CC Out",
           "widget": "switch"
         },
         {
-          "param": "SCA Out Ch",
+          "param": "SC Out Ch",
           "widget": "knob"
         },
         {
-          "param": "SCA Out CC",
+          "param": "SC Out CC",
           "widget": "knob"
         },
         {
-          "param": "SCA Min",
+          "param": "SC Min",
           "widget": "knob"
         },
         {
-          "param": "SCA Max",
-          "widget": "knob"
-        }
-      ]
-    },
-    {
-      "name": "SC B",
-      "key": "FX",
-      "controls": [
-        {
-          "param": "SCB Pad",
-          "widget": "knob"
-        },
-        {
-          "param": "SCB Curve",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "SCB Tension",
-          "widget": "knob"
-        },
-        {
-          "param": "SCB Attack",
-          "widget": "knob"
-        },
-        {
-          "param": "SCB Hold",
-          "widget": "knob"
-        },
-        {
-          "param": "SCB Len Mode",
-          "widget": "switch"
-        },
-        {
-          "param": "SCB Len Sync",
-          "widget": "knob",
-          "overlay": "menu",
-          "visibleWhen": {
-            "param": "SCB Len Mode",
-            "choice": "Sync"
-          }
-        },
-        {
-          "param": "SCB Depth",
-          "widget": "knob"
-        },
-        {
-          "param": "SCB Vel Sens",
-          "widget": "knob"
-        },
-        {
-          "param": "SCB Trig Mode",
-          "widget": "switch"
-        },
-        {
-          "param": "SCB Duck FX",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "SCB CC Out",
-          "widget": "switch"
-        },
-        {
-          "param": "SCB Out Ch",
-          "widget": "knob"
-        },
-        {
-          "param": "SCB Out CC",
-          "widget": "knob"
-        },
-        {
-          "param": "SCB Min",
-          "widget": "knob"
-        },
-        {
-          "param": "SCB Max",
+          "param": "SC Max",
           "widget": "knob"
         }
       ]
@@ -1174,7 +980,7 @@
     },
     {
       "name": "MUTE",
-      "key": "ROUTE",
+      "key": "MIX",
       "controls": [
         {
           "param": "Mute 13",
@@ -1657,92 +1463,6 @@
       ]
     },
     {
-      "name": "COLOR",
-      "key": "ROUTE",
-      "controls": [
-        {
-          "param": "Color 13",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Color 14",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Color 15",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Color 16",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Color 09",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Color 10",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Color 11",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Color 12",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Color 05",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Color 06",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Color 07",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Color 08",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Color 01",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Color 02",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Color 03",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Color 04",
-          "widget": "knob",
-          "overlay": "menu"
-        }
-      ]
-    },
-    {
       "name": "MIDI",
       "key": "SETUP",
       "controls": [
@@ -1837,6 +1557,92 @@
         },
         {
           "param": "Redraw",
+          "widget": "knob",
+          "overlay": "menu"
+        }
+      ]
+    },
+    {
+      "name": "COLOR",
+      "key": "SETUP",
+      "controls": [
+        {
+          "param": "Color 13",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Color 14",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Color 15",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Color 16",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Color 09",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Color 10",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Color 11",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Color 12",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Color 05",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Color 06",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Color 07",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Color 08",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Color 01",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Color 02",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Color 03",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Color 04",
           "widget": "knob",
           "overlay": "menu"
         }

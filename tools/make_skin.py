@@ -698,6 +698,8 @@ def make_fx_pngs(out):
 
 
 GCX, GCW, GCOLS = 190, 900, 90          # curves: left, width (= the ruler), columns of 10 px (0.32)
+SPEC_BANDS, SPEC_LEVELS = 30, 16         # 0.54: spectrum behind the FILTER / EQ curves
+SEL_X, SEL_W, SEL_H = 760, 128, 34       # 0.54: LFO 1 / 2 / 3 and A / B selectors in the page's top line
 GLEVELS = 24
 GFRAMES = 1 + GLEVELS * (GLEVELS + 1) // 2
 METER_FRAMES = 32
@@ -706,8 +708,11 @@ EGY, EGH = 38, 170                      # EQ curve
 
 
 def curve(prm, fmt, top, h, tag):
-    c = [image("curve bg", "ff1a1a1c", rect(GCX, top, GCW, h)),
-         image("curve guides", "0", rect(GCX, top, GCW, h), "tk_gguides_%s.png" % tag)]
+    c = [image("curve bg", "ff1a1a1c", rect(GCX, top, GCW, h))]
+    # 0.54: the spectrum of Cur Pad behind the curve: 30 bands of 1/3 octave (30 px each) on the same ruler
+    for b in range(SPEC_BANDS):
+        c.append(strip("spec %02d" % b, "tk_spec_%s.png" % tag, SPEC_LEVELS + 1, prm("Spec %02d" % b), rect(GCX + b * 30, top, 30, h)))
+    c.append(image("curve guides", "0", rect(GCX, top, GCW, h), "tk_gguides_%s.png" % tag))
     for k in range(GCOLS):
         c.append(strip("c%02d" % k, "tk_gcol_%s.png" % tag, GFRAMES, prm(fmt % k), rect(GCX + k * 10, top, 10, h)))
     return c
@@ -728,11 +733,16 @@ def page_fx(prm, name):
         c += curve(prm, "QC%02d", EGY, EGH, "e")
         c.append(image("ruler", "0", rect(GCX, EGY + EGH + 2, GCW, RULH), "tk_ruler.png"))
     else:
-        l = int(name[-1])
-        c += [label("probe", "Value", prm("Probe L%d" % l), rect(1180, 2, 90, 30), 22.0, "00000000"),
-              strip("scope", "tk_scope.png", len(WAVES), prm("Ic Wave%d" % l), rect(SCX, SCY, SCW, SCH)),
-              xypad("dot", prm("H L%dX" % l), prm("H L%dY" % l), "tk_dot.png", rect(SCX, SCY, SCW, SCH)),
-              label("lfo live", "Value", prm("L%d Live" % l), rect(23, 480, 630, 50), 32.0, "ff4ce06a")]
+        l = "V" if name == "LFO" else int(name[-1])   # 0.54: one LFO page, LFO 1 / 2 / 3 chosen by LFO Sel
+        if name == "LFO":
+            for i in range(3):
+                c.append(entry("lfo sel %d" % (i + 1), "Button", {"version": 2, "onImage": "tk_sel_l%d_on.png" % (i + 1), "offImage": "tk_sel_l%d.png" % (i + 1),
+                                                                  "buttonId": i, "numButtonsInGroup": 3, "handleName": prm("LFO Sel"), "gestureBehaviour": "Instant"},
+                               rect(SEL_X + i * (SEL_W + 8), 0, SEL_W, SEL_H)))
+        c += [label("probe", "Value", prm("Probe L%s" % l), rect(1180, 2, 90, 30), 22.0, "00000000"),
+              strip("scope", "tk_scope.png", len(WAVES), prm("Ic Wave%s" % l), rect(SCX, SCY, SCW, SCH)),
+              xypad("dot", prm("H L%sX" % l), prm("H L%sY" % l), "tk_dot.png", rect(SCX, SCY, SCW, SCH)),
+              label("lfo live", "Value", prm("L%s Live" % l), rect(23, 480, 630, 50), 32.0, "ff4ce06a")]
     return c
 
 
@@ -748,6 +758,13 @@ def tiny_knob(name, kind, handle, r):
     return e
 
 
+def fader(name, handle, r):
+    e = entry(name, "Slider", {"version": 3, "sliderType": "TrackAndThumb", "direction": "Vertical", "thumbImage": "tk_fcap.png",
+                               "thumbTrackVisible": False, "revealedImage": "", "handleName": handle}, r)
+    set_(get(e, "bounds"), "acceptsHWFocus", "Yes")
+    return e
+
+
 def page_mixer(prm):
     c = [label("probe", "Value", prm("Probe M"), rect(1180, 2, 90, 30), 22.0, "00000000")]
     for k in range(16):
@@ -759,7 +776,8 @@ def page_mixer(prm):
               label("name %d" % k, "Value", prm("Mix Name " + n), rect(x + 2, 32, MXW - 4, 30), 20.0, "ffffffff"),
               strip("meter %d" % k, "tk_meter.png", METER_FRAMES, prm("Meter " + n), rect(x + 8, MX_METER_Y, 14, MX_METER_H)),
               image("fader track %d" % k, "0", rect(x + 44, MX_METER_Y, 8, MX_METER_H), "tk_ftrack.png"),
-              xypad("fader %d" % k, FIXED_MID, prm("Level " + n), "tk_fcap.png", rect(x + 24, MX_METER_Y - 9, 48, MX_METER_H + 18)),
+              # 0.54: a slider, not a touch surface: it takes the focus like the other controls, so the data wheel moves it
+              fader("fader %d" % k, prm("Level " + n), rect(x + 24, MX_METER_Y - 9, 48, MX_METER_H + 18)),
               label("level %d" % k, "Value", prm("Level " + n), rect(x + 2, 270, MXW - 4, 28), 24.0, "ffdedede"),
               tiny_knob("pan %d" % k, "knobMixBi", prm("Pan " + n), rect(x + 2, 300, 76, 78)),
               tiny_knob("gain %d" % k, "knobMixBi", prm("Gain " + n), rect(x + 2, 378, 76, 78)),
@@ -905,7 +923,8 @@ def make_038_pngs(out):
 
 RING_NAMES = ["Pitch", "Level", "Pan", "Start", "Start Pos", "Cutoff", "Reso", "Drive", "EQ1 Gain", "EQ2 Gain", "EQ3 Gain",
               "EQ4 Gain", "EQ1 Freq", "EQ2 Freq", "EQ3 Freq", "EQ4 Freq", "SRR", "Bits", "Dly Send", "Rev Send", "Cho Send",
-              "L1 Speed", "L2 Speed", "L3 Speed", "L1 Depth", "L2 Depth", "L3 Depth", "Dly Fdbk", "Rev Size", "Cho Depth"]   # = kRingNames
+              "L1 Speed", "L2 Speed", "L3 Speed", "L1 Depth", "L2 Depth", "L3 Depth", "Dly Fdbk", "Rev Size", "Cho Depth",
+              "LFO Speed", "LFO Depth"]   # = kRingNames (0.54: + the LFO page's views)
 
 
 def add_rings(tui, tabs, prm, done):
@@ -1102,7 +1121,7 @@ def post032(tui, tabs, prm, done):
                 x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, 1280), min(y1, 628)
                 rects.append("%d %d %d %d" % (x0, y0, x1 - x0, y1 - y0))
             set_(t, "qlinkBoundsData", rects)
-        if name not in ("WAVE", "AMP ENV", "STRETCH", "FILTER", "EQ", "LFO 1", "LFO 2", "LFO 3", "MIXER", "DELAY", "REVERB", "CHORUS", "SC A", "SC B", "GEN", "MUTE", "KITS", "SIMILAR"):
+        if name not in ("WAVE", "AMP ENV", "STRETCH", "FILTER", "EQ", "LFO 1", "LFO 2", "LFO 3", "LFO", "MIXER", "DELAY", "REVERB", "CHORUS", "SC A", "SC B", "SIDECHAIN", "GEN", "MUTE", "KITS", "SIMILAR"):
             comps.append(P(label("probe o", "Value", prm("Probe O"), rect(1180, 2, 90, 30), 22.0, "00000000")))
         if name in ("KITS", "SIMILAR"):   # 0.47: their own probes (the pad banks C, E, G act on these pages)
             comps.append(P(label("probe k", "Value", prm("Probe K" if name == "KITS" else "Probe Si"), rect(1100, 210, 90, 30) if name == "KITS" else rect(1180, 2, 90, 30), 22.0, "00000000")))
@@ -1201,7 +1220,7 @@ def post033(tui, tabs, prm, pinfo, done):
     return images
 
 
-FX_PICTURE = {"FILTER": 195, "DELAY": 155, "REVERB": 155, "CHORUS": 155, "FX": 155, "SC A": 155, "SC B": 155}   # 0.34: knobs moved down under the picture
+FX_PICTURE = {"FILTER": 195, "DELAY": 155, "REVERB": 155, "CHORUS": 155, "FX": 155, "SC A": 155, "SC B": 155, "SIDECHAIN": 155}   # 0.34: knobs moved down under the picture
 XH, XRY, XRH = 96, 134, 24                     # 0.35: effect picture height, its time ruler (top, height)
 XCOLS, XCW = 96, 9                              # 0.39: effect picture columns (12 per beat), width
 XW = XCOLS * XCW                                # 864
@@ -1266,7 +1285,7 @@ def post034(tui, tabs, prm, done):
     for t in tabs:
         name = get(t, "tabName")
         comps = get(get(t, "componentDefinition"), "componentsData")
-        if name in ("SC A", "SC B"):   # 0.39: 16 controls in 4 tight rows under the picture
+        if name in ("SC A", "SC B", "SIDECHAIN"):   # 0.39: 16 controls in 4 tight rows under the picture
             rows = {45: 192, 196: 301, 346: 410, 497: 519}
             for e in comps:
                 try:
@@ -1290,16 +1309,21 @@ def post034(tui, tabs, prm, done):
                     set_(get(e, "bounds"), "bounds", "%s %d %s %s" % (b[0], int(b[1]) + dy, b[2], b[3]))
             qb = [r.split() for r in get(t, "qlinkBoundsData")]
             set_(t, "qlinkBoundsData", ["%s %d %s %s" % (r[0], int(r[1]) + dy, r[2], r[3]) for r in qb])
-        if name in ("DELAY", "REVERB", "CHORUS", "SC A", "SC B"):
-            probe = {"DELAY": "Probe D", "REVERB": "Probe R", "CHORUS": "Probe C", "SC A": "Probe SA", "SC B": "Probe SB"}[name]
+        if name in ("DELAY", "REVERB", "CHORUS", "SC A", "SC B", "SIDECHAIN"):
+            probe = {"DELAY": "Probe D", "REVERB": "Probe R", "CHORUS": "Probe C", "SC A": "Probe SA", "SC B": "Probe SB", "SIDECHAIN": "Probe SV"}[name]
             add = [label("probe", "Value", prm(probe), rect(1180, 2, 90, 30), 22.0, "00000000"),
                    image("fx bg", "ff1a1a1c", rect(GCX, 38, XW, XH))]
             for k in range(XCOLS):   # 0.39: 96 columns of 9 px (12 per beat over 2 bars)
                 add.append(strip("x%02d" % k, "tk_gcol_x.png", GFRAMES, prm("XC%02d" % k), rect(GCX + k * XCW, 38, XCW, XH)))
             add.append(strip("x ruler", "tk_xruler.png", 2 + len(RULER_SEC), prm("X Ruler"), rect(GCX, XRY, XW, XRH)))
             add.append(label("fx info", "Value", prm("FX Info"), rect(GCX, 160, 1080 - GCX, 30), 22.0, "ffbdbdbd"))
-            if name in ("SC A", "SC B"):   # 0.39: play head over the curve, trigger lamp at the right
-                g = name[-1]
+            if name in ("SC A", "SC B", "SIDECHAIN"):   # 0.39: play head over the curve, trigger lamp at the right
+                g = "V" if name == "SIDECHAIN" else name[-1]
+                if name == "SIDECHAIN":   # 0.54: one page, sidechain A or B chosen by SC Sel
+                    for i, t in enumerate(("a", "b")):
+                        add.append(entry("sc sel %s" % t, "Button", {"version": 2, "onImage": "tk_sel_%s_on.png" % t, "offImage": "tk_sel_%s.png" % t,
+                                                                    "buttonId": i, "numButtonsInGroup": 2, "handleName": prm("SC Sel"), "gestureBehaviour": "Instant"},
+                                         rect(SEL_X + 136 + i * (SEL_W + 8), 0, SEL_W, SEL_H)))
                 add.append(xypad("sc head", prm("H SC " + g), FIXED_MID, "tk_schead.png", rect(GCX - 1, 38, XW + 3, XH)))
                 add.append(strip("sc lamp", "tk_lamp.png", 2, prm("SC Lamp " + g), rect(GCX + XW + 30, 56, 60, 60)))
             comps.extend(P(add))
@@ -1357,17 +1381,51 @@ def pre041(tui, tabs, prm, done, params=None):
                   "bounds": {"version": 1, "acceptsHWFocus": "Yes", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always",
                              "boundsType": "Absolute", "bounds": r}})
     for t in tabs:
+        if get(t, "tabName") == "STRETCH":   # 0.54: Orig BPM halved / doubled, under the Orig BPM knob
+            comps = get(get(t, "componentDefinition"), "componentsData")
+            ob = next(get(get(e, "bounds"), "bounds") for e in comps if get(get(e, "componentData"), "name") == "Orig BPM")
+            bx, by, bw_, bh = map(int, ob.split())
+            # beside it, where TS Loop was; TS Loop and TS Sync smaller, one above the other in the last column
+            for e in comps:
+                nm = get(get(e, "componentData"), "name")
+                if nm == "TS Loop": set_(get(e, "bounds"), "bounds", rect(bx + 2 * 320, by, 278, 52))
+                if nm == "TS Sync": set_(get(e, "bounds"), "bounds", rect(bx + 2 * 320, by + 55, 278, 52))
+            comps.append(knob_entry("BPM /2", "toggle", prm("BPM /2"), rect(bx + 320, by + 10, 136, 84)))
+            comps.append(knob_entry("BPM x2", "toggle", prm("BPM x2"), rect(bx + 462, by + 10, 136, 84)))
+            done.append("STRETCH /2 x2")
+            continue
         if get(t, "tabName") != "GEN":
             continue
         comps = get(get(t, "componentDefinition"), "componentsData")
         comps.append(knob_entry("Gen Style", "knobUniMenu", prm("Gen Style"), rect(23, 26, 480, 100)))
         comps.append(knob_entry("Gen Key", "knobUniMenu", prm("Gen Key"), rect(23, 128, 480, 100)))
         # 0.46: three ways to change the pads that are not Keep, and what changes (the sample, or the sample and its settings)
-        comps.append(knob_entry("New Kit", "toggle", prm("New Kit"), rect(18, 236, 164, 84)))
-        comps.append(knob_entry("Generate", "toggle", prm("Generate"), rect(180, 236, 164, 84)))
-        comps.append(knob_entry("Gen Similar", "toggle", prm("Gen Similar"), rect(342, 236, 164, 84)))
+        # 0.54: + RANDOM (a sound of the pad's type from the library)
+        comps.append(knob_entry("New Kit", "toggle", prm("New Kit"), rect(12, 236, 126, 84)))
+        comps.append(knob_entry("Generate", "toggle", prm("Generate"), rect(136, 236, 126, 84)))
+        comps.append(knob_entry("Gen Similar", "toggle", prm("Gen Similar"), rect(260, 236, 126, 84)))
+        comps.append(knob_entry("Gen Random", "toggle", prm("Gen Random"), rect(384, 236, 126, 84)))
         comps.append(knob_entry("Gen Scope", "toggle", prm("Gen Scope"), rect(18, 322, 488, 92)))
-        done.append("GEN +6")
+        done.append("GEN +7")
+
+
+def pngs054(out):
+    """0.54: the spectrum bars (FILTER, EQ) and the LFO 1 / 2 / 3, SC A / B selectors"""
+    for tag, h in (("f", FGH), ("e", EGH)):
+        im = Image.new("RGBA", (30, h * (SPEC_LEVELS + 1)), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+        for fr in range(1, SPEC_LEVELS + 1):
+            y0 = fr * h; top = y0 + h - max(2, round(h * fr / SPEC_LEVELS))
+            d.rectangle([3, top, 26, y0 + h - 1], fill=(0x2e, 0x6c, 0xb0, 0x70))
+            d.rectangle([3, top, 26, top + 1], fill=(0x7f, 0xd4, 0xff, 0xc0))
+        im.save(os.path.join(out, "tk_spec_%s.png" % tag))
+    for key, txt in (("l1", "LFO 1"), ("l2", "LFO 2"), ("l3", "LFO 3"), ("a", "SC A"), ("b", "SC B")):
+        for on in (False, True):
+            im = Image.new("RGBA", (SEL_W, SEL_H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+            d.rounded_rectangle([1, 1, SEL_W - 2, SEL_H - 2], radius=7, fill=(0xd3, 0x11, 0x45, 0xff) if on else (0x2a, 0x2a, 0x2e, 0xff),
+                                outline=(0xff, 0xff, 0xff, 0xff) if on else (0x6a, 0x6a, 0x70, 0xff), width=2)
+            ft = font(20); tw = d.textlength(txt, font=ft)
+            d.text(((SEL_W - tw) / 2, 5), txt, fill=(0xff, 0xff, 0xff, 0xff) if on else (0xbd, 0xbd, 0xbd, 0xff), font=ft)
+            im.save(os.path.join(out, "tk_sel_%s%s.png" % (key, "_on" if on else "")))
 
 
 def keep_pngs(out):
@@ -1795,8 +1853,8 @@ def post039(tui, tabs, prm, done):
                 sys.exit("post039: %s / %s not on %s" % (a, b, name))
             set_(get(eb, "bounds"), "bounds", bounds(ea))
             done.append("%s twin" % b)
-        if name in ("SC A", "SC B"):
-            g = name[-1]
+        if name in ("SC A", "SC B", "SIDECHAIN"):
+            g = "" if name == "SIDECHAIN" else name[-1]   # 0.54: the SIDECHAIN page's views are "SC Len Sync" ...
             ls = find(t, "SC%s Len Sync" % g)
             ln = copy.deepcopy(ls)   # Length (ms): a small knob at the right of the curve, shown when Len Mode = ms
             set_(get(ln, "componentData"), "name", "SC%s Length" % g)
@@ -1976,7 +2034,7 @@ def main():
                     cd = get(e, "componentData")
                     if get(cd, "name") == "Browse":
                         set_(cd, "type", "knobBrowse")
-            if get(t, "tabName") in ("FILTER", "EQ", "LFO 1", "LFO 2", "LFO 3"):   # 0.30 / 0.31: pad name, pictures, live values
+            if get(t, "tabName") in ("FILTER", "EQ", "LFO 1", "LFO 2", "LFO 3", "LFO"):   # 0.30 / 0.31: pad name, pictures, live values
                 comps = get(get(t, "componentDefinition"), "componentsData")
                 add = page_fx(prm, get(t, "tabName"))
                 comps.extend(P(add))
@@ -1993,7 +2051,7 @@ def main():
         pre041(tui, tabs, prm, done, params)
         pre044(tui, tabs, prm, done)
         push_names = ("Load Kit", "Save Kit", "MIDI Learn", "Clear Learn", "Up", "Open", "Load", "Fav", "Clear", "Rename Kit", "Rename Bank", "Save Kit As", "Guess BPM",
-                      "New Kit", "Generate", "Gen Similar") + tuple(SIM_BTN)
+                      "New Kit", "Generate", "Gen Similar", "Gen Random", "BPM /2", "BPM x2") + tuple(SIM_BTN)
         push = {prm(n): n for n in push_names}
         buttons = {}
         npush = 0
@@ -2010,9 +2068,9 @@ def main():
                         set_(kv, "value", "ResetOnGestureEnd/" + v)
                         b = get(get(e, "bounds"), "bounds").split()
                         w, h = int(b[2]), int(b[3])
-                        img = "tk_btn_%s.png" % push[v].lower().replace(" ", "_")
+                        img = "tk_btn_%s.png" % push[v].lower().replace(" ", "_").replace("/", "half")
                         imgp = img.replace(".png", "_on.png")
-                        txt = SIM_BTN.get(push[v], {"Gen Similar": "Similar", "Save Kit As": "Save As"}.get(push[v], push[v]))
+                        txt = SIM_BTN.get(push[v], {"Gen Similar": "Similar", "Gen Random": "Random", "Save Kit As": "Save As", "BPM /2": "/2", "BPM x2": "x2"}.get(push[v], push[v]))
                         buttons[img] = (txt, min(w - 24, 190), min(h - 20, 58), False)
                         buttons[imgp] = (txt, min(w - 24, 190), min(h - 20, 58), True)
                         set_(cd, "type", "Button")
@@ -2040,11 +2098,11 @@ def main():
                              ("Browse", ["<  >"] * 128), ("Sim Browse", ["<  >"] * 128), ("Name Pos", [str(k) for k in range(1, 25)]),
                              ("Name Chr", ["(space)" if ch == " " else ch for ch in name_chars]),
                              # 0.53.5: the sidechains' whole numbers, one step per click (they showed plain numbers anyway)
-                             ("SCA Pad", [str(k) for k in range(1, 17)]), ("SCB Pad", [str(k) for k in range(1, 17)]),
-                             ("SCA Out Ch", [str(k) for k in range(1, 17)]), ("SCB Out Ch", [str(k) for k in range(1, 17)]),
-                             ("SCA Out CC", [str(k) for k in range(0, 120)]), ("SCB Out CC", [str(k) for k in range(0, 120)]),
-                             ("SCA Min", [str(k) for k in range(0, 128)]), ("SCB Min", [str(k) for k in range(0, 128)]),
-                             ("SCA Max", [str(k) for k in range(0, 128)]), ("SCB Max", [str(k) for k in range(0, 128)])):
+                             # 0.54: Pad, Out Ch, Out CC start with Off
+                             ("SC Pad", ["Off"] + [str(k) for k in range(1, 17)]), ("SC Out Ch", ["Off"] + [str(k) for k in range(1, 17)]),
+                             ("SC Out CC", ["Off"] + [str(k) for k in range(0, 120)]),
+                             ("SC Min", [str(k) for k in range(0, 128)]), ("SC Max", [str(k) for k in range(0, 128)]),
+                             ("LFO Sel", ["LFO 1", "LFO 2", "LFO 3"]), ("SC Sel", ["A", "B"])):
             key = prm(name)
             if not any(get(e, "key") == key for e in reps):
                 reps.append(P({"key": key, "value": values}))
@@ -2075,6 +2133,7 @@ def main():
         make_038_pngs(tmp)
         list_pngs(tmp)
         keep_pngs(tmp)
+        pngs054(tmp)
         sim_pngs(tmp)
         for img, (text, w, h, on) in buttons.items():
             button_png(tmp, img, text.upper(), w, h, on)

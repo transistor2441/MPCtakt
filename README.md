@@ -3,7 +3,7 @@
 16-pad drum sampler for the Akai MPC standalone (made on an MPC Live III), by transistor2441. VST2 built with the
 MPC Plugin Builder SDK 1.2.
 
-**Status: prototype 0.53.5** (December 2026). It plays and is tested on the MPC every version; see the history below
+**Status: prototype 0.54** (December 2026). It plays and is tested on the MPC every version; see the history below
 and `docs/WISHLIST.md` for what is waiting for a test on the machine.
 
 ## What it does
@@ -66,6 +66,22 @@ g++ -std=c++17 -O2 -Isrc tools/genkits.cpp -o genkits && ./genkits <Content fold
 - A soft clipper keeps the output below 0 dBFS; it is a safety net, not a limiter.
 
 # History
+
+## 0.54
+- **Pages: 5 at most per key** (26 instead of 29). **LFO**: one page for LFO 1, 2 and 3 (LFO 1 / LFO 2 / LFO 3 at the
+  top); **SIDECHAIN**: one page for A and B (SC A / SC B at the top). Their knobs are views of the chosen LFO (of Cur
+  Pad) or sidechain; the wave, dot, rings, curve, lamp and play head follow the choice. MUTE moved to MIX, COLOR to SETUP.
+- **Spectrum** of Cur Pad (after its filter and EQ) behind the FILTER and EQ curves: 30 bands of 1/3 octave on the same
+  logarithmic ruler (20 Hz..20 kHz), -72..0 dB, about 12 times a second, only while one of these pages is shown.
+- **MIXER**: the faders are sliders that take the focus: the data wheel moves the touched one.
+- **SC Pad, Out Ch, Out CC: Off** (Pad Off: the sidechain never starts; Out Ch / Out CC Off: no CC).
+- **STRETCH**: **/2** and **x2** beside Orig BPM (40..240), **Pitch** (Cur Pad), TS Loop and TS Sync smaller.
+- **GEN**: new types **808, Shaker, Lead** (generated) and **Vocal, Break Loop** (from the library); **RANDOM**: each pad
+  that is not Keep gets a sound of its type from the library, at random (Gen Scope applies; UNDO on SIMILAR).
+- Fix: GENERATE with Gen Scope Sample Only kept the sample but set the pad's level to the sound's suggested level (0.55
+  to 0.85): the level now stays; Sample + Settings still gives the suggested level.
+- Diagnostic: the follow log (Content/follow-log.txt) no longer fills with the sequencer's notes; it keeps the pads hit
+  by hand, with the transport stopped too, and says when a pad was seen but not followed, and why.
 
 ## 0.53.5
 - **Fix: the sidechain play heads (SC A, SC B) stood still for sequencer notes** and only moved for pads hit by hand.

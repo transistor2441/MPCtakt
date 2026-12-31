@@ -53,6 +53,8 @@ static inline struct tm* localtime_r(const time_t* t, struct tm* out) { return l
 #include <string>
 #include <thread>
 #include <vector>
+#include <complex>
+#include <random>
 
 #if !defined(_WIN32) || defined(__MINGW32__)
   #include <dirent.h>
@@ -362,7 +364,33 @@ constexpr int kCurHue = kPadHue0 + kInst;                        // display 0..1
 constexpr int kEColor = kCurHue + 1;                             // EDIT mirror of Color NN
 // 0.51: the pad colours on the OXI ONE's pads (its firmware "OXI ONE MPC" 1.2 and script 1.10), Off / On
 constexpr int kOxiColors = kEColor + 1;
-constexpr int kNumParams = kOxiColors + 1;
+// 0.54: one LFO page and one SIDECHAIN page instead of LFO 1-3 and SC A / SC B. Their knobs are views: each shows and
+// edits the same setting of the LFO (of Cur Pad) or the sidechain chosen by LFO Sel / SC Sel (see syncViews).
+constexpr int kLfoSel = kOxiColors + 1;                          // LFO 1 / 2 / 3
+constexpr int kNumLv = 11;                                       // Speed, Mult, Fade, Dest, Wave, Phase, Mode, Depth, Sync, Polarity, Offset
+constexpr int kLv0 = kLfoSel + 1;
+constexpr int kLvProbe = kLv0 + kNumLv;                          // probe of the LFO page
+constexpr int kLvWave = kLvProbe + 1;                            // picture of the wave (= Ic WaveN)
+constexpr int kLvX = kLvWave + 1, kLvY = kLvX + 1;               // live dot (= H LNX / H LNY)
+constexpr int kLvLive = kLvY + 1;                                // text (= LN Live)
+constexpr int kLvRing0 = kLvLive + 1;                            // 2: rings of LFO Speed / LFO Depth (= Ring LN Speed / Depth)
+constexpr int kScSel = kLvRing0 + 2;                             // A / B
+constexpr int kScV0 = kScSel + 1;                                // kNumScFields views
+constexpr int kScVProbe = kScV0 + kNumScFields;
+constexpr int kScVLamp = kScVProbe + 1, kScVHead = kScVLamp + 1;
+// 0.54: STRETCH: Orig BPM halved / doubled (push); GEN: RANDOM (push): each pad that is not Keep gets a sound of its
+// type from the library, at random; FILTER / EQ: the spectrum of Cur Pad (after its filter and EQ), 30 bands of 1/3 octave
+constexpr int kBpmHalf = kScVHead + 1, kBpmDouble = kBpmHalf + 1;
+constexpr int kGenRandom = kBpmDouble + 1;
+constexpr int kSpecBands = 30, kSpecLevels = 16;
+constexpr int kSpec0 = kGenRandom + 1;                           // 30 displays: 0 = nothing, 1..16 = height
+constexpr int kNumParams = kSpec0 + kSpecBands;
+// 0.54: what view i of the LFO page shows for LFO l (EDIT mirrors: the LFOs of Cur Pad)
+inline int lvTarget(int i, int l)
+{
+    static const int f[9] = {lfSpeed, lfMult, lfFade, lfDest, lfWave, lfPhase, lfMode, lfDepth, lfSync};
+    return i < 9 ? kEFx + lfoSet(l, f[i]) : i == 9 ? kELfoPol0 + l : kELfoOfs0 + l;
+}
 // 0.51: the 12 colours for LEDs (7 bits, more saturated than the screen's, which look washed out on a pad)
 const uint8_t kHueLed[kNumHues + 1][3] = { {0, 0, 0}, {127, 0, 0}, {127, 40, 0}, {127, 100, 0}, {70, 127, 0}, {0, 127, 0},
     {0, 127, 60}, {0, 110, 127}, {0, 30, 127}, {70, 0, 127}, {127, 0, 90}, {127, 30, 50}, {100, 100, 100} };
@@ -769,7 +797,7 @@ public:
                 auto id = [&](const char* f) { return std::string("sc") + gl + f; };
                 auto nm = [&](const char* f) { return std::string("SC") + G + " " + f; };
                 std::vector<std::string> sync(std::begin(kScSyncNames), std::end(kScSyncNames));
-                addParam(mpc::intParam(id("pad").c_str(), nm("Pad").c_str(), 1, 16, g == 0 ? 1 : 2));
+                addParam(mpc::intParam(id("pad").c_str(), nm("Pad").c_str(), 0, 16, g == 0 ? 1 : 2));   // 0.54: 0 = Off
                 addParam(mpc::choiceParam(id("curve").c_str(), nm("Curve").c_str(), {"Linear", "Exp", "Log", "S-Curve", "Sine", "Gate"}, tk::scExp));
                 addParam(mpc::floatParam(id("tens").c_str(), nm("Tension").c_str(), -100.0f, 100.0f, 0.0f, "", 0));
                 addParam(mpc::floatParam(id("att").c_str(), nm("Attack").c_str(), 0.0f, 200.0f, 2.0f, "ms", 0));
@@ -783,8 +811,8 @@ public:
                 addParam(mpc::intParam(id("min").c_str(), nm("Min").c_str(), 0, 127, 0));
                 addParam(mpc::intParam(id("max").c_str(), nm("Max").c_str(), 0, 127, 127));
                 addParam(mpc::choiceParam(id("ccon").c_str(), nm("CC Out").c_str(), {"Off", "On"}, 0));
-                addParam(mpc::intParam(id("ch").c_str(), nm("Out Ch").c_str(), 1, 16, 1));
-                addParam(mpc::intParam(id("cc").c_str(), nm("Out CC").c_str(), 0, 119, g == 0 ? 20 : 21));
+                addParam(mpc::intParam(id("ch").c_str(), nm("Out Ch").c_str(), 0, 16, 1));   // 0.54: 0 = Off (no CC)
+                addParam(mpc::intParam(id("cc").c_str(), nm("Out CC").c_str(), -1, 119, g == 0 ? 20 : 21));   // 0.54: -1 = Off (no CC)
                 addParam(mpc::choiceParam(id("dfx").c_str(), nm("Duck FX").c_str(), {"Off", "Dly", "Rev", "Cho", "Dly+Rev", "All"}, 0));
             }
             for (int k = 0; k < kInst; ++k)
@@ -873,6 +901,34 @@ public:
                     addParam(mpc::choiceParam("e_color", "Color", cols, 0));
                 }
                 addParam(mpc::choiceParam("oxicolors", "OXI Colors", {"Off", "On"}, 0));   // 0.51
+                // 0.54: the LFO page's and the SIDECHAIN page's views (same ranges as what they show), selectors, pictures
+                addParam(mpc::choiceParam("lfosel", "LFO Sel", {"LFO 1", "LFO 2", "LFO 3"}, 0));
+                for (int i = 0; i < kNumLv; ++i)
+                {
+                    static const char* vn[kNumLv] = {"Speed", "Mult", "Fade", "Dest", "Wave", "Phase", "Mode", "Depth", "Sync", "Polarity", "Offset"};
+                    mpc::Param q = param(lvTarget(i, 0));
+                    q.id = std::string("lv_") + vn[i]; q.name = std::string("LFO ") + vn[i]; addParam(q);
+                }
+                shown(mpc::intParam("probelv", "Probe LV", 0, 1, 0));
+                { mpc::Param q = param(kIcWave0); q.id = "icwavv"; q.name = "Ic WaveV"; shown(q); }
+                { mpc::Param q = param(kLfoX0); q.id = "lfoxv"; q.name = "H LVX"; shown(q); }
+                { mpc::Param q = param(kLfoY0); q.id = "lfoyv"; q.name = "H LVY"; shown(q); }
+                { mpc::Param q = param(kLfoLive0); q.id = "lfolivev"; q.name = "LV Live"; shown(q); }
+                shown(mpc::intParam("ringlvs", "Ring LFO Speed", 0, kRingFrames - 1, 0));
+                shown(mpc::intParam("ringlvd", "Ring LFO Depth", 0, kRingFrames - 1, 0));
+                addParam(mpc::choiceParam("scsel", "SC Sel", {"A", "B"}, 0));
+                for (int f = 0; f < kNumScFields; ++f)
+                {
+                    mpc::Param q = param(scIdx(0, f));
+                    q.id = "scv" + q.id.substr(3); q.name = "SC " + q.name.substr(4); addParam(q);
+                }
+                shown(mpc::intParam("probesv", "Probe SV", 0, 1, 0));
+                { mpc::Param q = param(kScLamp0); q.id = "sclampv"; q.name = "SC Lamp V"; shown(q); }
+                { mpc::Param q = param(kScHead0); q.id = "scheadv"; q.name = "H SC V"; shown(q); }
+                addParam(mpc::boolParam("bpmhalf", "BPM /2", false));
+                addParam(mpc::boolParam("bpmdouble", "BPM x2", false));
+                addParam(mpc::boolParam("genrandom", "Gen Random", false));
+                for (int b = 0; b < kSpecBands; ++b) { char id[16], nm[16]; std::snprintf(id, sizeof id, "spec%02d", b); std::snprintf(nm, sizeof nm, "Spec %02d", b); shown(mpc::intParam(id, nm, 0, kSpecLevels, 0)); }
             }
             for (bool& a : touchArmed_) a = true;
             for (auto& m : ccMap_) m.store(kNoParam);
@@ -886,7 +942,7 @@ public:
         }
         for (int i = 0; i < kInst; ++i) { for (int v = 0; v < kVoicesPerInst; ++v) voices_[i][v].env.setSampleRate(44100.0); }
         running_.store(true);
-        tk::bb::install(mpc::contentPath("blackbox.txt"), mpc::contentPath("blackbox-alive.txt"), "0.53.5");   // 0.53.3
+        tk::bb::install(mpc::contentPath("blackbox.txt"), mpc::contentPath("blackbox-alive.txt"), "0.54");   // 0.53.3
         tk::bb::event(tk::bb::thHost, "plugin created");
         worker_ = std::thread([this] { workerLoop(); });
     }
@@ -992,6 +1048,7 @@ public:
             // 0.42 projects may end with the BEAT lines ("BT01"): ignored since 0.43
         }
         stateLoaded_.store(true, std::memory_order_release);
+        viewsReload_.store(true, std::memory_order_release);   // 0.54
         tk::bb::event(tk::bb::thHost, "state loaded", (int)size);
     }
     // 1-based index of a file in the samples list (case-insensitive), 0 if absent
@@ -1049,6 +1106,30 @@ public:
     bool formatValue(int index, float plain, std::string& out) override
     {
         tk::bb::Scope bbScope(tk::bb::thHost); tk::bb::phase(tk::bb::thHost, "parameter text", index);   // 0.53.3
+        {   // 0.54: Off positions of the sidechains' Pad, Out Ch and Out CC (and of the SIDECHAIN page's views)
+            const int f = index >= kScV0 && index < kScV0 + kNumScFields ? index - kScV0
+                        : index >= kSc0 && index < kSc0 + 2 * kNumScFields ? (index - kSc0) % kNumScFields : -1;
+            if (f == scPad || f == scOutCh || f == scOutCc)
+            {
+                const int v = (int)std::lround(plain);
+                if (v < (f == scOutCc ? 0 : 1)) { out = "Off"; return true; }
+                out = std::to_string(v); return true;
+            }
+        }
+        if (index >= kLv0 && index < kLv0 + kNumLv)   // 0.54: a view says what it shows says
+        {
+            const int l = std::min(std::max((int)std::lround(get(kLfoSel)), 0), kNumLfo - 1);
+            return formatValue(lvTarget(index - kLv0, l), plain, out);
+        }
+        if (index == kLvLive) { out = liveLfoText(std::min(std::max((int)std::lround(get(kLfoSel)), 0), kNumLfo - 1)); return true; }
+        if (index == kLvProbe || index == kScVProbe)
+        {
+            const int sel = (int)std::lround(get(index == kLvProbe ? kLfoSel : kScSel));
+            page_.store(index == kLvProbe ? pgLfo1 + std::min(std::max(sel, 0), 2) : (sel >= 1 ? pgScB : pgScA), std::memory_order_release);
+            fxPageOpened_.store(true, std::memory_order_release); probeAsks_.fetch_add(1, std::memory_order_relaxed);
+            viewOpenedAt_.store(nowMs(), std::memory_order_release);
+            out = " "; return true;
+        }
         if (index == kDlyMs && get(kDlySync) >= 0.5f)   // 0.41: Dly Time in Sync shows its note value
         {
             static const char* nm[13] = {"1/32", "1/16T", "1/16", "1/8T", "1/16D", "1/8", "1/4T", "1/8D", "1/4", "1/4D", "1/2", "1/2D", "1 bar"};
@@ -2845,6 +2926,8 @@ private:
                     }
                 }
                 tk::bb::phase(tk::bb::thWorker, "editor"); syncEditor(now, lastRefresh, lastDisplay, lastProxy, displayPending);
+                tk::bb::phase(tk::bb::thWorker, "views"); syncViews(now);           // 0.54
+                tk::bb::phase(tk::bb::thWorker, "spectrum"); updateSpectrum(now);   // 0.54
                 tk::bb::phase(tk::bb::thWorker, "follow log"); followDrain(now);   // 0.53.2 diagnostic
                 tk::bb::phase(tk::bb::thWorker, "wave"); updateWave(now);
                 tk::bb::phase(tk::bb::thWorker, "fx display"); updateFxDisplay(now);
@@ -2950,9 +3033,12 @@ private:
             }
         }
         const auto holdFor = std::chrono::milliseconds(1000 * (int)std::lround(get(kHold)));
+        if (pad >= 0 && pad != ci && !mayFollow)   // 0.54 diagnostic: a pad seen but not followed, and why
+            followLine(std::string(stopped ? "[stopped] " : "") + "--- pad " + std::to_string(pad + 1) + " NOT followed (Cur Pad " + std::to_string(ci + 1) + "), Follow "
+                       + std::to_string(follow) + (held ? ", Hold running" : "") + (padIsLive ? ", live" : ", not live") + ", why " + std::to_string(why));
         if (pad >= 0 && pad != ci && mayFollow)
         {
-            if (!stopped) followLine(">>> SELECTED pad " + std::to_string(pad + 1) + " (was " + std::to_string(ci + 1) + "), why " + std::to_string(why) + (selectNote ? " sel-note" : "") + (held ? " held" : ""));
+            followLine(std::string(stopped ? "[stopped] " : "") + ">>> SELECTED pad " + std::to_string(pad + 1) + " (was " + std::to_string(ci + 1) + "), why " + std::to_string(why) + (selectNote ? " sel-note" : "") + (held ? " held" : ""));
             ci = pad; switched = true; set(kCurInst, (float)(ci + 1)); set(kLastWhy, (float)(follow == 0 && !selectNote ? kWhyAlways : (why ? why : kWhyStopped)));
         }
         else
@@ -3185,6 +3271,135 @@ private:
         if (notifyQueued_[(size_t)index]) return;
         notifyQueued_[(size_t)index] = 1; notifyQ_.push_back(index);
     }
+    // 0.54: spectrum of Cur Pad on FILTER and EQ: while one of them is shown, the audio thread copies the pad's sound
+    // (after its filter and EQ) into a ring; 12 times a second the worker takes the last 2048 samples (Hann window, FFT)
+    // and sums them into 30 bands of 1/3 octave from 20 Hz to 20 kHz, the curves' ruler. -72..0 dB in 16 steps, falling
+    // 24 dB/s. Only the bands that changed are sent; nothing at all while another page is shown.
+    static constexpr int kSpecRing = 4096, kSpecN = 2048;
+    float specRing_[kSpecRing] = {};
+    std::atomic<uint32_t> specW_{0};
+    std::atomic<bool> specOn_{false};
+    uint32_t specSeen_ = 0; int64_t specAt_ = 0; float specDb_[kSpecBands] = {};
+    static void fftInPlace(std::vector<std::complex<float>>& a)
+    {
+        const size_t n = a.size();
+        for (size_t i = 1, j = 0; i < n; ++i) { size_t bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) std::swap(a[i], a[j]); }
+        for (size_t len = 2; len <= n; len <<= 1)
+        {
+            const float ang = -2.0f * 3.14159265358979f / (float)len;
+            const std::complex<float> wl(std::cos(ang), std::sin(ang));
+            for (size_t i = 0; i < n; i += len)
+            {
+                std::complex<float> w(1.0f, 0.0f);
+                for (size_t k = 0; k < len / 2; ++k) { const std::complex<float> u = a[i + k], v = a[i + k + len / 2] * w; a[i + k] = u + v; a[i + k + len / 2] = u - v; w *= wl; }
+            }
+        }
+    }
+    // the levels (dB) of the 30 bands for the last kSpecN samples of x (oldest first)
+    static void spectrumBands(const float* x, double sr, float* db)
+    {
+        static std::vector<float> win;
+        if (win.size() != (size_t)kSpecN) { win.resize(kSpecN); for (int i = 0; i < kSpecN; ++i) win[(size_t)i] = 0.5f - 0.5f * std::cos(2.0f * 3.14159265358979f * (float)i / (float)(kSpecN - 1)); }
+        std::vector<std::complex<float>> a((size_t)kSpecN);
+        for (int i = 0; i < kSpecN; ++i) a[(size_t)i] = std::complex<float>(x[i] * win[(size_t)i], 0.0f);
+        fftInPlace(a);
+        const double norm = 2.0 / (0.5 * kSpecN);          // a full-scale sine reads 0 dB (Hann: coherent gain 0.5)
+        const double bin = sr / kSpecN;
+        for (int b = 0; b < kSpecBands; ++b)
+        {
+            const double f0 = 20.0 * std::pow(1000.0, (double)b / kSpecBands), f1 = 20.0 * std::pow(1000.0, (double)(b + 1) / kSpecBands);
+            const int k0 = std::max(1, (int)std::ceil(f0 / bin)), k1 = std::min(kSpecN / 2 - 1, (int)std::floor(f1 / bin));
+            double p = 0.0;
+            if (k1 >= k0) for (int k = k0; k <= k1; ++k) p += std::norm(a[(size_t)k]) * norm * norm;
+            else
+            {   // a band narrower than a bin (the lowest ones): the bin it falls in, its share of it
+                const int k = std::min(kSpecN / 2 - 1, std::max(1, (int)std::lround(std::sqrt(f0 * f1) / bin)));
+                p = std::norm(a[(size_t)k]) * norm * norm * std::min(1.0, (f1 - f0) / bin);
+            }
+            db[b] = (float)(10.0 * std::log10(std::max(p * 0.5, 1e-12)));   // 0.5: power of a sine of amplitude 1
+        }
+    }
+    void updateSpectrum(std::chrono::steady_clock::time_point now)
+    {
+        (void)now;
+        const int pg = page_.load(std::memory_order_acquire);
+        const bool on = pg == pgFilter || pg == pgEq;
+        if (!on) { if (specOn_.exchange(false)) { for (float& d : specDb_) d = -200.0f; } return; }
+        specOn_.store(true, std::memory_order_relaxed);
+        const int64_t ms = nowMs();
+        if (ms - specAt_ < 80) return;
+        const double dt = specAt_ ? std::min(0.5, (double)(ms - specAt_) / 1000.0) : 0.08;
+        specAt_ = ms;
+        const uint32_t w = specW_.load(std::memory_order_acquire);
+        float db[kSpecBands];
+        if (w != specSeen_)
+        {
+            specSeen_ = w;
+            std::vector<float> x((size_t)kSpecN);
+            for (int i = 0; i < kSpecN; ++i) x[(size_t)i] = specRing_[(w - (uint32_t)kSpecN + (uint32_t)i) & (kSpecRing - 1)];
+            const float sr = sampleRate_.load() > 0.0f ? sampleRate_.load() : 44100.0f;
+            spectrumBands(x.data(), sr, db);
+        }
+        else for (float& d : db) d = -200.0f;   // the pad is silent
+        for (int b = 0; b < kSpecBands; ++b)
+        {
+            specDb_[b] = std::max(db[b], specDb_[b] - (float)(24.0 * dt));
+            const int fr = specDb_[b] <= -72.0f ? 0 : std::min(kSpecLevels, std::max(1, (int)std::lround((specDb_[b] + 72.0f) / 72.0f * kSpecLevels)));
+            if ((int)std::lround(get(kSpec0 + b)) != fr) { set(kSpec0 + b, (float)fr); queueNotify(kSpec0 + b); }
+        }
+    }
+
+    // 0.54: the LFO page and the SIDECHAIN page show views of the LFO / sidechain chosen by LFO Sel / SC Sel. As the EDIT
+    // page's mirrors (syncEditor): a view turned on the page writes what it shows; what changed elsewhere (or another
+    // selection) is copied into the views. The pictures (wave, dot, rings, lamp, play head) are copied from the chosen one.
+    std::atomic<bool> viewsReload_{true};
+    std::atomic<int64_t> viewOpenedAt_{0};
+    int lvSelLast_ = -1, scSelLast_ = -1; int64_t viewOpenSeen_ = 0, viewNudge1_ = 0, viewNudge2_ = 0;
+    float lvLast_[kNumLv] = {}, scvLast_[kNumScFields] = {};
+    void syncViews(std::chrono::steady_clock::time_point now)
+    {
+        (void)now;
+        if (viewsReload_.exchange(false, std::memory_order_acq_rel)) { lvSelLast_ = -1; scSelLast_ = -1; }
+        const int l = std::min(std::max((int)std::lround(get(kLfoSel)), 0), kNumLfo - 1);
+        const int g = std::min(std::max((int)std::lround(get(kScSel)), 0), 1);
+        bool force = false;
+        auto mirror = [&](int view, int target, float& last, bool fresh) {
+            const float t = getNormalised(target);
+            if (fresh) { if (getNormalised(view) != t) { setNormalised(view, t); queueNotify(view); } last = t; return; }
+            const float v = getNormalised(view);
+            if (v != last) { setNormalised(target, v); last = v; queueNotify(target); }   // turned on the page
+            else if (t != last) { setNormalised(view, t); last = t; queueNotify(view); }   // changed elsewhere
+        };
+        const bool lvNew = l != lvSelLast_, scNew = g != scSelLast_;
+        for (int i = 0; i < kNumLv; ++i) mirror(kLv0 + i, lvTarget(i, l), lvLast_[i], lvNew);
+        for (int f = 0; f < kNumScFields; ++f) mirror(kScV0 + f, scIdx(g, f), scvLast_[f], scNew);
+        if (lvNew && lvSelLast_ >= 0)
+        {
+            const int pg = page_.load(std::memory_order_acquire);
+            if (pg >= pgLfo1 && pg <= pgLfo3) { page_.store(pgLfo1 + l, std::memory_order_release); fxPageOpened_.store(true, std::memory_order_release); }
+            force = true;
+        }
+        if (scNew && scSelLast_ >= 0)
+        {
+            const int pg = page_.load(std::memory_order_acquire);
+            if (pg == pgScA || pg == pgScB) { page_.store(g ? pgScB : pgScA, std::memory_order_release); fxPageOpened_.store(true, std::memory_order_release); }
+            force = true;
+        }
+        lvSelLast_ = l; scSelLast_ = g;
+        // film strips are drawn only when their value changes: resent 0.25 s and 0.9 s after the page opens
+        const int64_t ms = nowMs(), op = viewOpenedAt_.load(std::memory_order_acquire);
+        if (op != viewOpenSeen_) { viewOpenSeen_ = op; viewNudge1_ = op + 250; viewNudge2_ = op + 900; force = true; }
+        if (viewNudge1_ && ms >= viewNudge1_) { viewNudge1_ = 0; force = true; }
+        if (viewNudge2_ && ms >= viewNudge2_) { viewNudge2_ = 0; force = true; }
+        setDisplay(kLvWave, get(kIcWave0 + l), force);
+        setDisplay(kLvX, get(kLfoX0 + l), false); setDisplay(kLvY, get(kLfoY0 + l), false);
+        if (std::fabs(get(kLvLive) - get(kLfoLive0 + l)) > 1e-5f || force) { set(kLvLive, get(kLfoLive0 + l)); queueNotify(kLvLive); }
+        setDisplay(kLvRing0, get(kRing0 + 21 + l), force);       // Ring L1..3 Speed
+        setDisplay(kLvRing0 + 1, get(kRing0 + 24 + l), force);   // Ring L1..3 Depth
+        setDisplay(kScVLamp, get(kScLamp0 + g), force);
+        setDisplay(kScVHead, get(kScHead0 + g), false);
+    }
+
     void drainNotify()
     {
         int sent = 0;
@@ -3307,8 +3522,22 @@ private:
     }
     void updateStretch(std::chrono::steady_clock::time_point now)
     {
-        if (stateLoaded_.load(std::memory_order_acquire) || !tsBaseline_) { tsBaseline_ = true; pushSync(psTsGuess, psTsGuess); }
+        if (stateLoaded_.load(std::memory_order_acquire) || !tsBaseline_) { tsBaseline_ = true; pushSync(psTsGuess, psTsGuess); pushSync(psBpmHalf, psBpmDouble); }
         const int ci = std::min(std::max(curInst_.load(), 0), kInst - 1);
+        for (int h = 0; h < 2; ++h)   // 0.54: Orig BPM / 2, x 2 (40..240 BPM)
+        {
+            if (!took(h == 0 ? psBpmHalf : psBpmDouble)) continue;
+            const float o = get(fxIdx(fsTsBpm, ci)), v = h == 0 ? o * 0.5f : o * 2.0f;
+            char t[96];
+            if (v < 40.0f || v > 240.0f) std::snprintf(t, sizeof t, "Orig BPM %.1f: %s would leave 40..240", o, h == 0 ? "/ 2" : "x 2");
+            else
+            {
+                setPlain(fxIdx(fsTsBpm, ci), v); notifyHostParameterChanged(fxIdx(fsTsBpm, ci));
+                std::snprintf(t, sizeof t, "Orig BPM %.1f -> %.1f", o, v);
+            }
+            { std::lock_guard<std::mutex> l(kitMx_); tsGuessText_ = t; }
+            tsGuessUntil_ = now + std::chrono::seconds(3);
+        }
         if (took(psTsGuess))
         {
             const int k = (int)std::lround(get(pidx(pSample, ci)));
@@ -3420,7 +3649,7 @@ private:
             const int pad = (int)std::lround(get(scIdx(g, scPad)));
             int ducked = 0; for (int k = 0; k < kInst; ++k) { const int d = (int)std::lround(get(kDuck0 + k)); if (d == 3 || d == g + 1) ++ducked; }
             static const char* fxn[6] = {"no effect", "Delay", "Reverb", "Chorus", "Delay + Reverb", "all effects"};
-            const bool cc = get(scIdx(g, scCcOn)) >= 0.5f;
+            const bool cc = scCcActive(g);
             char ccs[96];
             if (cc)
             {
@@ -3429,7 +3658,8 @@ private:
                 std::snprintf(ccs, sizeof ccs, "CC %d ch %d %s", num, ch, used.empty() ? "(free)" : ("(ALSO " + used + ")").c_str());
             }
             else std::snprintf(ccs, sizeof ccs, "no CC");
-            std::snprintf(info, sizeof info, "pad %d, %.0f ms -> %s, %d pad%s ducked, %s", pad, st.total / sr * 1000.0, ccs, ducked, ducked == 1 ? "" : "s",
+            if (pad <= 0) std::snprintf(info, sizeof info, "Pad Off: the sidechain never starts");
+            else std::snprintf(info, sizeof info, "pad %d, %.0f ms -> %s, %d pad%s ducked, %s", pad, st.total / sr * 1000.0, ccs, ducked, ducked == 1 ? "" : "s",
                           fxn[std::min(std::max((int)std::lround(get(scIdx(g, scDuckFx))), 0), 5)]);
             drawCols(y, false, force);
         }
@@ -4039,17 +4269,16 @@ private:
         for (; fevR_ != w; ++fevR_)
         {
             const FollowEv& f = fev_[fevR_ % 256];
-            if (!f.playing) continue;   // stopped: every note is a pad, nothing to learn
-            char b[200];
-            std::snprintf(b, sizeof b, "%s pad %02d  block %u  offset %d  ppq %.4f  tickDist %.1f  onTick %d  flag %d  padsAt0 %d  -> %s",
-                          f.kind == 0 ? "note on " : f.kind == 1 ? "pressure" : "note off", f.pad + 1, f.blk, f.off, f.ppq, f.tickDist / 10.0,
+            char b[200];   // 0.54: stopped too (the selection was said to be capricious)
+            std::snprintf(b, sizeof b, "%s%s pad %02d  block %u  offset %d  ppq %.4f  tickDist %.1f  onTick %d  flag %d  padsAt0 %d  -> %s",
+                          f.playing ? "" : "[stopped] ", f.kind == 0 ? "note on " : f.kind == 1 ? "pressure" : "note off", f.pad + 1, f.blk, f.off, f.ppq, f.tickDist / 10.0,
                           f.onTick, f.live, f.atZero, f.why < 9 ? kWhyNames[f.why] : "?");
             followLine(b);
         }
         if (followDirty_ && now >= followWriteAt_)
         {
             followWriteAt_ = now + std::chrono::seconds(2); followDirty_ = false;
-            std::string t = "MPCtakt 0.53.2 follow diagnostic (only while playing). Follow " + std::to_string((int)std::lround(get(kFollow)))
+            std::string t = "MPCtakt 0.54 follow diagnostic. Follow " + std::to_string((int)std::lround(get(kFollow)))
                             + " (0 Always, 1 Stopped, 2 Locked, 3 Pads), Pad Rule " + std::to_string((int)std::lround(get(kPadRule))) + " (0 Fast, 1 Safe)\n";
             for (const auto& l : followLines_) t += l + "\n";
 #ifndef MPCTAKT_NO_ENTRY
@@ -4106,7 +4335,8 @@ private:
             }
             else if (!playing) why = kWhyStopped;
             const int bits = why ? (kLiveBit | (why << 12)) : 0;
-            if (k >= 0 && k < kInst) followLog(0, k, e.sampleOffset, why, onTick, live, padsAtZero);   // 0.53.2 diagnostic
+            // 0.53.2 diagnostic; 0.54: not the sequencer's notes inside a block (they filled the log: no pad hit by hand was left)
+            if (k >= 0 && k < kInst && (zero || why || !playing)) followLog(0, k, e.sampleOffset, why, onTick, live, padsAtZero);
             if (k >= 0 && k < kInst && bits && get(kPadLoad) >= 0.5f && padLoadArmed_.exchange(false))
             {   // Pad Load (0.21): this hit loads the selected file into the pad (silent); the next hits play it
                 padLoadHit_.store(k, std::memory_order_release); pendingPad_.store(k | bits, std::memory_order_release);
@@ -4413,6 +4643,12 @@ private:
                 }
             }
             meterVal_[k].store(std::max(blockPk, meterVal_[k].load(std::memory_order_relaxed) * meterFall), std::memory_order_relaxed);
+            if (k == ci && specOn_.load(std::memory_order_relaxed))   // 0.54: Cur Pad after its filter and EQ, for the spectrum
+            {
+                const uint32_t w = specW_.load(std::memory_order_relaxed);
+                for (int i = 0; i < n; ++i) specRing_[(w + (uint32_t)i) & (kSpecRing - 1)] = 0.5f * (sl[i] + srr[i]);
+                specW_.store(w + (uint32_t)n, std::memory_order_release);
+            }
             pitchMod_[k] = std::exp2(mods[ldPitch]);   // +-1 octave at full depth, for the next block's voices
             if (k == fxPad) for (int q = 0; q < 4; ++q) fxMods_[q] = mods[ldDlyTime + q];
             if (k == ci) publishLive(k, cut, mods);
@@ -4428,8 +4664,8 @@ private:
         for (int g = 0; g < 2; ++g)
         {
             const tk::ScSettings st = scSettings(g, sr);
-            const int pad = std::min(std::max((int)std::lround(get(scIdx(g, scPad))) - 1, 0), kInst - 1);
-            const bool cc = get(scIdx(g, scCcOn)) >= 0.5f;
+            const int pad = std::min((int)std::lround(get(scIdx(g, scPad))) - 1, kInst - 1);   // 0.54: -1 = Off (never starts)
+            const bool cc = scCcActive(g);
             const int ch = std::min(std::max((int)std::lround(get(scIdx(g, scOutCh))) - 1, 0), 15);
             const int num = std::min(std::max((int)std::lround(get(scIdx(g, scOutCc))), 0), 119);
             const float mn = get(scIdx(g, scMin)), mx = get(scIdx(g, scMax));
@@ -4529,11 +4765,16 @@ private:
         }
         if (sendFed_) { for (int e = 0; e < 3; ++e) { std::memset(sendL_[e], 0, sizeof(float) * (size_t)n); std::memset(sendR_[e], 0, sizeof(float) * (size_t)n); } sendFed_ = false; }
     }
+    // 0.54: CC Out On, with a channel and a CC number (Out Ch / Out CC can be Off)
+    bool scCcActive(int g) const
+    {
+        return get(scIdx(g, scCcOn)) >= 0.5f && (int)std::lround(get(scIdx(g, scOutCh))) >= 1 && (int)std::lround(get(scIdx(g, scOutCc))) >= 0;
+    }
     // 0.39: what else uses CC num on channel ch (1-based): MIDI Learn, the CC table, the other sidechain ("" = free)
     std::string scCcUse(int g, int ch, int num) const
     {
         const int o = 1 - g;
-        if (get(scIdx(o, scCcOn)) >= 0.5f && (int)std::lround(get(scIdx(o, scOutCc))) == num && (int)std::lround(get(scIdx(o, scOutCh))) == ch)
+        if (scCcActive(o) && (int)std::lround(get(scIdx(o, scOutCc))) == num && (int)std::lround(get(scIdx(o, scOutCh))) == ch)
             return std::string("sidechain ") + (o == 0 ? "A" : "B");
         const int learnt = ccMap_[num & 127].load(std::memory_order_relaxed);
         if (learnt >= 0 && learnt < kNumParams) return "MIDI Learn: " + param(learnt).name;
@@ -5008,6 +5249,55 @@ private:
         simDirty_ = true;
         return changed;
     }
+    // 0.54: the library's type for a GEN type (-1: none)
+    static int clsOfGenType(int t)
+    {
+        using namespace tk::syn; namespace sm = tk::sim;
+        switch (t)
+        {
+            case stKick: return sm::cKick; case stSnare: return sm::cSnare; case stClap: return sm::cClap; case stHatC: return sm::cHat;
+            case stHatO: return sm::cOpenHat; case stRim: return sm::cRim; case stTom: return sm::cTom; case stPerc: return sm::cPerc;
+            case stBassShort: case stBassLong: return sm::cBass; case stChord: case stStab: return sm::cChord; case stPad: return sm::cPadSnd;
+            case stRiser: return sm::cRiser; case stFx: return sm::cFx; case stCrash: return sm::cCrash; case stRide: return sm::cRide;
+            case stRumble: return sm::cTexture; case st808: return sm::c808; case stShaker: return sm::cShaker; case stLead: return sm::cLead;
+            case stVocal: return sm::cVocal; case stBreak: return sm::cDrumLoop;
+            default: return -1;
+        }
+    }
+    // a sound of the library of GEN type t, not one of `used`: of that exact type if there is one, else of a near type
+    std::string randomOfType(int t, const std::vector<std::string>& used, uint32_t seed)
+    {
+        const int c = clsOfGenType(t);
+        if (c < 0) return std::string();
+        for (int loose = 0; loose < 2; ++loose)
+        {
+            std::vector<std::string> v = lib_.ofClass(c, loose != 0);
+            v.erase(std::remove_if(v.begin(), v.end(), [&](const std::string& p) { return std::find(used.begin(), used.end(), p) != used.end(); }), v.end());
+            if (!v.empty()) { std::mt19937 rng(seed ^ (uint32_t)nowMs()); return v[(size_t)(rng() % v.size())]; }
+        }
+        return std::string();
+    }
+    // 0.54: GEN > RANDOM: each pad that is not Keep gets a sound of its type (Gen NN) from the library, at random
+    int genRandom(std::chrono::steady_clock::time_point now, bool settings, int& none)
+    {
+        simUndoPush();
+        std::vector<std::string> used;
+        for (int i = 0; i < kInst; ++i) if (get(kGenKeep0 + i) >= 0.5f) used.push_back(padPath(i));
+        int changed = 0; none = 0;
+        for (int i = 0; i < kInst; ++i)
+        {
+            if (get(kGenKeep0 + i) >= 0.5f) continue;
+            const int t = (int)std::lround(get(kGen0 + i));
+            if (t <= tk::syn::stKeep) continue;
+            const std::string p = randomOfType(t, used, (uint32_t)i * 2654435761u + (uint32_t)changed);
+            if (p.empty()) { ++none; continue; }
+            if (settings) padDefaults(i);
+            if (simPut(i, p, now)) { used.push_back(p); ++changed; }
+        }
+        if (!changed) simUndo_.pop_back();
+        simDirty_ = true;
+        return changed;
+    }
     void simUndoPop(std::chrono::steady_clock::time_point now)
     {
         if (simUndo_.empty()) { simMsg("nothing to undo", now); return; }
@@ -5158,7 +5448,7 @@ private:
         const float b[2] = {get(kSimEnter), 0.0f};
         const int knob = (int)std::lround(get(kSimKnob));
         if (stateLoaded_.load(std::memory_order_acquire) || !simBaseline_)
-        { simBaseline_ = true; simEnter_ = b[0]; pushSync(psSimPrev, psSameKit); simKnobLast_ = knob; return; }
+        { simBaseline_ = true; simEnter_ = b[0]; pushSync(psSimPrev, psSameKit); pushSync(psGenRandom, psGenRandom); simKnobLast_ = knob; return; }
         // the library: every 1.5 s (generation, folders, counts)
         if (now - simPollAt_ > std::chrono::milliseconds(1500))
         {
@@ -5194,6 +5484,17 @@ private:
             const int n = simVary(now, settings);
             const std::string m = n > 0 ? "Similar: " + std::to_string(n) + " pads new" + (settings ? ", settings reset" : "")
                                 : "Similar: nothing near (is the library filled?)";
+            { std::lock_guard<std::mutex> l(kitMx_); genInfo_ = m; }
+            genSeq_ = (genSeq_ + 1) % 100000; set(kGenInfo, (float)genSeq_); notifyHostParameterChanged(kGenInfo);
+        }
+        if (took(psGenRandom))   // 0.54
+        {
+            const bool settings = get(kKitScope) >= 0.5f;
+            int none = 0;
+            const int n = genRandom(now, settings, none);
+            char m[160];
+            if (n > 0) std::snprintf(m, sizeof m, "Random: %d pads new%s%s", n, settings ? ", settings reset" : "", none ? (", " + std::to_string(none) + " types not in the library").c_str() : "");
+            else std::snprintf(m, sizeof m, "Random: nothing of these types in the library (is it filled?)");
             { std::lock_guard<std::mutex> l(kitMx_); genInfo_ = m; }
             genSeq_ = (genSeq_ + 1) % 100000; set(kGenInfo, (float)genSeq_); notifyHostParameterChanged(kGenInfo);
         }
@@ -5393,11 +5694,21 @@ private:
         char stamp[32]; { std::time_t t = std::time(nullptr); std::tm tmv; localtime_r(&t, &tmv); std::strftime(stamp, sizeof stamp, "%Y%m%d-%H%M%S", &tmv); }
         const std::string dir = samplesDir_ + "/Gen/" + tk::syn::styleName(style) + " " + stamp + "-" + std::to_string(genRun_ % 1000);   // 0.41: never the folder of an earlier run
         tk::makeDir(samplesDir_ + "/Gen"); tk::makeDir(dir);
-        int made = 0, failed = 0;
+        int made = 0, failed = 0, libMissing = 0;
         for (int k = 0; k < kInst; ++k)
         {
             const int type = (int)std::lround(get(kGen0 + k));
             if (!(only & (1u << k)) || (!forced && get(kGenKeep0 + k) >= 0.5f) || type <= tk::syn::stKeep || type >= tk::syn::kNumTypes) continue;
+            if (tk::syn::libraryOnly(type))   // 0.54: Vocal, Break Loop: a sound of the library, as RANDOM
+            {
+                std::vector<std::string> used;
+                for (int i = 0; i < kInst; ++i) if (i != k) used.push_back(padPath(i));
+                const std::string pth = randomOfType(type, used, seed + (uint32_t)k * 7919u);
+                if (pth.empty()) { ++libMissing; continue; }
+                if (scope == 2) padDefaults(k);
+                if (simPut(k, pth, std::chrono::steady_clock::now())) ++made; else ++failed;
+                continue;
+            }
             const tk::syn::Sound snd = tk::syn::render(type, style, seed + (uint32_t)k * 7919u, 44100.0, root, blockTempo_ > 20.0 ? blockTempo_ : 0.0);
             char fn[96]; std::snprintf(fn, sizeof fn, "%02d %s.wav", k + 1, snd.name.c_str());
             const std::string path = dir + "/" + fn;
@@ -5406,8 +5717,9 @@ private:
             if (idx <= 0) { ++failed; continue; }
             if (scope == 1) { setPlain(pidx(pSample, k), (float)idx); notifyHostParameterChanged(pidx(pSample, k)); ++made; continue; }
             if (scope == 2) padDefaults(k);
-            // the pad plays the whole sound, at the sound's level
-            const std::pair<int, float> set1[] = { {pidx(pSample, k), (float)idx}, {pidx(pLevel, k), snd.level}, {pidx(pPitch, k), 0.0f},
+            // the pad plays the whole sound; 0.54: at the pad's own level with Sample Only (a new sound changed it to the
+            // sound's suggested level, 0.55 to 0.85), at the sound's level with Sample + Settings
+            const std::pair<int, float> set1[] = { {pidx(pSample, k), (float)idx}, {pidx(pLevel, k), scope == 2 ? snd.level : get(pidx(pLevel, k))}, {pidx(pPitch, k), 0.0f},
                 {pidx(pStart, k), 0.0f}, {pidx(pEnd, k), 1.0f}, {pidx(pReverse, k), 0.0f}, {pidx(pMode, k), snd.gate ? 1.0f : 0.0f},
                 {pidx(pAttack, k), 0.0f}, {kSusTime0 + k, kSusInf}, {pidx(pSustain, k), 1.0f},
                 {xidx(xChoke, k), (type == tk::syn::stHatO || type == tk::syn::stHatC) ? 1.0f : get(xidx(xChoke, k))} };
@@ -5415,7 +5727,8 @@ private:
             ++made;
         }
         char b[160];
-        std::snprintf(b, sizeof b, "%s %s: %d new%s", tk::syn::styleName(style), tk::syn::keyName(root), made, failed ? ", errors" : "");
+        std::snprintf(b, sizeof b, "%s %s: %d new%s%s", tk::syn::styleName(style), tk::syn::keyName(root), made, failed ? ", errors" : "",
+                      libMissing ? ", Vocal / Break Loop: none in the library" : "");
         { std::lock_guard<std::mutex> l(kitMx_); genInfo_ = b; }
         genSeq_ = (genSeq_ + 1) % 100000; set(kGenInfo, (float)genSeq_); notifyHostParameterChanged(kGenInfo);
         return made;
@@ -5538,7 +5851,7 @@ private:
         for (int l = 0; l < kNumLfo; ++l)
         {
             const float key = get(kEFx + lfoSet(l, lfSync)) * 1000.0f + get(kEFx + lfoSet(l, lfMult)) + (float)ci * 1e5f + (float)blockTempo_ * 1e-3f;
-            if (key != speedKey_[l]) { speedKey_[l] = key; queueNotify(kEFx + lfoSet(l, lfSpeed)); queueNotify(fxIdx(lfoSet(l, lfSpeed), ci)); }
+            if (key != speedKey_[l]) { speedKey_[l] = key; queueNotify(kEFx + lfoSet(l, lfSpeed)); queueNotify(fxIdx(lfoSet(l, lfSpeed), ci)); if (l == (int)std::lround(get(kLfoSel))) queueNotify(kLv0); }
         }
         // rings: where the LFOs of Cur Pad move each value (0 = no LFO on it)
         int destOf[kNumLfo]; float valOf[kNumLfo];
@@ -6017,7 +6330,7 @@ private:
     // the button stayed on for more than 1.5 s (it is latching: an old skin, a Q-Link, automation), then it counts too.
     // The worker takes the presses with took(); a state load or the first pass only records the count.
     enum PushSlot { psKitLoad = 0, psKitSave, psLearn, psLearnClr, psUp, psOpen, psLoad, psFav, psClear, psRenKit, psRenBank, psTsGuess, psGenNew, psGenGo,
-                    psSimPrev, psSimNext, psSimLoad, psSimVary, psSimUndo, psSimRef, psSrcAdd, psSrcRemove, psSrcOn, psSrcScan, psSameKit, psKitSaveAs, kNumPush };
+                    psSimPrev, psSimNext, psSimLoad, psSimVary, psSimUndo, psSimRef, psSrcAdd, psSrcRemove, psSrcOn, psSrcScan, psSameKit, psKitSaveAs, psBpmHalf, psBpmDouble, psGenRandom, kNumPush };
     static int pushSlot(int index)
     {
         switch (index)
@@ -6030,6 +6343,7 @@ private:
             case kSimPrev: return psSimPrev; case kSimNext: return psSimNext; case kSimLoad: return psSimLoad; case kSimVary: return psSimVary;
             case kSimUndo: return psSimUndo; case kSimRef: return psSimRef; case kSrcAdd: return psSrcAdd; case kSrcRemove: return psSrcRemove;
             case kSrcOn: return psSrcOn; case kSrcScan: return psSrcScan; case kKitSame: return psSameKit; case kKitSaveAs: return psKitSaveAs;
+            case kBpmHalf: return psBpmHalf; case kBpmDouble: return psBpmDouble; case kGenRandom: return psGenRandom;
             default: return -1;
         }
     }

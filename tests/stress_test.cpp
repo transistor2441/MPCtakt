@@ -57,7 +57,7 @@ int main(int argc, char** argv)
 
     // the host's UI thread
     std::mt19937 rng(7);
-    const char* probes[] = {"probek", "probesi", "probew", "probeg", "probem", "probemu", "probee", "probec", "probed", "probef", "probeo", "probeq", "prober", "probes", "probesa", "probesb", "probestr"};
+    const char* probes[] = {"probek", "probesi", "probew", "probeg", "probem", "probemu", "probee", "probec", "probed", "probef", "probeo", "probeq", "prober", "probes", "probesa", "probesb", "probestr", "probelv", "probesv"};
     const int nProbes = (int)(sizeof probes / sizeof probes[0]);
     int probeIdx[32]; for (int i = 0; i < nProbes; ++i) probeIdx[i] = idx(probes[i]);
     const int nParams = p.numParams();

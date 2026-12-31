@@ -829,6 +829,22 @@ public:
         }
         return out;
     }
+    // 0.54: RANDOM: the analysed sounds of the active folders of a type (loose: its general and precise types too)
+    std::vector<std::string> ofClass(int cls, bool loose)
+    {
+        std::lock_guard<std::mutex> l(mx_);
+        std::vector<std::string> out;
+        if (entries_.empty()) return out;
+        std::vector<char> act(entries_.size(), 0);
+        activeLocked(act);
+        for (size_t k = 0; k < entries_.size(); ++k)
+        {
+            const Entry& e = entries_[k];
+            if (!act[k] || !e.f.ok) continue;
+            if (e.f.cls == cls || (loose && clsMatch(cls, e.f.cls))) out.push_back(e.path);
+        }
+        return out;
+    }
     std::string pathOf(int entry) const { std::lock_guard<std::mutex> l(mx_); return entry >= 0 && entry < (int)entries_.size() ? entries_[(size_t)entry].path : std::string(); }
     int clsOfFile(const std::string& path) const   // 0.50: the type of an indexed file (from its name or learnt), else -1
     {

@@ -552,3 +552,26 @@ inline Sound perc(int st, Rng& r, double sr, int root)
     s.name = nm[a];
     finish(s); s.level = 0.65f; return s;
 }
+
+// ---------------------------------------------------------------- shaker (0.54)
+// grains of high band-passed noise: a soft attack (the beads moving), a short decay, one to three grains
+inline Sound shaker(int st, Rng& r, double sr)
+{
+    (void)st;
+    const float atk = r.logr(0.006f, 0.03f), decay = r.logr(0.04f, 0.14f);
+    const int grains = 1 + r.pick(3);
+    const float gap = r.range(0.012f, 0.03f);
+    const int n = (int)(sr * (atk + decay * 5.0f + gap * grains + 0.02f));
+    Sound s = mono(n); s.r.assign((size_t)n, 0.0f);
+    Svf bl, br, hl, hr; const double f = r.logr(5000, 9500), q = r.range(0.7f, 1.8f);
+    bl.set(f, q, sr); br.set(f * 1.04, q, sr); hl.set(3000, 0.7, sr); hr.set(3100, 0.7, sr);
+    for (int i = 0; i < n; ++i)
+    {
+        const double t = i / sr;
+        float e = 0.0f;
+        for (int g = 0; g < grains; ++g) { const double tg = t - g * gap; if (tg >= 0) e += (g ? 0.5f : 1.0f) * att(tg, atk) * dec(tg - atk, decay, 1.3); }
+        s.l[(size_t)i] = hl.hp(bl.bp(r.noise())) * e; s.r[(size_t)i] = hr.hp(br.bp(r.noise())) * e;
+    }
+    finish(s, -3.0f); s.level = 0.55f; s.name = grains > 1 ? "Shaker Double" : "Shaker";
+    return s;
+}
