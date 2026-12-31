@@ -16,6 +16,7 @@ Efforts : **S** = 1 version, **M** = 2 à 3, **L** = 4 à 6, **XL** = plus de 6.
 | 0.32 | MIXER ; Drive Pre / Post ; courbes réelles du filtre et de l'EQ ; kits dans le navigateur ; renommage des kits et des banques |
 | 0.33 | SRR / BR ; 5 caractères de drive ; delay, reverb et chorus en envoi ; time-stretch (onglet STRETCH) ; boutons avec texte ; MIXER revu |
 | 0.34 | Envois vers les returns de la MPC (par bus) ; sorties des effets sur bus ; delay / chorus vers la reverb ; pages DELAY, REVERB, CHORUS avec images ; durée en mesures sur STRETCH |
+| 0.55 | Q-Links : banques dans l'ordre des lignes ; MASTER FX (Delay, Reverb, Chorus avec sélecteur), SIDECHAIN dans MIX ; Rev Sync (axe en mesures) ; Level et Gain sur FILTER et EQ ; SIMILAR : Sim Type, référence après RANDOM ; STRETCH BPM /2, BPM *2 |
 | 0.54 | Pages LFO et SIDECHAIN uniques (sélecteur), 5 pages au plus par touche ; spectre sur FILTER et EQ ; faders du MIXER à la molette ; Off sur SC Pad / Out Ch / Out CC ; STRETCH /2 x2 + Pitch ; GEN : 808, Shaker, Lead, Vocal, Break Loop, RANDOM ; niveau gardé (Sample Only) |
 | 0.53.5 | Tête de lecture du sidechain avec les notes du séquenceur ; ordre des rotatifs de DUCK ; réglages SC entiers par cran |
 | 0.53.4 | Correctif : la MPC se figeait au changement de kit pendant la lecture (rafale de 1300 messages Automate) ; boîte noire (0.53.3) |

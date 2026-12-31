@@ -85,7 +85,7 @@ struct FdnReverb
     {
         sr = rate;
         for (auto& d : line) d.init((int)(sr * 0.25));
-        pre.init((int)(sr * 0.25));
+        pre.init((int)(sr * 1.05));   // 0.55: up to a quarter note at 60 BPM (Rev Sync)
         static const double dl[4] = {0.0047, 0.0036, 0.0127, 0.0093};   // Dattorro's input diffusers
         for (int k = 0; k < 4; ++k) { diffLen[k] = (int)(dl[k] * sr); diff[k].init(diffLen[k] + 4); }
         static const double sl[kSpr] = {0.00071, 0.00093, 0.00113, 0.00137, 0.00161, 0.00191, 0.00223, 0.00257};
@@ -106,6 +106,13 @@ struct FdnReverb
             case tSpring: return 0.5 * std::pow(8.0, size);
             default: return 0.3 * std::pow(40.0, size);
         }
+    }
+    // 0.55: the Size that gives this decay (the inverse of rt60Of), 0..1
+    static double sizeOfRt60(int type, double rt)
+    {
+        double base, mult;
+        switch (type) { case tRoom: base = 0.2; mult = 15.0; break; case tPlate: base = 0.4; mult = 20.0; break; case tSpring: base = 0.5; mult = 8.0; break; default: base = 0.3; mult = 40.0; }
+        return std::min(1.0, std::max(0.0, std::log(std::max(rt, 1e-3) / base) / std::log(mult)));
     }
     void process(const float* inL, const float* inR, float* outL, float* outR, int n, float size, float preMs, float dampHz,
                  float hp, float lp, float level, int type = tHall)

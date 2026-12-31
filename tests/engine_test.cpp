@@ -46,7 +46,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 3231, "3231 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 3248, "3248 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -67,6 +67,32 @@ int main()
               "0.54: SIDECHAIN page with B chosen: Pad sets SCB Pad (%d), SCA Pad stays (%d)", (int)std::lround(v.p.get(v.idx("scbpad"))), (int)std::lround(v.p.get(v.idx("scapad"))));
         std::string txt, t2, t3; v.p.formatValue(v.idx("scapad"), 0.0f, txt); v.p.formatValue(v.idx("scacc"), -1.0f, t2); v.p.formatValue(v.idx("scvch"), 0.0f, t3);
         CHECK(txt == "Off" && t2 == "Off" && t3 == "Off", "0.54: SC Pad 0, Out CC -1, Out Ch 0 (view) read Off ('%s', '%s', '%s')", txt.c_str(), t2.c_str(), t3.c_str());
+    }
+    {   // 0.55: MASTER FX: the slots show and edit the chosen effect; Rev Sync: note values, a ruler in bars
+        Rig m; settle();
+        m.setP("mfxsel", 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        const int rs = m.idx("revsize"), mv = m.idx("mv_a");
+        m.p.setNormalised(mv, 0.25f); std::this_thread::sleep_for(std::chrono::milliseconds(400));
+        const float size = m.p.get(rs);
+        std::string txt; m.p.formatValue(mv, m.p.get(mv), txt);
+        m.setP("mfxsel", 2.0f); std::this_thread::sleep_for(std::chrono::milliseconds(400));
+        const float depthShown = m.p.getNormalised(mv), depthReal = m.p.getNormalised(m.idx("chodepth"));
+        CHECK(std::fabs(size - 25.0f) < 0.2f && txt.find('%') != std::string::npos && std::fabs(depthShown - depthReal) < 1e-4f && std::fabs(m.p.get(rs) - 25.0f) < 0.2f,
+              "0.55: MASTER FX: Reverb's first knob sets Rev Size (%.1f, '%s'); Chorus shows Cho Depth (%.3f = %.3f), Rev Size stays", size, txt.c_str(), depthShown, depthReal);
+        m.setP("revsync", 1.0f); m.setP("revpre", 100.0f); std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        std::string pre, dec; m.p.formatValue(m.idx("revpre"), 100.0f, pre); m.p.formatValue(rs, 100.0f, dec);
+        CHECK(pre == "1/16T" && dec == "8 bars", "0.55: Rev Sync: Pre 100 ms reads '%s', Size 100 %% reads '%s'", pre.c_str(), dec.c_str());
+        const double rt = tk::FdnReverb::rt60Of(1, tk::FdnReverb::sizeOfRt60(1, 2.0));
+        CHECK(std::fabs(rt - 2.0) < 1e-6, "0.55: the reverb's Size for a 2 s decay gives 2 s (%.4f)", rt);
+    }
+    {   // 0.55: SIMILAR's Type is Gen NN of Cur Pad
+        Rig st; settle();
+        st.setP("simptype", (float)tk::syn::stClap); std::this_thread::sleep_for(std::chrono::milliseconds(400));
+        const int g1 = (int)std::lround(st.p.get(st.idx("gen01")));
+        st.setP("gen01", (float)tk::syn::stRide); std::this_thread::sleep_for(std::chrono::milliseconds(400));
+        const int shown = (int)std::lround(st.p.get(st.idx("simptype")));
+        std::string a0; st.p.formatValue(st.idx("simptype"), 0.0f, a0);
+        CHECK(g1 == tk::syn::stClap && shown == tk::syn::stRide && a0 == "Auto", "0.55: SIMILAR Type sets Gen 01 (%d) and follows it (%d); Keep reads '%s'", g1, shown, a0.c_str());
     }
     {   // 0.54: SC Pad Off: the sidechain never starts
         Rig o; settle(); o.setP("scapad", 0.0f); o.run(1024, { noteOn(0, 127, 0) });
@@ -1540,6 +1566,8 @@ int main()
             const std::string after = r.p.padPathForTest(0);
             const int cls = lib.clsOfFile(after);
             CHECK(after != before && (cls == tk::sim::cSnare || tk::sim::clsMatch(tk::sim::cSnare, cls)), "0.54: RANDOM: pad 1 (Snare) got a snare of the library (%s, type %d)", after.c_str(), cls);
+            r.p.simRefreshForTest(0);
+            CHECK(r.p.simRefForTest(0) == after, "0.55: after RANDOM, SIMILAR starts from the new sound (ref %s)", r.p.simRefForTest(0).c_str());
             for (int k = 0; k < 16; ++k) r.setP((std::string("genk") + (k < 9 ? "0" : "") + std::to_string(k + 1)).c_str(), 0.0f);
         }
         {   // 0.53.4: a kit load tells the MPC nothing setting by setting (it froze the MPC while playing): one display update

@@ -484,83 +484,6 @@
       ]
     },
     {
-      "name": "SIDECHAIN",
-      "key": "FX",
-      "controls": [
-        {
-          "param": "SC Pad",
-          "widget": "knob"
-        },
-        {
-          "param": "SC Curve",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "SC Tension",
-          "widget": "knob"
-        },
-        {
-          "param": "SC Attack",
-          "widget": "knob"
-        },
-        {
-          "param": "SC Hold",
-          "widget": "knob"
-        },
-        {
-          "param": "SC Len Mode",
-          "widget": "switch"
-        },
-        {
-          "param": "SC Len Sync",
-          "widget": "knob",
-          "overlay": "menu",
-          "visibleWhen": {
-            "param": "SC Len Mode",
-            "choice": "Sync"
-          }
-        },
-        {
-          "param": "SC Depth",
-          "widget": "knob"
-        },
-        {
-          "param": "SC Vel Sens",
-          "widget": "knob"
-        },
-        {
-          "param": "SC Trig Mode",
-          "widget": "switch"
-        },
-        {
-          "param": "SC Duck FX",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "SC CC Out",
-          "widget": "switch"
-        },
-        {
-          "param": "SC Out Ch",
-          "widget": "knob"
-        },
-        {
-          "param": "SC Out CC",
-          "widget": "knob"
-        },
-        {
-          "param": "SC Min",
-          "widget": "knob"
-        },
-        {
-          "param": "SC Max",
-          "widget": "knob"
-        }
-      ]
-    },
-    {
       "name": "BROWSE",
       "key": "BROWSE",
       "controls": [
@@ -855,126 +778,55 @@
       ]
     },
     {
-      "name": "DELAY",
+      "name": "MASTER FX",
       "key": "MIX",
       "controls": [
         {
-          "param": "Dly Time",
+          "param": "FX Main",
           "widget": "knob"
         },
         {
-          "param": "Dly Fdbk",
+          "param": "FX Second",
           "widget": "knob"
         },
         {
-          "param": "Dly Ping",
+          "param": "FX Third",
+          "widget": "knob"
+        },
+        {
+          "param": "FX Level",
+          "widget": "knob"
+        },
+        {
+          "param": "FX HP",
+          "widget": "knob"
+        },
+        {
+          "param": "FX LP",
+          "widget": "knob"
+        },
+        {
+          "param": "FX To Rev",
+          "widget": "knob"
+        },
+        {
+          "param": "FX Type",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Ping Pong",
           "widget": "switch"
         },
         {
-          "param": "Dly Level",
-          "widget": "knob"
-        },
-        {
-          "param": "Dly HP",
-          "widget": "knob"
-        },
-        {
-          "param": "Dly LP",
-          "widget": "knob"
-        },
-        {
-          "param": "Dly Width",
-          "widget": "knob"
-        },
-        {
-          "param": "Dly>Rev",
-          "widget": "knob"
-        },
-        {
-          "param": "Dly Sync",
+          "param": "Tempo Sync",
           "widget": "switch"
         },
         {
-          "param": "Dly Out",
+          "param": "FX Out",
           "widget": "knob",
           "overlay": "menu"
         },
-        "empty",
-        {
-          "widget": "empty"
-        }
-      ]
-    },
-    {
-      "name": "REVERB",
-      "key": "MIX",
-      "controls": [
-        {
-          "param": "Rev Size",
-          "widget": "knob"
-        },
-        {
-          "param": "Rev Pre",
-          "widget": "knob"
-        },
-        {
-          "param": "Rev Damp",
-          "widget": "knob"
-        },
-        {
-          "param": "Rev Level",
-          "widget": "knob"
-        },
-        {
-          "param": "Rev HP",
-          "widget": "knob"
-        },
-        {
-          "param": "Rev LP",
-          "widget": "knob"
-        },
-        {
-          "param": "Rev Out",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Rev Type",
-          "widget": "knob",
-          "overlay": "menu"
-        }
-      ]
-    },
-    {
-      "name": "CHORUS",
-      "key": "MIX",
-      "controls": [
-        {
-          "param": "Cho Depth",
-          "widget": "knob"
-        },
-        {
-          "param": "Cho Speed",
-          "widget": "knob"
-        },
-        {
-          "param": "Cho Width",
-          "widget": "knob"
-        },
-        {
-          "param": "Cho Level",
-          "widget": "knob"
-        },
-        {
-          "param": "Cho>Rev",
-          "widget": "knob"
-        },
-        {
-          "param": "Cho Out",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        "empty",
         "empty"
       ]
     },
@@ -1045,6 +897,83 @@
         {
           "param": "Mute 04",
           "widget": "switch"
+        }
+      ]
+    },
+    {
+      "name": "SIDECHAIN",
+      "key": "MIX",
+      "controls": [
+        {
+          "param": "SC Pad",
+          "widget": "knob"
+        },
+        {
+          "param": "SC Curve",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "SC Tension",
+          "widget": "knob"
+        },
+        {
+          "param": "SC Attack",
+          "widget": "knob"
+        },
+        {
+          "param": "SC Hold",
+          "widget": "knob"
+        },
+        {
+          "param": "SC Len Mode",
+          "widget": "switch"
+        },
+        {
+          "param": "SC Len Sync",
+          "widget": "knob",
+          "overlay": "menu",
+          "visibleWhen": {
+            "param": "SC Len Mode",
+            "choice": "Sync"
+          }
+        },
+        {
+          "param": "SC Depth",
+          "widget": "knob"
+        },
+        {
+          "param": "SC Vel Sens",
+          "widget": "knob"
+        },
+        {
+          "param": "SC Trig Mode",
+          "widget": "switch"
+        },
+        {
+          "param": "SC Duck FX",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "SC CC Out",
+          "widget": "switch"
+        },
+        {
+          "param": "SC Out Ch",
+          "widget": "knob"
+        },
+        {
+          "param": "SC Out CC",
+          "widget": "knob"
+        },
+        {
+          "param": "SC Min",
+          "widget": "knob"
+        },
+        {
+          "param": "SC Max",
+          "widget": "knob"
         }
       ]
     },

@@ -384,7 +384,26 @@ constexpr int kBpmHalf = kScVHead + 1, kBpmDouble = kBpmHalf + 1;
 constexpr int kGenRandom = kBpmDouble + 1;
 constexpr int kSpecBands = 30, kSpecLevels = 16;
 constexpr int kSpec0 = kGenRandom + 1;                           // 30 displays: 0 = nothing, 1..16 = height
-constexpr int kNumParams = kSpec0 + kSpecBands;
+// 0.55: MASTER FX: DELAY, REVERB and CHORUS on one page (MFX Sel), as LFO: views of the chosen effect's settings.
+// Slots 0..6 are 0..1 views (the effect's own range, text and unit); 7..10 copy the definition they show.
+constexpr int kMfxSel = kSpec0 + kSpecBands;                    // Delay / Reverb / Chorus
+constexpr int kNumMv = 11;
+constexpr int kMv0 = kMfxSel + 1;
+constexpr int kMvProbe = kMv0 + kNumMv;
+constexpr int kMvRing0 = kMvProbe + 1;                          // 2: rings of slot 0 (Rev Size, Cho Depth) and slot 1 (Dly Fdbk)
+constexpr int kRevSync = kMvRing0 + 2;                          // 0.55: Free / Sync: pre-delay and decay as note values
+// 0.55: SIMILAR: the type of Cur Pad (= its Gen NN on GEN); Same Type searches that type (Keep = the sound's own)
+constexpr int kSimPadType = kRevSync + 1;
+constexpr int kNumParams = kSimPadType + 1;
+// 0.55: what slot i of MASTER FX shows for effect e (0 Delay, 1 Reverb, 2 Chorus); -1 = nothing
+inline int mvTarget(int i, int e)
+{
+    static const int t[kNumMv][3] = {
+        {kDlyMs, kRevSize, kChoDepth}, {kDlyFb, kRevPre, kChoSpeed}, {kDlyWidth, kRevDamp, kChoWidth}, {kDlyLevel, kRevLevel, kChoLevel},
+        {kDlyHp, kRevHp, -1}, {kDlyLp, kRevLp, -1}, {kDlyToRev, -1, kChoToRev}, {-1, kRevType, -1}, {kDlyPing, -1, -1},
+        {kDlySync, kRevSync, -1}, {kDlyOut, kRevOut, kChoOut} };
+    return i >= 0 && i < kNumMv && e >= 0 && e < 3 ? t[i][e] : -1;
+}
 // 0.54: what view i of the LFO page shows for LFO l (EDIT mirrors: the LFOs of Cur Pad)
 inline int lvTarget(int i, int l)
 {
@@ -408,7 +427,10 @@ const char* const kRingNames[kNumRings] = { "Pitch", "Level", "Pan", "Start", "S
     "Dly Send", "Rev Send", "Cho Send", "L1 Speed", "L2 Speed", "L3 Speed", "L1 Depth", "L2 Depth", "L3 Depth",
     "Dly Fdbk", "Rev Size", "Cho Depth" };
 const double kRulerSec[] = {0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0};   // spans of the time rulers (frames 2..9)
-constexpr int kNumRulers = 2 + (int)(sizeof(kRulerSec) / sizeof(kRulerSec[0]));
+// 0.55: rulers in bars.beats.ticks (frames 10..13): 1, 2, 4, 8 bars of 4/4
+const int kRulerBars[] = {1, 2, 4, 8};
+constexpr int kRulerBar0 = 2 + (int)(sizeof(kRulerSec) / sizeof(kRulerSec[0]));
+constexpr int kNumRulers = kRulerBar0 + 4;
 const double kDlyBeats[] = {0.125, 1.0 / 6.0, 0.25, 1.0 / 3.0, 0.375, 0.5, 2.0 / 3.0, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0};
 const char kNameChars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.";
 constexpr int kNumNameChars = (int)sizeof(kNameChars) - 1;
@@ -929,6 +951,25 @@ public:
                 addParam(mpc::boolParam("bpmdouble", "BPM x2", false));
                 addParam(mpc::boolParam("genrandom", "Gen Random", false));
                 for (int b = 0; b < kSpecBands; ++b) { char id[16], nm[16]; std::snprintf(id, sizeof id, "spec%02d", b); std::snprintf(nm, sizeof nm, "Spec %02d", b); shown(mpc::intParam(id, nm, 0, kSpecLevels, 0)); }
+                // 0.55: MASTER FX
+                addParam(mpc::choiceParam("mfxsel", "MFX Sel", {"Delay", "Reverb", "Chorus"}, 0));
+                {
+                    static const char* vn[kNumMv] = {"FX Main", "FX Second", "FX Third", "FX Level", "FX HP", "FX LP", "FX To Rev", "FX Type", "Ping Pong", "Tempo Sync", "FX Out"};
+                    static const char* vi[kNumMv] = {"mv_a", "mv_b", "mv_c", "mv_lvl", "mv_hp", "mv_lp", "mv_torev", "mv_type", "mv_ping", "mv_sync", "mv_out"};
+                    for (int i = 0; i < kNumMv; ++i)
+                    {
+                        if (i < 7) { mpc::Param q = mpc::floatParam(vi[i], vn[i], 0.0f, 1.0f, 0.5f, "", 3); addParam(q); continue; }
+                        mpc::Param q = param(i == 7 ? kRevType : i == 8 ? kDlyPing : i == 9 ? kDlySync : kDlyOut);
+                        q.id = vi[i]; q.name = vn[i]; addParam(q);
+                    }
+                }
+                shown(mpc::intParam("probemv", "Probe MV", 0, 1, 0));
+                shown(mpc::intParam("ringmva", "Ring FX Main", 0, kRingFrames - 1, 0));
+                shown(mpc::intParam("ringmvb", "Ring FX Second", 0, kRingFrames - 1, 0));
+                addParam(mpc::choiceParam("revsync", "Rev Sync", {"Free", "Sync"}, 0));
+                {   // 0.55: SIMILAR's Type: the choices of Gen NN
+                    mpc::Param q = param(kGen0); q.id = "simptype"; q.name = "Sim Type"; addParam(q);
+                }
             }
             for (bool& a : touchArmed_) a = true;
             for (auto& m : ccMap_) m.store(kNoParam);
@@ -942,7 +983,7 @@ public:
         }
         for (int i = 0; i < kInst; ++i) { for (int v = 0; v < kVoicesPerInst; ++v) voices_[i][v].env.setSampleRate(44100.0); }
         running_.store(true);
-        tk::bb::install(mpc::contentPath("blackbox.txt"), mpc::contentPath("blackbox-alive.txt"), "0.54");   // 0.53.3
+        tk::bb::install(mpc::contentPath("blackbox.txt"), mpc::contentPath("blackbox-alive.txt"), "0.55");   // 0.53.3
         tk::bb::event(tk::bb::thHost, "plugin created");
         worker_ = std::thread([this] { workerLoop(); });
     }
@@ -1121,6 +1162,28 @@ public:
             const int l = std::min(std::max((int)std::lround(get(kLfoSel)), 0), kNumLfo - 1);
             return formatValue(lvTarget(index - kLv0, l), plain, out);
         }
+        if (index >= kMv0 && index < kMv0 + kNumMv)   // 0.55: MASTER FX: the text of what the slot shows, with its unit
+        {
+            const int e = std::min(std::max((int)std::lround(get(kMfxSel)), 0), 2), t = mvTarget(index - kMv0, e);
+            if (t < 0) { out = " "; return true; }
+            const mpc::Param& tp = param(t);
+            const float v = index - kMv0 < 7 ? tp.toPlain(plain) : plain;
+            if (!formatValue(t, v, out)) { out = tp.display(v); if (!tp.unit.empty() && tp.kind == mpc::Param::Kind::Float) out += " " + tp.unit; }
+            return true;
+        }
+        if (index == kSimPadType)   // 0.55: Keep = no type of its own: the sound's (what the library says it is)
+        {
+            const int t = (int)std::lround(plain);
+            if (t > tk::syn::stKeep) { out = tk::syn::typeName(t); return true; }
+            out = "Auto"; return true;
+        }
+        if (index == kMvProbe)
+        {
+            const int e = std::min(std::max((int)std::lround(get(kMfxSel)), 0), 2);
+            page_.store(e == 0 ? pgDelay : e == 1 ? pgReverb : pgChorus, std::memory_order_release);
+            fxPageOpened_.store(true, std::memory_order_release); viewOpenedAt_.store(nowMs(), std::memory_order_release);
+            out = " "; return true;
+        }
         if (index == kLvLive) { out = liveLfoText(std::min(std::max((int)std::lround(get(kLfoSel)), 0), kNumLfo - 1)); return true; }
         if (index == kLvProbe || index == kScVProbe)
         {
@@ -1130,6 +1193,8 @@ public:
             viewOpenedAt_.store(nowMs(), std::memory_order_release);
             out = " "; return true;
         }
+        if (index == kRevPre && revSync()) { out = revPreName(revPreDivOf(plain)); return true; }    // 0.55
+        if (index == kRevSize && revSync()) { out = revDecName(revDecDivOf(plain)); return true; }
         if (index == kDlyMs && get(kDlySync) >= 0.5f)   // 0.41: Dly Time in Sync shows its note value
         {
             static const char* nm[13] = {"1/32", "1/16T", "1/16", "1/8T", "1/16D", "1/8", "1/4T", "1/8D", "1/4", "1/4D", "1/2", "1/2D", "1 bar"};
@@ -2574,7 +2639,7 @@ private:
     static const std::vector<int>& kitFxParams()
     {
         static const std::vector<int> v = { kDlyTime, kDlyFb, kDlyPing, kDlyWidth, kDlyHp, kDlyLp, kDlyLevel, kRevSize, kRevPre, kRevDamp, kRevHp,
-                                            kRevLp, kRevLevel, kChoDepth, kChoSpeed, kChoWidth, kChoLevel, kDlyToRev, kChoToRev, kDlySync, kDlyMs, kRevType };
+                                            kRevLp, kRevLevel, kChoDepth, kChoSpeed, kChoWidth, kChoLevel, kDlyToRev, kChoToRev, kDlySync, kDlyMs, kRevType, kRevSync };
         static const std::vector<int> all = [] { std::vector<int> a = v; for (int i = kSc0; i < kDuck0 + 16; ++i) a.push_back(i); return a; }();   // 0.38: sidechains and Duck
         return all;
     }
@@ -3356,10 +3421,11 @@ private:
     std::atomic<int64_t> viewOpenedAt_{0};
     int lvSelLast_ = -1, scSelLast_ = -1; int64_t viewOpenSeen_ = 0, viewNudge1_ = 0, viewNudge2_ = 0;
     float lvLast_[kNumLv] = {}, scvLast_[kNumScFields] = {};
+    int mvSelLast_ = -1, stPadLast_ = -1; float mvLast_[kNumMv] = {}, stLast_ = 0.0f;   // 0.55
     void syncViews(std::chrono::steady_clock::time_point now)
     {
         (void)now;
-        if (viewsReload_.exchange(false, std::memory_order_acq_rel)) { lvSelLast_ = -1; scSelLast_ = -1; }
+        if (viewsReload_.exchange(false, std::memory_order_acq_rel)) { lvSelLast_ = -1; scSelLast_ = -1; mvSelLast_ = -1; stPadLast_ = -1; }
         const int l = std::min(std::max((int)std::lround(get(kLfoSel)), 0), kNumLfo - 1);
         const int g = std::min(std::max((int)std::lround(get(kScSel)), 0), 1);
         bool force = false;
@@ -3371,6 +3437,26 @@ private:
             else if (t != last) { setNormalised(view, t); last = t; queueNotify(view); }   // changed elsewhere
         };
         const bool lvNew = l != lvSelLast_, scNew = g != scSelLast_;
+        {   // 0.55: MASTER FX (slots the chosen effect does not have are left alone) and SIMILAR's Type
+            const int e = std::min(std::max((int)std::lround(get(kMfxSel)), 0), 2);
+            const bool mvNew = e != mvSelLast_;
+            for (int i = 0; i < kNumMv; ++i) { const int t = mvTarget(i, e); if (t >= 0) mirror(kMv0 + i, t, mvLast_[i], mvNew); }
+            if (mvNew && mvSelLast_ >= 0)
+            {
+                const int pg = page_.load(std::memory_order_acquire);
+                if (pg == pgDelay || pg == pgReverb || pg == pgChorus)
+                { page_.store(e == 0 ? pgDelay : e == 1 ? pgReverb : pgChorus, std::memory_order_release); fxPageOpened_.store(true, std::memory_order_release); }
+                force = true;
+                for (int i = 0; i < kNumMv; ++i) queueNotify(kMv0 + i);   // the texts of the slots change with the effect
+            }
+            mvSelLast_ = e;
+            static const int ringOf[3][2] = { {-1, 27}, {28, -1}, {29, -1} };   // = kRingNames: Dly Fdbk 27, Rev Size 28, Cho Depth 29
+            for (int k = 0; k < 2; ++k) setDisplay(kMvRing0 + k, ringOf[e][k] >= 0 ? get(kRing0 + ringOf[e][k]) : 0.0f, force);
+            const int ci = std::min(std::max(curInst_.load(), 0), kInst - 1);
+            mirror(kSimPadType, kGen0 + ci, stLast_, ci != stPadLast_);
+            if (ci != stPadLast_) queueNotify(kSimPadType);
+            stPadLast_ = ci;
+        }
         for (int i = 0; i < kNumLv; ++i) mirror(kLv0 + i, lvTarget(i, l), lvLast_[i], lvNew);
         for (int f = 0; f < kNumScFields; ++f) mirror(kScV0 + f, scIdx(g, f), scvLast_[f], scNew);
         if (lvNew && lvSelLast_ >= 0)
@@ -3665,14 +3751,22 @@ private:
         }
         else if (pg == pgReverb)
         {   // level of the tail (dB, 0..-60) over a time ruler that holds the pre-delay and the decay
-            const double size = get(kRevSize) * 0.01, rt = tk::FdnReverb::rt60Of(std::min(std::max((int)std::lround(get(kRevType)), 0), 4), size), pre = get(kRevPre) * 0.001;
-            const double span = pickSpan(pre + rt * 1.05);
+            const double size = revSizeNow(), rt = tk::FdnReverb::rt60Of(std::min(std::max((int)std::lround(get(kRevType)), 0), 4), size), pre = revPreMsNow() * 0.001;
+            double span;
+            if (revSync())   // 0.55: a ruler in bars.beats.ticks: 1, 2, 4 or 8 bars
+            {
+                const double beat = 60.0 / std::max(20.0, bpm), need = (pre + rt * 1.05) / beat;
+                int k = 0; while (k < 3 && kRulerBars[k] * 4.0 < need) ++k;
+                span = kRulerBars[k] * 4.0 * beat; ruler = kRulerBar0 + k;
+            }
+            else span = pickSpan(pre + rt * 1.05);
             for (int c = 0; c < kXCols; ++c)
             {
                 const double t = (c + 0.5) / kXCols * span;
                 y[c] = t < pre ? 0.0 : 1.0 - (t - pre) / rt;   // -60 dB at RT60
             }
-            std::snprintf(info, sizeof info, "decay to -60 dB in %.2f s (%.1f beats at %.1f BPM)   pre-delay %.0f ms", rt, rt * bpm / 60.0, bpm, pre * 1000.0);
+            if (revSync()) std::snprintf(info, sizeof info, "Sync: decay %s (%.2f s at %.1f BPM)   pre-delay %s (%.0f ms)", revDecName(revDecDivOf(get(kRevSize))), rt, bpm, revPreName(revPreDivOf(get(kRevPre))), pre * 1000.0);
+            else std::snprintf(info, sizeof info, "decay to -60 dB in %.2f s (%.1f beats at %.1f BPM)   pre-delay %.0f ms", rt, rt * bpm / 60.0, bpm, pre * 1000.0);
             drawCols(y, true, force);
         }
         else
@@ -4760,7 +4854,7 @@ private:
         {
             dest(kRevOut, dl, dr);
             std::memset(fxTmpL_, 0, sizeof(float) * (size_t)n); std::memset(fxTmpR_, 0, sizeof(float) * (size_t)n);
-            rev_.process(sendL_[1], sendR_[1], fxTmpL_, fxTmpR_, n, std::min(1.0f, std::max(0.0f, get(kRevSize) * 0.01f + fxMods_[2])), get(kRevPre), get(kRevDamp), get(kRevHp), get(kRevLp), get(kRevLevel) * 0.01f, std::min(std::max((int)std::lround(get(kRevType)), 0), 4));
+            rev_.process(sendL_[1], sendR_[1], fxTmpL_, fxTmpR_, n, std::min(1.0f, std::max(0.0f, (float)revSizeNow() + fxMods_[2])), (float)revPreMsNow(), get(kRevDamp), get(kRevHp), get(kRevLp), get(kRevLevel) * 0.01f, std::min(std::max((int)std::lround(get(kRevType)), 0), 4));
             for (int i = 0; i < n; ++i) { const float dk = fxDuck(1, i); dl[i] += dk * fxTmpL_[i]; dr[i] += dk * fxTmpR_[i]; }
         }
         if (sendFed_) { for (int e = 0; e < 3; ++e) { std::memset(sendL_[e], 0, sizeof(float) * (size_t)n); std::memset(sendR_[e], 0, sizeof(float) * (size_t)n); } sendFed_ = false; }
@@ -4951,6 +5045,7 @@ private:
   public:
     int automateCountForTest() const { return automates_.load(); }
     float scPosForTest(int g) const { return scPosSec_[g].load(); }
+    std::string simRefForTest(int pad) const { return simPad_[pad].ref; }
     int displayUpdatesForTest() const { return displayUpdates_.load(); }
     void loadKitForTest(int bank, int prog) { std::lock_guard<std::mutex> l(stateMutex_); loadKit(bank, prog); }
     int hueForTest(int k) { return hueOf(k); }
@@ -5085,21 +5180,26 @@ private:
         std::string b = baseName(path); const size_t d = b.find_last_of('.'); if (d != std::string::npos && d > 0) b = b.substr(0, d);
         return b.size() > 34 ? b.substr(0, 33) + "~" : b;
     }
-    tk::sim::Options simOptions(int refCls)
+    tk::sim::Options simOptions(int refCls, int pad = -1)
     {
         tk::sim::Options o;
         for (int g = 0; g < 4; ++g) o.w[g] = std::max(0.0f, get(kSimW0 + g)) / 100.0f;
         o.w[4] = std::max(0.0f, get(kSimLen)) / 100.0f;
         if (o.w[0] + o.w[1] + o.w[2] + o.w[3] + o.w[4] <= 0.0f) o.w[0] = 1.0f;
         o.cls = get(kSimType) >= 0.5f ? refCls : -1;
+        if (o.cls >= 0 && pad >= 0)   // 0.55: the pad's type (Gen NN, SIMILAR's Type) when it has one, else the sound's own
+        {
+            const int c = clsOfGenType((int)std::lround(get(kGen0 + pad)));
+            if (c >= 0) o.cls = c;
+        }
         static const int pf[5] = {0, 1, 2, 3, 5};
         o.perFolder = pf[std::min(std::max((int)std::lround(get(kSimFolder)), 0), 4)];
         o.limit = simStep_;
         return o;
     }
-    uint64_t simKey()
+    uint64_t simKey(int pad)
     {
-        uint64_t k = simGen_;
+        uint64_t k = simGen_ * 31 + (uint64_t)std::lround(get(kGen0 + pad));   // 0.55: the pad's type
         for (int g = 0; g < 4; ++g) k = k * 131 + (uint64_t)std::lround(get(kSimW0 + g));
         k = k * 131 + (uint64_t)std::lround(get(kSimLen));
         k = k * 7 + (uint64_t)std::lround(get(kSimType)); k = k * 7 + (uint64_t)std::lround(get(kSimFolder));
@@ -5112,7 +5212,7 @@ private:
         const std::string cur = padPath(pad);
         if (cur.empty()) { if (!sp.ref.empty() || !sp.list.empty()) { sp = SimPad(); simDirty_ = true; } return; }
         if (cur != sp.ref && cur != sp.lastSet) { sp.ref = cur; sp.lastSet.clear(); sp.key = 0; sp.pos = -1; sp.limit = simStep_; }   // a new sound: the new reference
-        const uint64_t key = simKey();
+        const uint64_t key = simKey(pad);
         if (force || key != sp.key)
         {
             if (key != sp.key) sp.limit = simStep_;   // other options or library: from the top again
@@ -5124,7 +5224,7 @@ private:
                 if (sp.refOk)
                 {
                     sp.refCls = q.f.cls; sp.refSrc = q.f.src;
-                    tk::sim::Options o = simOptions(q.f.cls); o.limit = sp.limit;
+                    tk::sim::Options o = simOptions(q.f.cls, pad); o.limit = sp.limit;
                     const auto hits = lib_.search(q, o);
                     sp.more = (int)hits.size() >= sp.limit;
                     for (const auto& h : hits)
@@ -5292,7 +5392,9 @@ private:
             const std::string p = randomOfType(t, used, (uint32_t)i * 2654435761u + (uint32_t)changed);
             if (p.empty()) { ++none; continue; }
             if (settings) padDefaults(i);
-            if (simPut(i, p, now)) { used.push_back(p); ++changed; }
+            // 0.55: the sound RANDOM chose is the pad's new reference for SIMILAR (it stayed the one before: SIMILAR
+            // then went on from that old sound)
+            if (simPut(i, p, now)) { used.push_back(p); simPad_[i].lastSet.clear(); ++changed; }
         }
         if (!changed) simUndo_.pop_back();
         simDirty_ = true;
@@ -5706,7 +5808,7 @@ private:
                 const std::string pth = randomOfType(type, used, seed + (uint32_t)k * 7919u);
                 if (pth.empty()) { ++libMissing; continue; }
                 if (scope == 2) padDefaults(k);
-                if (simPut(k, pth, std::chrono::steady_clock::now())) ++made; else ++failed;
+                if (simPut(k, pth, std::chrono::steady_clock::now())) { simPad_[k].lastSet.clear(); ++made; } else ++failed;
                 continue;
             }
             const tk::syn::Sound snd = tk::syn::render(type, style, seed + (uint32_t)k * 7919u, 44100.0, root, blockTempo_ > 20.0 ? blockTempo_ : 0.0);
@@ -5803,7 +5905,9 @@ private:
         const bool fresh = liveInst_.load(std::memory_order_acquire) == ci;
         {   // 0.41: Dly Time's text follows Dly Sync
             const float dk = get(kDlySync);
-            if (dk != dlyKey_) { dlyKey_ = dk; queueNotify(kDlyMs); }
+            if (dk != dlyKey_) { dlyKey_ = dk; queueNotify(kDlyMs); queueNotify(kMv0); }
+            const float rk = get(kRevSync);   // 0.55: Rev Pre / Rev Size texts follow Rev Sync
+            if (rk != revKey_) { revKey_ = rk; queueNotify(kRevPre); queueNotify(kRevSize); queueNotify(kMv0); queueNotify(kMv0 + 1); }
         }
         // 0.44.1: in Sync, Speed (LFO 1-3, Cur Pad) and Dly Time move one note value per step: a value the knob left
         // goes on to the next note value in the direction it turned (the MPC turns them as continuous knobs)
@@ -5940,6 +6044,30 @@ private:
         }
     }
     // 0.35: the delay time in seconds: a note value at the tempo (Sync) or Dly Ms (Free)
+    // 0.55: Rev Sync: Rev Pre and Rev Size as note values (the knobs keep their ranges: 11 and 10 steps)
+    static constexpr int kRevPreDivs = 11, kRevDecDivs = 10;
+    static const char* revPreName(int i) { static const char* n[kRevPreDivs] = {"0", "1/128", "1/64", "1/32T", "1/32", "1/16T", "1/16", "1/8T", "1/8", "1/8D", "1/4"}; return n[std::min(std::max(i, 0), kRevPreDivs - 1)]; }
+    static double revPreQuarters(int i) { static const double q[kRevPreDivs] = {0, 1.0 / 32, 1.0 / 16, 1.0 / 12, 1.0 / 8, 1.0 / 6, 1.0 / 4, 1.0 / 3, 1.0 / 2, 3.0 / 4, 1.0}; return q[std::min(std::max(i, 0), kRevPreDivs - 1)]; }
+    static const char* revDecName(int i) { static const char* n[kRevDecDivs] = {"1/2 beat", "1 beat", "2 beats", "3 beats", "1 bar", "6 beats", "2 bars", "3 bars", "4 bars", "8 bars"}; return n[std::min(std::max(i, 0), kRevDecDivs - 1)]; }
+    static double revDecBeats(int i) { static const double b[kRevDecDivs] = {0.5, 1, 2, 3, 4, 6, 8, 12, 16, 32}; return b[std::min(std::max(i, 0), kRevDecDivs - 1)]; }
+    static int revPreDivOf(float ms) { return std::min(kRevPreDivs - 1, std::max(0, (int)std::lround(ms / 200.0f * (kRevPreDivs - 1)))); }
+    static int revDecDivOf(float pct) { return std::min(kRevDecDivs - 1, std::max(0, (int)std::lround(pct / 100.0f * (kRevDecDivs - 1)))); }
+    bool revSync() const { return get(kRevSync) >= 0.5f; }
+    float revKey_ = -1.0f;
+    double revBpm() const { return blockTempo_ > 20.0 ? blockTempo_ : 120.0; }
+    // what the reverb runs with: Size 0..1 and the pre-delay (ms)
+    double revSizeNow() const
+    {
+        if (!revSync()) return get(kRevSize) * 0.01;
+        const int type = std::min(std::max((int)std::lround(get(kRevType)), 0), 4);
+        return tk::FdnReverb::sizeOfRt60(type, revDecBeats(revDecDivOf(get(kRevSize))) * 60.0 / revBpm());
+    }
+    double revPreMsNow() const
+    {
+        if (!revSync()) return get(kRevPre);
+        return std::min(1000.0, revPreQuarters(revPreDivOf(get(kRevPre))) * 60000.0 / revBpm());
+    }
+
     double dlySeconds() const
     {
         if (get(kDlySync) < 0.5f) return std::min(2.0, std::max(0.001, (double)get(kDlyMs) * 0.001));

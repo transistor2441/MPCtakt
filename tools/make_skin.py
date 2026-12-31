@@ -924,7 +924,7 @@ def make_038_pngs(out):
 RING_NAMES = ["Pitch", "Level", "Pan", "Start", "Start Pos", "Cutoff", "Reso", "Drive", "EQ1 Gain", "EQ2 Gain", "EQ3 Gain",
               "EQ4 Gain", "EQ1 Freq", "EQ2 Freq", "EQ3 Freq", "EQ4 Freq", "SRR", "Bits", "Dly Send", "Rev Send", "Cho Send",
               "L1 Speed", "L2 Speed", "L3 Speed", "L1 Depth", "L2 Depth", "L3 Depth", "Dly Fdbk", "Rev Size", "Cho Depth",
-              "LFO Speed", "LFO Depth"]   # = kRingNames (0.54: + the LFO page's views)
+              "LFO Speed", "LFO Depth", "FX Main", "FX Second"]   # = kRingNames (0.54: + the LFO page's views; 0.55: MASTER FX)
 
 
 def add_rings(tui, tabs, prm, done):
@@ -983,25 +983,26 @@ def page_env(prm):
     return c
 
 
-# Q-Links (0.26): a page's knobs reach only that page's controls. Banks of four with nothing (pages with 8 or 4
-# controls) repeat the filled banks, so the Q-Link button never lands on an empty bank.
+# Q-Links (0.26; 0.55): a page's knobs reach only that page's controls. 0.55: the banks that have controls come first
+# (bank 1 = the page's first row of knobs, as its first Q-Link rectangle), the others stay empty. Until 0.54 the
+# controls kept the banks of their screen rows and the empty banks repeated the filled ones: a knob touched on WAVE (rows
+# 3 and 4 of the grid) lit bank 3 or 4, and bank 4 of FX showed the knobs of its first row.
 BANKS_ROWTOPDOWN = [[13, 14, 15, 16], [9, 10, 11, 12], [5, 6, 7, 8], [1, 2, 3, 4]]
 
 
 def fill_qlinks(path, tui, idx):
     q = load_pairs(path)
     for m in get(get(q, "Screen Mode Q-Links"), "map"):
+        if get(m, "Bank Direction") != "RowTopDown":
+            continue
         ql = get(m, "Q-Links")
         val = {k: v for k, v in ql}
         banks = [[val["Q-Link %d" % n] for n in bank] for bank in BANKS_ROWTOPDOWN]
         filled = [b for b in banks if any(v >= 0 for v in b)]
         if not filled or len(filled) == 4:
             continue
-        k = 0
         for bi, bank in enumerate(BANKS_ROWTOPDOWN):
-            if any(v >= 0 for v in banks[bi]):
-                continue
-            src = filled[k % len(filled)]; k += 1
+            src = filled[bi] if bi < len(filled) else [-1, -1, -1, -1]
             for n, v in zip(bank, src):
                 val["Q-Link %d" % n] = v
         for i, (key, _v) in enumerate(ql):
@@ -1121,7 +1122,7 @@ def post032(tui, tabs, prm, done):
                 x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, 1280), min(y1, 628)
                 rects.append("%d %d %d %d" % (x0, y0, x1 - x0, y1 - y0))
             set_(t, "qlinkBoundsData", rects)
-        if name not in ("WAVE", "AMP ENV", "STRETCH", "FILTER", "EQ", "LFO 1", "LFO 2", "LFO 3", "LFO", "MIXER", "DELAY", "REVERB", "CHORUS", "SC A", "SC B", "SIDECHAIN", "GEN", "MUTE", "KITS", "SIMILAR"):
+        if name not in ("WAVE", "AMP ENV", "STRETCH", "FILTER", "EQ", "LFO 1", "LFO 2", "LFO 3", "LFO", "MIXER", "DELAY", "REVERB", "CHORUS", "MASTER FX", "SC A", "SC B", "SIDECHAIN", "GEN", "MUTE", "KITS", "SIMILAR"):
             comps.append(P(label("probe o", "Value", prm("Probe O"), rect(1180, 2, 90, 30), 22.0, "00000000")))
         if name in ("KITS", "SIMILAR"):   # 0.47: their own probes (the pad banks C, E, G act on these pages)
             comps.append(P(label("probe k", "Value", prm("Probe K" if name == "KITS" else "Probe Si"), rect(1100, 210, 90, 30) if name == "KITS" else rect(1180, 2, 90, 30), 22.0, "00000000")))
@@ -1150,7 +1151,19 @@ def switch_png(out, name, top, big, w, h, lit):
     if top:
         ft = font(15, bold=False); tw = d.textlength(top, font=ft)
         d.text(((w - tw) / 2, 6), top, fill=(0xee, 0xee, 0xee, 0xff) if lit else (0xaa, 0xaa, 0xb0, 0xff), font=ft)
-    fb = font(24 if len(big) <= 9 else 19); tw = d.textlength(big, font=fb)
+    size = 24 if len(big) <= 9 else 19
+    fb = font(size); tw = d.textlength(big, font=fb)
+    if tw > w - 14 and " " in big and not top:   # 0.55: a narrow button: the words on two lines
+        lines = big.split(" ", 1)
+        size = 20
+        while size > 12 and max(d.textlength(x, font=font(size)) for x in lines) > w - 14:
+            size -= 1
+        fb = font(size); y = (h - 2 * (size + 2)) / 2
+        for x in lines:
+            d.text(((w - d.textlength(x, font=fb)) / 2, y), x, fill=(0xff, 0xff, 0xff, 0xff), font=fb); y += size + 4
+        im.save(os.path.join(out, name)); return
+    while tw > w - 14 and size > 12:   # 0.55: smaller rather than cut
+        size -= 1; fb = font(size); tw = d.textlength(big, font=fb)
     d.text(((w - tw) / 2, (26 if top else (h - 28) / 2)), big, fill=(0xff, 0xff, 0xff, 0xff), font=fb)
     im.save(os.path.join(out, name))
 
@@ -1220,17 +1233,18 @@ def post033(tui, tabs, prm, pinfo, done):
     return images
 
 
-FX_PICTURE = {"FILTER": 195, "DELAY": 155, "REVERB": 155, "CHORUS": 155, "FX": 155, "SC A": 155, "SC B": 155, "SIDECHAIN": 155}   # 0.34: knobs moved down under the picture
+FX_PICTURE = {"FILTER": 195, "DELAY": 155, "REVERB": 155, "CHORUS": 155, "FX": 155, "SC A": 155, "SC B": 155, "SIDECHAIN": 155, "MASTER FX": 155}   # 0.34: knobs moved down under the picture
 XH, XRY, XRH = 96, 134, 24                     # 0.35: effect picture height, its time ruler (top, height)
 XCOLS, XCW = 96, 9                              # 0.39: effect picture columns (12 per beat), width
 XW = XCOLS * XCW                                # 864
 RULER_SEC = [0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0]   # = kRulerSec in MPCtakt.cpp (frames 2..9)
+RULER_BARS = [1, 2, 4, 8]                                 # = kRulerBars (frames 10..13, 0.55)
 
 
 def make_xruler(out):
     """0.35: rulers under the DELAY / REVERB pictures: frame 0 empty, 1 = two bars (bar.beat), 2.. = time spans"""
     import math
-    n = 2 + len(RULER_SEC)
+    n = 2 + len(RULER_SEC) + len(RULER_BARS)
     im = Image.new("RGBA", (XW, XRH * n), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     ft = font(14, bold=False)
@@ -1251,6 +1265,18 @@ def make_xruler(out):
                     tick(y0, x, True, ("%d" % (b // 4 + 1)) if b % 4 == 0 else ("%d.%d" % (b // 4 + 1, b % 4 + 1)))
                 else:
                     tick(y0, x, False, "")
+        elif f >= 2 + len(RULER_SEC):   # 0.55: bars.beats.ticks (Rev Sync): 1, 2, 4, 8 bars of 4/4
+            bars = RULER_BARS[f - 2 - len(RULER_SEC)]
+            beats = bars * 4
+            sub = 4 if bars == 1 else 2 if bars == 2 else 1
+            for q in range(0, beats * sub + 1):
+                x = q / float(beats * sub) * (XW - 1)
+                if q % sub:
+                    tick(y0, x, False, "")
+                    continue
+                b = q // sub
+                lab_every = 1 if bars <= 2 else 4 if bars == 4 else 8
+                tick(y0, x, b % 4 == 0, ("%d.%d.000" % (b // 4 + 1, b % 4 + 1)) if b % lab_every == 0 else "")
         else:
             span = RULER_SEC[f - 2]
             step = {0.25: 0.05, 0.5: 0.1, 1.0: 0.2, 2.0: 0.25, 4.0: 0.5, 8.0: 1.0, 16.0: 2.0, 32.0: 4.0}[span]
@@ -1309,14 +1335,19 @@ def post034(tui, tabs, prm, done):
                     set_(get(e, "bounds"), "bounds", "%s %d %s %s" % (b[0], int(b[1]) + dy, b[2], b[3]))
             qb = [r.split() for r in get(t, "qlinkBoundsData")]
             set_(t, "qlinkBoundsData", ["%s %d %s %s" % (r[0], int(r[1]) + dy, r[2], r[3]) for r in qb])
-        if name in ("DELAY", "REVERB", "CHORUS", "SC A", "SC B", "SIDECHAIN"):
-            probe = {"DELAY": "Probe D", "REVERB": "Probe R", "CHORUS": "Probe C", "SC A": "Probe SA", "SC B": "Probe SB", "SIDECHAIN": "Probe SV"}[name]
+        if name in ("DELAY", "REVERB", "CHORUS", "MASTER FX", "SC A", "SC B", "SIDECHAIN"):
+            probe = {"DELAY": "Probe D", "REVERB": "Probe R", "CHORUS": "Probe C", "MASTER FX": "Probe MV", "SC A": "Probe SA", "SC B": "Probe SB", "SIDECHAIN": "Probe SV"}[name]
             add = [label("probe", "Value", prm(probe), rect(1180, 2, 90, 30), 22.0, "00000000"),
                    image("fx bg", "ff1a1a1c", rect(GCX, 38, XW, XH))]
             for k in range(XCOLS):   # 0.39: 96 columns of 9 px (12 per beat over 2 bars)
                 add.append(strip("x%02d" % k, "tk_gcol_x.png", GFRAMES, prm("XC%02d" % k), rect(GCX + k * XCW, 38, XCW, XH)))
-            add.append(strip("x ruler", "tk_xruler.png", 2 + len(RULER_SEC), prm("X Ruler"), rect(GCX, XRY, XW, XRH)))
+            add.append(strip("x ruler", "tk_xruler.png", 2 + len(RULER_SEC) + len(RULER_BARS), prm("X Ruler"), rect(GCX, XRY, XW, XRH)))
             add.append(label("fx info", "Value", prm("FX Info"), rect(GCX, 160, 1080 - GCX, 30), 22.0, "ffbdbdbd"))
+            if name == "MASTER FX":   # 0.55: one page, DELAY / REVERB / CHORUS chosen by MFX Sel
+                for i, t in enumerate(("dly", "rev", "cho")):
+                    add.append(entry("mfx sel %s" % t, "Button", {"version": 2, "onImage": "tk_sel_%s_on.png" % t, "offImage": "tk_sel_%s.png" % t,
+                                                                 "buttonId": i, "numButtonsInGroup": 3, "handleName": prm("MFX Sel"), "gestureBehaviour": "Instant"},
+                                     rect(SEL_X + i * (SEL_W + 8), 0, SEL_W, SEL_H)))
             if name in ("SC A", "SC B", "SIDECHAIN"):   # 0.39: play head over the curve, trigger lamp at the right
                 g = "V" if name == "SIDECHAIN" else name[-1]
                 if name == "SIDECHAIN":   # 0.54: one page, sidechain A or B chosen by SC Sel
@@ -1388,8 +1419,9 @@ def pre041(tui, tabs, prm, done, params=None):
             # beside it, where TS Loop was; TS Loop and TS Sync smaller, one above the other in the last column
             for e in comps:
                 nm = get(get(e, "componentData"), "name")
-                if nm == "TS Loop": set_(get(e, "bounds"), "bounds", rect(bx + 2 * 320, by, 278, 52))
-                if nm == "TS Sync": set_(get(e, "bounds"), "bounds", rect(bx + 2 * 320, by + 55, 278, 52))
+                # 0.55: as tall as the room allows (down to the next row of knobs, 497)
+                if nm == "TS Loop": set_(get(e, "bounds"), "bounds", rect(bx + 2 * 320, by, 278, 72))
+                if nm == "TS Sync": set_(get(e, "bounds"), "bounds", rect(bx + 2 * 320, by + 76, 278, 72))
             comps.append(knob_entry("BPM /2", "toggle", prm("BPM /2"), rect(bx + 320, by + 10, 136, 84)))
             comps.append(knob_entry("BPM x2", "toggle", prm("BPM x2"), rect(bx + 462, by + 10, 136, 84)))
             done.append("STRETCH /2 x2")
@@ -1418,7 +1450,7 @@ def pngs054(out):
             d.rectangle([3, top, 26, y0 + h - 1], fill=(0x2e, 0x6c, 0xb0, 0x70))
             d.rectangle([3, top, 26, top + 1], fill=(0x7f, 0xd4, 0xff, 0xc0))
         im.save(os.path.join(out, "tk_spec_%s.png" % tag))
-    for key, txt in (("l1", "LFO 1"), ("l2", "LFO 2"), ("l3", "LFO 3"), ("a", "SC A"), ("b", "SC B")):
+    for key, txt in (("l1", "LFO 1"), ("l2", "LFO 2"), ("l3", "LFO 3"), ("a", "SC A"), ("b", "SC B"), ("dly", "DELAY"), ("rev", "REVERB"), ("cho", "CHORUS")):
         for on in (False, True):
             im = Image.new("RGBA", (SEL_W, SEL_H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
             d.rounded_rectangle([1, 1, SEL_W - 2, SEL_H - 2], radius=7, fill=(0xd3, 0x11, 0x45, 0xff) if on else (0x2a, 0x2a, 0x2e, 0xff),
@@ -1566,7 +1598,7 @@ def sim_place():
     return {"Sim Prev": (SLX + 0 * (bw + bgap), 458, bw, bh), "Sim Next": (SLX + 1 * (bw + bgap), 458, bw, bh),
             "Sim Load": (SLX + 2 * (bw + bgap), 458, bw, bh), "Sim Ref": (SLX + 3 * (bw + bgap), 458, bw, bh),
             "Sim Undo": (SLX + 4 * (bw + bgap), 458, bw, bh), "Sim Vary": (SLX + 5 * (bw + bgap), 458, bw + 2, bh),
-            "Same Type": (SLX, 542, 230, 72), "Per Folder": (SLX + 244, 528, 180, 90), "Vary Amt": (SLX + 432, 528, 180, 90),
+            "Same Type": (SLX, 542, 100, 72), "Sim Type": (SLX + 104, 528, 136, 90), "Per Folder": (SLX + 244, 528, 180, 90), "Vary Amt": (SLX + 432, 528, 180, 90),
             "Analyse": (SLX + 620, 548, 176, 70),
             "Src Add": (SPX, 274, half - 4, 58), "Src Remove": (SPX + half + 4, 274, half - 4, 58),
             "Src On": (SPX, 338, half - 4, 58), "Src Scan": (SPX + half + 4, 338, half - 4, 58),
@@ -1583,9 +1615,10 @@ def pre044(tui, tabs, prm, done):
                   "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always",
                              "boundsType": "Absolute", "bounds": r}})
     reps = get(get(tui, "pageData"), "replacementStrings")
-    for name, values in (("Analyse", ["When Stopped", "Always"]),):
+    gen1 = next((get(e, "value") for e in reps if get(e, "key") == prm("Gen 01")), None)   # 0.55: Sim Type = the GEN types
+    for name, values in (("Analyse", ["When Stopped", "Always"]), ("Sim Type", ["Auto"] + list(gen1[1:]) if gen1 else None)):
         key = prm(name)
-        if not any(get(e, "key") == key for e in reps):
+        if values and not any(get(e, "key") == key for e in reps):
             reps.append(P({"key": key, "value": values}))
     for t in tabs:
         if get(t, "tabName") != "SIMILAR":
@@ -1595,6 +1628,7 @@ def pre044(tui, tabs, prm, done):
         comps.append(knob_entry("Src Remove", "toggle", prm("Src Remove"), rect(*place["Src Remove"])))
         comps.append(knob_entry("Src On", "toggle", prm("Src On"), rect(*place["Src On"])))
         comps.append(knob_entry("Analyse", "knobUniMenuS", prm("Analyse"), rect(*place["Analyse"])))
+        comps.append(knob_entry("Sim Type", "knobUniMenuS", prm("Sim Type"), rect(*place["Sim Type"])))   # 0.55
         comps.append(knob_entry("Src Scan", "toggle", prm("Src Scan"), rect(*place["Src Scan"])))   # 0.45: off the Q-Links (Length took its place)
         for e in comps:   # final sizes now: the push buttons' pictures are drawn from them
             nm = get(get(e, "componentData"), "name")
@@ -1828,6 +1862,71 @@ def write_desktop_gui(tui_path, out_path, done, scale=DESKTOP_SCALE, groups=None
         f.write(dump(g) + "\n")
     done.append("%s (desktop, %d groups, %d pages, %d x %d at %.2f)" % (os.path.basename(out_path), len(keys), len(tabs),
                                                                        W * scale, H * scale, scale))
+
+
+def post055(tui, tabs, prm, done):
+    """0.55: MASTER FX: each slot shows only for the effects that have it (MFX Sel), with the effect's own name on the
+    first three; FILTER / EQ: Level and Gain of Cur Pad at the right of the meter"""
+    defs = get(get(get(tui, "pageData"), "componentDefinitions"), "localComponentDefinitions")
+    have = {get(d, "key") for d in defs}
+    sel = prm("MFX Sel")
+    def show_for(e, i):
+        b = get(e, "bounds")
+        set_(b, "version", 2)
+        set_(b, "showWhenDataModelInvalid", "Hide")
+        b.append(("additionalInvalidatingHandles", ["IndexedEnabling/%d/3/%s" % (i, sel)]))
+        return e
+    def named(kind, text):   # a copy of a knob definition whose name label is a fixed text
+        key = "%s T %s" % (kind, text)
+        if key not in have:
+            d = copy.deepcopy(next(x for x in defs if get(x, "key") == kind))
+            set_(d, "key", key)
+            for c in get(get(d, "value"), "componentsData"):
+                cd = get(c, "componentData"); data = get(cd, "data")
+                if get(cd, "type") == "Label" and get(data, "type") == "Name":
+                    set_(data, "type", "Text"); data.append(("text", text))
+            defs.append(d); have.add(key)
+        return key
+    # per slot (view name): the name for each effect (None: the effect has no such setting; "": the view's own name)
+    slots = {"FX Main": ("Dly Time", "Rev Size", "Cho Depth"), "FX Second": ("Dly Fdbk", "Rev Pre", "Cho Speed"),
+             "FX Third": ("Dly Width", "Rev Damp", "Cho Width"), "FX Level": ("Dly Level", "Rev Level", "Cho Level"),
+             "FX HP": ("Dly HP", "Rev HP", None), "FX LP": ("Dly LP", "Rev LP", None), "FX To Rev": ("Dly>Rev", None, "Cho>Rev"),
+             "FX Type": (None, "Rev Type", None), "Ping Pong": ("", None, None), "Tempo Sync": ("", "", None),
+             "FX Out": ("Dly Out", "Rev Out", "Cho Out")}
+    for t in tabs:
+        if get(t, "tabName") != "MASTER FX":
+            continue
+        comps = get(get(t, "componentDefinition"), "componentsData")
+        out = []
+        for e in comps:
+            nm = get(get(e, "componentData"), "name")
+            if nm not in slots:
+                out.append(e); continue
+            names = slots[nm]
+            if all(n == "" for n in names):
+                out.append(e); continue
+            for i, n in enumerate(names):
+                if n is None:
+                    continue
+                c = show_for(copy.deepcopy(e), i)
+                cd = get(c, "componentData")
+                set_(cd, "name", "%s %d" % (nm, i))
+                if n:
+                    set_(cd, "type", named(get(cd, "type"), n))
+                out.append(c)
+        set_(get(t, "componentDefinition"), "componentsData", out)
+        done.append("MASTER FX slots")
+    for t in tabs:   # 0.55: Level and Gain beside the meter (they take the focus: the data wheel sets them)
+        name = get(t, "tabName")
+        if name not in ("FILTER", "EQ"):
+            continue
+        y0 = 26 if name == "FILTER" else 38
+        comps = get(get(t, "componentDefinition"), "componentsData")
+        comps.append(text_label("cur level t", "LEVEL", rect(1160, y0 - 4, 116, 24), 18.0, "ff9a9aa0"))
+        comps.append(tiny_knob("cur level", "knobTinyUni", prm("Level"), rect(1178, y0 + 18, 76, 78)))
+        comps.append(text_label("cur gain t", "GAIN", rect(1160, y0 + 98, 116, 24), 18.0, "ff9a9aa0"))
+        comps.append(tiny_knob("cur gain", "knobMixBi", prm("Gain"), rect(1178, y0 + 120, 76, 78)))
+        done.append("%s Level / Gain" % name)
 
 
 def post039(tui, tabs, prm, done):
@@ -2070,7 +2169,7 @@ def main():
                         w, h = int(b[2]), int(b[3])
                         img = "tk_btn_%s.png" % push[v].lower().replace(" ", "_").replace("/", "half")
                         imgp = img.replace(".png", "_on.png")
-                        txt = SIM_BTN.get(push[v], {"Gen Similar": "Similar", "Gen Random": "Random", "Save Kit As": "Save As", "BPM /2": "/2", "BPM x2": "x2"}.get(push[v], push[v]))
+                        txt = SIM_BTN.get(push[v], {"Gen Similar": "Similar", "Gen Random": "Random", "Save Kit As": "Save As", "BPM /2": "BPM /2", "BPM x2": "BPM *2"}.get(push[v], push[v]))
                         buttons[img] = (txt, min(w - 24, 190), min(h - 20, 58), False)
                         buttons[imgp] = (txt, min(w - 24, 190), min(h - 20, 58), True)
                         set_(cd, "type", "Button")
@@ -2102,7 +2201,7 @@ def main():
                              ("SC Pad", ["Off"] + [str(k) for k in range(1, 17)]), ("SC Out Ch", ["Off"] + [str(k) for k in range(1, 17)]),
                              ("SC Out CC", ["Off"] + [str(k) for k in range(0, 120)]),
                              ("SC Min", [str(k) for k in range(0, 128)]), ("SC Max", [str(k) for k in range(0, 128)]),
-                             ("LFO Sel", ["LFO 1", "LFO 2", "LFO 3"]), ("SC Sel", ["A", "B"])):
+                             ("LFO Sel", ["LFO 1", "LFO 2", "LFO 3"]), ("SC Sel", ["A", "B"]), ("MFX Sel", ["Delay", "Reverb", "Chorus"])):
             key = prm(name)
             if not any(get(e, "key") == key for e in reps):
                 reps.append(P({"key": key, "value": values}))
@@ -2114,6 +2213,7 @@ def main():
         post050(tui, tabs, prm, done)   # before post039: it makes the list overlay of EDIT's Color
         post039(tui, tabs, prm, done)
         post044(tui, tabs, prm, done)
+        post055(tui, tabs, prm, done)
         add_rings(tui, tabs, prm, done)
         with open(tui_path, "w", encoding="utf-8") as f:
             f.write(dump(tui) + "\n")

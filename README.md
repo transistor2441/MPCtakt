@@ -3,7 +3,7 @@
 16-pad drum sampler for the Akai MPC standalone (made on an MPC Live III), by transistor2441. VST2 built with the
 MPC Plugin Builder SDK 1.2.
 
-**Status: prototype 0.54** (December 2026). It plays and is tested on the MPC every version; see the history below
+**Status: prototype 0.55** (December 2026). It plays and is tested on the MPC every version; see the history below
 and `docs/WISHLIST.md` for what is waiting for a test on the machine.
 
 ## What it does
@@ -66,6 +66,20 @@ g++ -std=c++17 -O2 -Isrc tools/genkits.cpp -o genkits && ./genkits <Content fold
 - A soft clipper keeps the output below 0 dBFS; it is a safety net, not a limiter.
 
 # History
+
+## 0.55
+- **Q-Links**: a page's rows of knobs are banks 1, 2, 3... in order (until 0.54 they kept the banks of their screen
+  rows and the empty banks repeated the others: a knob touched on WAVE, AMP ENV, STRETCH, FILTER, BROWSE lit bank 3 or 4;
+  on FX, LFO and the effect pages the first row lit bank 3 and bank 4 showed the first row).
+- **MASTER FX** (MIX): DELAY, REVERB and CHORUS on one page (DELAY / REVERB / CHORUS at the top), as LFO: the knobs are
+  views of the chosen effect, each with its own name; the picture follows. **SIDECHAIN** moved to MIX.
+- **Rev Sync** (Tempo Sync with REVERB chosen): Rev Pre as a note value (0 .. 1/4), Rev Size as the decay's length
+  (1/2 beat .. 8 bars) at the tempo; the picture's ruler in bars.beats.ticks (1, 2, 4 or 8 bars).
+- **FILTER / EQ**: Level and Gain of Cur Pad at the right of the meter (touch, then the data wheel).
+- **SIMILAR**: Same Type narrower, **Sim Type** beside it = the pad's type (Gen NN on GEN): Same Type searches that
+  type (Auto = the type the library found for the sound). Fix: after RANDOM (or GENERATE of Vocal / Break Loop),
+  SIMILAR went on from the pad's previous sound; the new sound is now its reference.
+- **STRETCH**: BPM /2, BPM *2; TS Loop and TS Sync taller.
 
 ## 0.54
 - **Pages: 5 at most per key** (26 instead of 29). **LFO**: one page for LFO 1, 2 and 3 (LFO 1 / LFO 2 / LFO 3 at the
