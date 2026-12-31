@@ -6,3 +6,10 @@ Content/midiports.txt
 Content/follow-log.txt
 Content/blackbox.txt
 Content/blackbox-alive.txt
+# personal kits and samples stay out of the repository (only the demo kits and the 16 synthetic samples are published)
+Content/Kits/*
+!Content/Kits/Bank 000/
+Content/Kits/Bank 000/*
+!Content/Kits/Bank 000/00[123] Demo*.json
+Content/Samples/*
+Content/Gen/

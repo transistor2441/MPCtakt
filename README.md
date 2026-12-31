@@ -8,10 +8,10 @@ A 16-pad drum sampler plugin for standalone Akai MPCs, with per-pad effects, a s
 
 ![The EDIT page](docs/images/edit.png)
 
-> **In development, beta 0.55.1.** Tested on an **MPC Live III** only. It changes quickly: save your projects often, and keep a
+> **In development, beta 0.56.** Tested on an **MPC Live III** only. It changes quickly: save your projects often, and keep a
 > copy before you update.
 
-**[Download the latest version](https://github.com/transistor2441/MPCtakt/raw/main/download/mpctakt-0.55.1-mpc.zip)** ·
+**[Download the latest version](https://github.com/transistor2441/MPCtakt/raw/main/download/mpctakt-0.56-mpc.zip)** ·
 **[User manual](docs/MANUAL.md)** · [Changelog](CHANGELOG.md) · [Multi-output guide](docs/multiout.md)
 
 ## What it does
@@ -23,7 +23,9 @@ A 16-pad drum sampler plugin for standalone Akai MPCs, with per-pad effects, a s
 - **Sidechain A / B**: a pad ducks other pads and the effect returns, and can send its curve as a MIDI CC.
 - **GEN**: makes drum sounds and whole kits by synthesis, in 10 styles. No samples needed.
 - **SIMILAR**: finds sounds in your own library that are close to the one on a pad.
-- **Browser and kits**: preview, favourites, WAV / AIFF / FLAC / MP3 / OGG, MPC program (.xpm) import, 128 banks of kits.
+- **Browser and kits**: preview, favourites, WAV / AIFF / FLAC / MP3 / OGG, 128 banks of kits.
+- **Loads MPC kits** (drum programs, `.xpm`), but **only their first 16 sounds** (pads A01 to A16)
+  ([what is read](docs/MANUAL.md#mpc-kits)).
 - **Kit changes in your sequence**: automate the kit and the bank, or send Bank Select and Program Change, to move from
   one kit to another while the MPC plays ([how to](docs/MANUAL.md#changing-kits-from-the-sequence)).
 - **MIDI**: a CC table modelled on the Digitakt II (one channel per pad) and MIDI Learn.
@@ -40,7 +42,7 @@ A 16-pad drum sampler plugin for standalone Akai MPCs, with per-pad effects, a s
 
 You need **MPC OS 3.10.1** or later.
 
-1. Download [`mpctakt-0.55.1-mpc.zip`](https://github.com/transistor2441/MPCtakt/raw/main/download/mpctakt-0.55.1-mpc.zip)
+1. Download [`mpctakt-0.56-mpc.zip`](https://github.com/transistor2441/MPCtakt/raw/main/download/mpctakt-0.56-mpc.zip)
    and unzip it.
 2. Copy the two folders `transistor2441 - VST - MPCtakt` and `transistor2441 - VST - MPCtakt Out` into a folder named
    `VST2 Plugins` at the root of a drive the MPC uses (internal, SSD, SD card or USB).
@@ -74,7 +76,7 @@ model, the MPC OS version and what happened, even if everything works.
 | --- | --- |
 | PAD | EDIT, WAVE, AMP ENV, STRETCH |
 | FX | FILTER, EQ, FX, LFO |
-| BROWSE | BROWSE, KITS, GEN, SIMILAR |
+| BROWSE | KITS, GEN, SIMILAR, BROWSE |
 | MIX | MIXER, MASTER FX, MUTE, SIDECHAIN |
 | ROUTE | OUT, CHOKE, MONO, SAMPLE, DUCK |
 | SETUP | MIDI, MAIN, COLOR |
@@ -85,6 +87,7 @@ Press a key again to step through its pages. **Every control is described in the
 - **Selecting a pad with bank A during playback is not fully reliable.** The MPC does not tell a plugin whether a note comes
   from a pad or from the sequencer, so the pad shown can be wrong. The sound is not affected. Use bank C (it selects
   without playing) or the Cur Pad knob instead; see the [manual](docs/MANUAL.md#known-limits).
+- MPC kits (`.xpm`): only the first 16 sounds (pads A01 to A16) are loaded, one sample per pad.
 - 4 voices per pad (a 5th hit fades the oldest out in 2 ms); files longer than 60 s are truncated; samples are kept
   in RAM as 32-bit float.
 - The MPC's own list overlay stays empty for plugins: lists of up to 40 choices open our own list (knob overlay +
@@ -106,6 +109,8 @@ the file exists.
 Clone this repository into `plugins/MPCtakt` of the
 [MPC Plugin SDK](https://github.com/inmusic-software/mpc-plugin-builder-sdk) 1.2, then apply
 `docs/sdk-framework-patch-0.48.diff` to the SDK (without it, long texts are cut in the browser and SIMILAR).
+`make_skin.py` also needs the `"key"` page field of `gen_ui.py`: take `tools/gen_ui.py` and `schemas/ui.schema.json` from the
+[sdk-1.2-subtabs](https://github.com/transistor2441/mpc-plugin-builder-sdk/tree/sdk-1.2-subtabs) branch.
 
 ```
 python3 tools/build.py plugins/MPCtakt                  # MPC (arm32 + arm64) + native test build
@@ -114,7 +119,7 @@ python3 tools/build.py plugins/MPCtakt/out              # MPCtakt Out
 python3 tools/package.py plugins/MPCtakt                # zip for the MPC
 g++ -std=c++17 -O2 -c -I<sdk>/framework src/tk_decoders.cpp -o dec.o
 g++ -std=c++17 -O2 -pthread -DMPCTAKT_NO_ENTRY -I<sdk>/framework -I<sdk>/framework/dsp tests/engine_test.cpp dec.o -o engine_test -ldl
-MPC_PLUGIN_FOLDER=$PWD ./engine_test                    # offline engine tests (280)
+MPC_PLUGIN_FOLDER=$PWD ./engine_test                    # offline engine tests
 g++ -std=c++17 -O2 -pthread -DMPCTAKT_NO_ENTRY -I<sdk>/framework -I<sdk>/framework/dsp tests/bus_test.cpp dec.o -o bus_test -ldl
 MPC_PLUGIN_FOLDER=$PWD ./bus_test                       # multi-output tests (both processing orders)
 g++ -std=c++17 -O2 -Isrc tools/genkits.cpp -o genkits && ./genkits <Content folder> 5   # the generated kits

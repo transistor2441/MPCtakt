@@ -2,6 +2,15 @@
 
 Newest first. The oldest notes are at the end. Page and control names are those of the version described.
 
+## 0.56
+- **Zoom per pad**: zooming on WAVE, AMP ENV or STRETCH applies to Cur Pad only. Another pad opens on its whole sound; a pad
+  zoomed before is found again as it was left (until 0.55.1 the zoom stayed when the pad changed).
+- **ZOOM OFF**, top right on WAVE, AMP ENV and STRETCH: the whole sound of Cur Pad again.
+- **BROWSE** key: the pages are now KITS, GEN, SIMILAR, BROWSE.
+- Manual: MPC kits (`.xpm`) load, only their first 16 sounds; what is read and what is not.
+- Repository: the two MPC programs used by the tests have neutral names; personal kits and samples are ignored by git.
+- The parameter Zoom Off is new, at the end of the list: automation and projects made before are not shifted.
+
 ## 0.55.1
 - MASTER FX: no LFO rings on the first two knobs (with them, those knobs did not light their Q-Link bank nor gave the
   Q-Links their name); Out in row 2 (CHORUS: Cho>Rev and Cho Out side by side), Ping Pong / Tempo Sync / Rev Type in row 3.

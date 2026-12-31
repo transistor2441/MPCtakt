@@ -9,10 +9,10 @@ multiples.
 
 ![La page EDIT](docs/images/edit.png)
 
-> **En développement, bêta 0.55.1.** Testé sur une **MPC Live III** uniquement. Il évolue vite : sauvegarde souvent tes
+> **En développement, bêta 0.56.** Testé sur une **MPC Live III** uniquement. Il évolue vite : sauvegarde souvent tes
 > projets, et garde une copie avant de mettre à jour.
 
-**[Télécharger la dernière version](https://github.com/transistor2441/MPCtakt/raw/main/download/mpctakt-0.55.1-mpc.zip)** · **[Manuel d'utilisation](docs/MANUAL.fr.md)** ·
+**[Télécharger la dernière version](https://github.com/transistor2441/MPCtakt/raw/main/download/mpctakt-0.56-mpc.zip)** · **[Manuel d'utilisation](docs/MANUAL.fr.md)** ·
 [Historique](CHANGELOG.md) (en anglais)
 
 ## Ce qu'il fait
@@ -25,8 +25,9 @@ multiples.
 - **Sidechain A / B** : un pad fait baisser d'autres pads et les retours d'effets, et peut envoyer sa courbe en CC MIDI.
 - **GEN** : fabrique des sons de batterie et des kits entiers par synthèse, dans 10 styles, sans aucun sample.
 - **SIMILAR** : trouve dans ta bibliothèque des sons proches de celui d'un pad.
-- **Navigateur et kits** : préécoute, favoris, WAV / AIFF / FLAC / MP3 / OGG, import des programmes MPC (.xpm), 128 banques
-  de kits.
+- **Navigateur et kits** : préécoute, favoris, WAV / AIFF / FLAC / MP3 / OGG, 128 banques de kits.
+- **Charge les kits de la MPC** (programmes de batterie, `.xpm`), mais **uniquement leurs 16 premiers sons** (pads A01 à
+  A16) ([ce qui est repris](docs/MANUAL.fr.md#les-kits-de-la-mpc)).
 - **Changements de kit dans la séquence** : automatise le kit et la banque, ou envoie Bank Select et Program Change, pour
   passer d'un kit à l'autre pendant la lecture ([comment faire](docs/MANUAL.fr.md#changer-de-kit-depuis-la-séquence)).
 - **MIDI** : une table de CC inspirée du Digitakt II (un canal par pad) et le MIDI Learn.
@@ -43,7 +44,7 @@ multiples.
 
 Il faut **MPC OS 3.10.1** ou plus récent.
 
-1. Télécharge [`mpctakt-0.55.1-mpc.zip`](https://github.com/transistor2441/MPCtakt/raw/main/download/mpctakt-0.55.1-mpc.zip) et décompresse-le.
+1. Télécharge [`mpctakt-0.56-mpc.zip`](https://github.com/transistor2441/MPCtakt/raw/main/download/mpctakt-0.56-mpc.zip) et décompresse-le.
 2. Copie les deux dossiers `transistor2441 - VST - MPCtakt` et `transistor2441 - VST - MPCtakt Out` dans un dossier nommé
    `VST2 Plugins`, à la racine d'un disque de la MPC (interne, SSD, carte SD ou USB).
 3. Sur la MPC, dans **Preferences > Enhancements (Beta)**, active **Enable Enhancements** et **External Plugin Support**.
@@ -79,6 +80,7 @@ version de MPC OS et ce qui s'est passé, même si tout marche.
   un plugin si une note vient d'un pad ou du séquenceur : le pad affiché peut donc être faux. Le son n'est pas touché.
   Utilise plutôt la banque C (elle choisit sans jouer) ou le rotatif Cur Pad ; voir le
   [manuel](docs/MANUAL.fr.md#limites-connues).
+- Kits de la MPC (`.xpm`) : seuls les 16 premiers sons (pads A01 à A16) sont chargés, un sample par pad.
 - 4 voix par pad (une 5e frappe éteint la plus ancienne en 2 ms) ; les fichiers de plus de 60 s sont coupés ; les samples
   restent en mémoire.
 - La MPC ne transmet pas Shift aux plugins.

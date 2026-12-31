@@ -2,14 +2,14 @@
 
 [English](MANUAL.md) · **Français** · [Retour au README](../README.fr.md)
 
-Version 0.55.1. MPCtakt est **en développement** : les pages et les réglages peuvent encore changer. Testé sur une MPC
+Version 0.56. MPCtakt est **en développement** : les pages et les réglages peuvent encore changer. Testé sur une MPC
 Live III uniquement.
 
 - [Comment marchent les contrôles](#comment-marchent-les-contrôles)
 - [Les réglages faciles à confondre](#les-réglages-faciles-à-confondre)
 - [PAD : EDIT, WAVE, AMP ENV, STRETCH](#pad)
 - [FX : FILTER, EQ, FX, LFO](#fx)
-- [BROWSE : BROWSE, KITS, GEN, SIMILAR](#browse)
+- [BROWSE : KITS, GEN, SIMILAR, BROWSE](#browse)
 - [MIX : MIXER, MASTER FX, MUTE, SIDECHAIN](#mix)
 - [ROUTE : OUT, CHOKE, MONO, SAMPLE, DUCK](#route)
 - [SETUP : MIDI, MAIN, COLOR](#setup)
@@ -80,8 +80,13 @@ Le sample sur un axe de temps : en rouge la partie jouée, en ambre l'enveloppe 
 | **Bande au-dessus de l'image** | Pose le doigt sur le point à garder ; glisse à droite pour zoomer, à gauche pour dézoomer. |
 | **Bande à droite** | Glisse vers le haut pour agrandir la forme d'onde en hauteur. |
 | **Glisser sur l'image** | Déplace la vue. |
+| **ZOOM OFF** (en haut à droite) | Montre de nouveau tout le son, pour Cur Pad. Aussi sur AMP ENV et STRETCH. |
 | **Start Pos**, **End Pos** | Start et End dans la partie visible. |
 | **Pitch, Gain, Level, Mode, Reverse, Cur Pad** | Comme sur EDIT. |
+
+**Chaque pad a son propre zoom.** Changer de pad n'emporte pas le zoom : un autre pad s'ouvre sur tout son son, et un pad
+déjà zoomé se retrouve comme tu l'avais laissé. WAVE et STRETCH partagent la même vue ; AMP ENV a la sienne. ZOOM OFF
+remet les deux à zéro. Un projet garde seulement le zoom du pad affiché au moment de la sauvegarde.
 
 ### AMP ENV
 
@@ -95,6 +100,7 @@ Le sample sur un axe de temps : en rouge la partie jouée, en ambre l'enveloppe 
 | **A / D / R Curve** | -100 à +100 | 0 : ligne droite. Au-dessus : départ rapide. En dessous : départ lent. |
 | **Poignées A, D, S, R** (sous l'image) | | Glisse-les pour régler les durées. |
 | **Bandes à droite** | | Glisse vers le haut ou le bas : Sus Level et les trois courbes. |
+| **ZOOM OFF** (en haut à droite) | | Montre de nouveau tout le son (voir [WAVE](#wave)). |
 
 ### STRETCH
 
@@ -109,6 +115,7 @@ Fait suivre à une boucle le tempo de la MPC sans changer sa hauteur.
 | **TS Loop** | La partie jouée se répète jusqu'à l'arrêt du transport ou à la frappe suivante sur ce pad. |
 | **TS Sync** | Allumé (**Bar**) : une frappe rejoint la boucle là où elle serait si elle avait démarré sur une mesure. Éteint (**Free**) : elle part du début. |
 | **Grain** | 10 à 200 ms : petit pour les percussions, plus grand pour les sons tenus. |
+| **ZOOM OFF** (en haut à droite) | Montre de nouveau tout le son (voir [WAVE](#wave)). |
 | **Pitch**, **Cur Pad** | Comme sur EDIT. Pitch ne change plus la vitesse. |
 
 ## FX
@@ -168,24 +175,6 @@ autour d'un rotatif montre qu'un LFO le fait bouger.
 | **Offset** | Déplace le centre, -100 à +100 %. Avec Depth à 0, c'est un décalage fixe. |
 
 ## BROWSE
-
-### BROWSE
-
-| Réglage | Ce qu'il fait |
-|---|---|
-| **Liste** (à gauche) | Glisse pour défiler. Touche un dossier pour l'ouvrir, un fichier pour le choisir et l'entendre. |
-| **Emplacements** (à droite) | Dossier de samples, kits, favoris (`*`), dossiers récents (`>`) et disques. |
-| **Browse** | Une ligne par cran. Touche-le une fois et la molette le pilote ; pousse la molette pour ouvrir ou charger. |
-| **UP** | Dossier parent. |
-| **LOAD** | Met le fichier choisi sur Cur Pad. Un kit va dans l'emplacement actuel ; un programme `.xpm` est importé (pads A01 à A16). |
-| **PAD LOAD** | Allumé : choisis un fichier, puis frappe le pad qui doit le recevoir. Cette frappe charge au lieu de jouer. Reste allumé jusqu'à ce que tu l'éteignes. |
-| **CLEAR** | Enlève le sample de Cur Pad. |
-| **FAV** | Ajoute le dossier ouvert aux favoris, ou l'en retire (4 au plus). |
-| **AUTO PREV** | Joue un fichier quand tu le choisis. |
-| **Prev Level** | Volume de cette écoute. |
-
-Fichiers lus : WAV, AIFF, FLAC, MP3, OGG. **Dossier de dépôt :** les fichiers copiés dans `Content/Drop` sont chargés tout
-seuls, puis rangés dans `Content/Dropped`.
 
 ### KITS
 
@@ -267,6 +256,39 @@ ne contient pas au moins un dossier analysé.
 | **Per Folder** | Nombre maximum de sons d'un même dossier. |
 | **Timbre, Tone, Shape, Pitch Wt, Length** | Poids de chaque critère : couleur, brillance et bruit, enveloppe, hauteur, durée. |
 | **Sim Browse** | Fait défiler la liste. |
+
+### BROWSE
+
+| Réglage | Ce qu'il fait |
+|---|---|
+| **Liste** (à gauche) | Glisse pour défiler. Touche un dossier pour l'ouvrir, un fichier pour le choisir et l'entendre. |
+| **Emplacements** (à droite) | Dossier de samples, kits, favoris (`*`), dossiers récents (`>`) et disques. |
+| **Browse** | Une ligne par cran. Touche-le une fois et la molette le pilote ; pousse la molette pour ouvrir ou charger. |
+| **UP** | Dossier parent. |
+| **LOAD** | Met le fichier choisi sur Cur Pad. Un kit va dans l'emplacement actuel ; un kit de la MPC (`.xpm`) donne ses 16 premiers sons (voir [Les kits de la MPC](#les-kits-de-la-mpc)). |
+| **PAD LOAD** | Allumé : choisis un fichier, puis frappe le pad qui doit le recevoir. Cette frappe charge au lieu de jouer. Reste allumé jusqu'à ce que tu l'éteignes. |
+| **CLEAR** | Enlève le sample de Cur Pad. |
+| **FAV** | Ajoute le dossier ouvert aux favoris, ou l'en retire (4 au plus). |
+| **AUTO PREV** | Joue un fichier quand tu le choisis. |
+| **Prev Level** | Volume de cette écoute. |
+
+Fichiers lus : WAV, AIFF, FLAC, MP3, OGG. **Dossier de dépôt :** les fichiers copiés dans `Content/Drop` sont chargés tout
+seuls, puis rangés dans `Content/Dropped`.
+
+#### Les kits de la MPC
+
+MPCtakt charge les kits de la MPC (programmes de batterie, `.xpm`), mais **uniquement leurs 16 premiers sons** : les pads A01
+à A16. Les banques B à H sont ignorées. Choisis le `.xpm` sur la page BROWSE et appuie sur LOAD : il remplace les 16 pads.
+Utilise ensuite SAVE AS (KITS) pour le garder comme kit MPCtakt.
+
+| Repris du kit de la MPC | Pas repris |
+|---|---|
+| Sample (la première couche de chaque pad seulement), accordage, volume (va dans Gain), panoramique, début et fin, lecture inversée, One Shot ou Gate, mono, groupe de mute (devient Choke) | Les pads B01 et suivants, les autres couches, les enveloppes, les filtres, les LFO, les effets |
+
+- Les samples doivent être à côté du `.xpm` ou dans son dossier `_[ProgramData]`, comme la MPC les enregistre. **Kit State**
+  affiche *Missing smp* s'il en manque un.
+- Les kits plus anciens (format MPC 2) donnent moins de réglages : sample, accordage, panoramique, One Shot ou Gate, groupe de
+  mute.
 
 ## MIX
 
@@ -429,6 +451,8 @@ Mets le mute de la piste en mode **Audio** : elle ne reçoit pas de MIDI, donc u
   sélectionné, ou une note de la séquence peut changer le pad affiché. Le son n'est pas touché. **Solutions fiables :** la
   banque C, qui choisit un pad sans le jouer ; le rotatif Cur Pad ; ou Follow sur *Stopped* ou *Locked*. Transport arrêté,
   la banque A sélectionne normalement.
+- Kits de la MPC (`.xpm`) : seuls les 16 premiers sons sont chargés, une couche par pad (voir
+  [Les kits de la MPC](#les-kits-de-la-mpc)).
 - Un seul MPCtakt par projet.
 - 4 voix par pad ; les fichiers de plus de 60 s sont coupés.
 - La MPC garde Shift pour elle, et un plugin ne peut pas allumer ses pads.

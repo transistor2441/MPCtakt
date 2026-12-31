@@ -394,7 +394,9 @@ constexpr int kMvRing0 = kMvProbe + 1;                          // 2: rings of s
 constexpr int kRevSync = kMvRing0 + 2;                          // 0.55: Free / Sync: pre-delay and decay as note values
 // 0.55: SIMILAR: the type of Cur Pad (= its Gen NN on GEN); Same Type searches that type (Keep = the sound's own)
 constexpr int kSimPadType = kRevSync + 1;
-constexpr int kNumParams = kSimPadType + 1;
+// 0.56: ZOOM OFF (push): WAVE, AMP ENV and STRETCH
+constexpr int kZoomOff = kSimPadType + 1;
+constexpr int kNumParams = kZoomOff + 1;
 // 0.55: what slot i of MASTER FX shows for effect e (0 Delay, 1 Reverb, 2 Chorus); -1 = nothing
 inline int mvTarget(int i, int e)
 {
@@ -970,6 +972,7 @@ public:
                 {   // 0.55: SIMILAR's Type: the choices of Gen NN
                     mpc::Param q = param(kGen0); q.id = "simptype"; q.name = "Sim Type"; addParam(q);
                 }
+                addParam(mpc::boolParam("zoomoff", "Zoom Off", false));   // 0.56
             }
             for (bool& a : touchArmed_) a = true;
             for (auto& m : ccMap_) m.store(kNoParam);
@@ -983,7 +986,7 @@ public:
         }
         for (int i = 0; i < kInst; ++i) { for (int v = 0; v < kVoicesPerInst; ++v) voices_[i][v].env.setSampleRate(44100.0); }
         running_.store(true);
-        tk::bb::install(mpc::contentPath("blackbox.txt"), mpc::contentPath("blackbox-alive.txt"), "0.55.1");   // 0.53.3
+        tk::bb::install(mpc::contentPath("blackbox.txt"), mpc::contentPath("blackbox-alive.txt"), "0.56");   // 0.53.3
         tk::bb::event(tk::bb::thHost, "plugin created");
         worker_ = std::thread([this] { workerLoop(); });
     }
@@ -3247,6 +3250,36 @@ private:
         notifyHostParameterChanged(zoomP); notifyHostParameterChanged(posP);
     }
 
+    // 0.56: each pad has its own zoom (WAVE / STRETCH and AMP ENV: zoom x, position, zoom y). The six view parameters show
+    // Cur Pad's; the others wait here (not saved: a project keeps the view of the pad shown). ZOOM OFF: the whole sound.
+    static constexpr int kViewParams[6] = { kWZoom, kWPos, kWYZoom, kEZoom, kEPos, kEYZoom };
+    static constexpr float kViewWhole[6] = { 1.0f, 0.5f, 1.0f, 1.0f, 0.5f, 1.0f };
+    std::array<std::array<float, 6>, kInst> padView_ = [] { std::array<std::array<float, 6>, kInst> a{}; for (auto& v : a) for (int i = 0; i < 6; ++i) v[(size_t)i] = kViewWhole[i]; return a; }();
+    int viewPad_ = -1;
+    void showView(const std::array<float, 6>& v)
+    {
+        for (int i = 0; i < 6; ++i) { setPlain(kViewParams[i], v[(size_t)i]); notifyHostParameterChanged(kViewParams[i]); }
+        lastFine_[0] = lastFine_[1] = -1.0f;   // Start Pos / End Pos are positions in the view: written again, not read
+    }
+    void padViews(int ci)
+    {
+        if (viewPad_ < 0) { pushSync(psZoomOff, psZoomOff); viewPad_ = ci; }   // first pass, or a project loaded: the view it has is this pad's
+        if (ci != viewPad_)
+        {
+            for (int i = 0; i < 6; ++i) padView_[(size_t)viewPad_][(size_t)i] = get(kViewParams[i]);
+            viewPad_ = ci;
+            for (int t : {0, 1, 4, 5, 13, 14}) touch_[t].grabbed = false;   // a finger still on the picture must not carry the old zoom over
+            showView(padView_[(size_t)ci]);
+        }
+        if (took(psZoomOff))
+        {
+            std::array<float, 6> w; std::copy(std::begin(kViewWhole), std::end(kViewWhole), w.begin());
+            const Sample* sm = published_[ci].load(std::memory_order_acquire);
+            if (sm != nullptr) w[0] = (float)std::max(0.25, std::min(1.0, 1.0 / spanOf(regionOf(ci, sm))));   // pitched down, the sound is longer than x1 shows
+            showView(w);
+        }
+    }
+
     // touch surfaces: pads 0..12 at kTouch0, 13..14 at kTouchB0 (added in 0.16)
     struct Touch { bool down = false, pressed = false, grabbed = false; int which = -1; float x = 0, y = 0, x0 = 0, y0 = 0, h0 = 0; double z0 = 0, v00 = 0, p0 = 0; };
     static int touchIndex(int pad) { return pad < 13 ? kTouch0 + 2 * pad : pad < 15 ? kTouchB0 + 2 * (pad - 13) : pad == 15 ? kTouchL : pad == 16 ? kTouchP : pad == 17 ? kTouchU : pad == 18 ? kTouchG : pad == 19 ? kSimTouch : pad == 20 ? kSrcTouch : kKbTouch; }   // 19 / 20: SIMILAR (0.44)   // 15: BROWSE list (0.20), 16: places (0.21)
@@ -3882,6 +3915,8 @@ private:
         {
             // After a state load: take the picture and the handles as they are; recompute only when something changes.
             waveFromLoad_ = false;
+            viewPad_ = -1;   // 0.56: the view in the state is the one of the pad shown; the others start on the whole sound
+            for (auto& v : padView_) std::copy(std::begin(kViewWhole), std::end(kViewWhole), v.begin());
             for (int c = 0; c < kWCols; ++c)
             {
                 shownCol_[c] = (int)std::lround(get(kWaveCol0 + c)); shownCol_[kWCols + c] = (int)std::lround(get(kEnvCol0 + c));
@@ -3936,6 +3971,8 @@ private:
 
         Region g = regionOf(ci, sm);
         EnvShape e = envOf(ci, g.outMs);
+
+        padViews(ci);   // 0.56
 
         // ---- Start Pos / End Pos knobs: Start / End as positions in the WAVE view (finer when zoomed in) ----
         {
@@ -6463,7 +6500,7 @@ private:
     // the button stayed on for more than 1.5 s (it is latching: an old skin, a Q-Link, automation), then it counts too.
     // The worker takes the presses with took(); a state load or the first pass only records the count.
     enum PushSlot { psKitLoad = 0, psKitSave, psLearn, psLearnClr, psUp, psOpen, psLoad, psFav, psClear, psRenKit, psRenBank, psTsGuess, psGenNew, psGenGo,
-                    psSimPrev, psSimNext, psSimLoad, psSimVary, psSimUndo, psSimRef, psSrcAdd, psSrcRemove, psSrcOn, psSrcScan, psSameKit, psKitSaveAs, psBpmHalf, psBpmDouble, psGenRandom, kNumPush };
+                    psSimPrev, psSimNext, psSimLoad, psSimVary, psSimUndo, psSimRef, psSrcAdd, psSrcRemove, psSrcOn, psSrcScan, psSameKit, psKitSaveAs, psBpmHalf, psBpmDouble, psGenRandom, psZoomOff, kNumPush };
     static int pushSlot(int index)
     {
         switch (index)
@@ -6476,7 +6513,7 @@ private:
             case kSimPrev: return psSimPrev; case kSimNext: return psSimNext; case kSimLoad: return psSimLoad; case kSimVary: return psSimVary;
             case kSimUndo: return psSimUndo; case kSimRef: return psSimRef; case kSrcAdd: return psSrcAdd; case kSrcRemove: return psSrcRemove;
             case kSrcOn: return psSrcOn; case kSrcScan: return psSrcScan; case kKitSame: return psSameKit; case kKitSaveAs: return psKitSaveAs;
-            case kBpmHalf: return psBpmHalf; case kBpmDouble: return psBpmDouble; case kGenRandom: return psGenRandom;
+            case kBpmHalf: return psBpmHalf; case kBpmDouble: return psBpmDouble; case kGenRandom: return psGenRandom; case kZoomOff: return psZoomOff;
             default: return -1;
         }
     }

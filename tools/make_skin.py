@@ -190,8 +190,9 @@ def button_png(out, name, text, w, h, pressed=False):
     d = ImageDraw.Draw(im)
     fill = BRIGHT if pressed else (0x3a, 0x3a, 0x40, 0xff)
     edge = (0xff, 0xff, 0xff, 0xff) if pressed else (0x8a, 0x8a, 0x92, 0xff)
-    d.rounded_rectangle([1, 1, w - 2, h - 2], radius=12, fill=fill, outline=edge, width=3)
+    d.rounded_rectangle([1, 1, w - 2, h - 2], radius=12 if h > 34 else 8, fill=fill, outline=edge, width=3 if h > 34 else 2)
     size = 20 if len(text) > 10 else 23 if len(text) > 7 else 26
+    if h <= 34: size = min(size, 21)   # 0.56: ZOOM OFF, a flat key
     fn = font(size)
     tw = d.textlength(text, font=fn)
     while tw > w - 14 and size > 14:   # 0.44: narrow keys: a smaller text rather than a cut one
@@ -814,6 +815,17 @@ def mixer_defs(defs):
         defs.append(tm)
 
 
+def zoom_off(prm):
+    """0.56: ZOOM OFF, a push button in the top right corner of the pages with a zoom. Written as a finished button (not
+    a toggle converted later) because STRETCH gets its picture after that step; last on its page, so nothing covers it"""
+    return {"version": 2, "componentData": {"version": 1, "name": "Zoom Off", "type": "Button",
+                                            "data": {"version": 2, "onImage": "tk_btn_zoom_off_on.png", "offImage": "tk_btn_zoom_off.png",
+                                                     "buttonId": 1, "numButtonsInGroup": 1, "handleName": "Data", "gestureBehaviour": "Hold"}},
+            "handle remapping": {"version": 1, "map": [{"key": "Data", "value": "ResetOnGestureEnd/" + prm("Zoom Off")}]},
+            "bounds": {"version": 1, "acceptsHWFocus": "No", "showWhenDataModelInvalid": "Hide", "whenVisible": "Always",
+                       "boundsType": "Absolute", "bounds": rect(1130, 0, 146, 38)}}
+
+
 def page_wave(prm):
     c = page_common(prm, "Probe W")
     c += db_labels(prm, ["dB W Top", "dB W Half", "dB W Qtr"])
@@ -825,6 +837,7 @@ def page_wave(prm):
     c += x_row(prm, [("S", "H Start", "tk_hs.png"), ("E", "H End", "tk_he.png")], 2)
     c.append(touch_pad(prm, 0, rect(GX, ZY, GW, ZH)))
     c.append(touch_pad(prm, 1, rect(YZX, GY, YZW, GH)))
+    c.append(zoom_off(prm))
     return c
 
 
@@ -844,6 +857,7 @@ def page_stretch(prm):
         w = 112
         x0 = min(max(x - w // 2, 0), 1280 - w)
         c.append(label("ruler %d" % i, "Value", prm("Ruler T%d" % i), rect(x0, ROW_Y + 6, w, 28), 22.0, "ffbdbdbd"))
+    c.append(zoom_off(prm))
     return c
 
 
@@ -980,6 +994,7 @@ def page_env(prm):
         # puck pad VH taller than the strip, so the puck's centre sits on value * height (1 = top)
         c.append(xypad("strip handle %d" % i, FIXED_MID, prm(h), img, rect(x, GY - VH // 2, VW, GH + VH)))
         c.append(touch_pad(prm, 9 + i, rect(x, GY, VW, GH)))
+    c.append(zoom_off(prm))
     return c
 
 
@@ -2152,7 +2167,7 @@ def main():
         push_names = ("Load Kit", "Save Kit", "MIDI Learn", "Clear Learn", "Up", "Open", "Load", "Fav", "Clear", "Rename Kit", "Rename Bank", "Save Kit As", "Guess BPM",
                       "New Kit", "Generate", "Gen Similar", "Gen Random", "BPM /2", "BPM x2") + tuple(SIM_BTN)
         push = {prm(n): n for n in push_names}
-        buttons = {}
+        buttons = {"tk_btn_zoom_off.png": ("Zoom Off", 142, 34, False), "tk_btn_zoom_off_on.png": ("Zoom Off", 142, 34, True)}
         npush = 0
         for t in tabs:
             for e in get(get(t, "componentDefinition"), "componentsData"):

@@ -46,7 +46,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 3248, "3248 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 3249, "3249 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -585,8 +585,8 @@ int main()
       auto w = [&] { std::this_thread::sleep_for(std::chrono::milliseconds(80)); };
       auto G = [&](const char* id) { return r.p.get(r.idx(id)); };
       auto txtOf = [&](const char* id) { std::string t; r.p.formatValue(r.idx(id), 0.0f, t); return std::atoi(t.c_str()); };
-      const std::string dir = "/tmp/claude-0/s/866800534107/scratchpad/kits_test";
-      std::system(("rm -rf '" + dir + "'").c_str());
+      const std::string dir = "/tmp/mpctakt_test/kits";
+      std::system(("rm -rf '" + dir + "' && mkdir -p '" + dir + "'").c_str());
       auto press = [&](const char* id) { r.setP(id, 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(120)); r.setP(id, 0.0f); std::this_thread::sleep_for(std::chrono::milliseconds(60)); };   // 0.27: push button
       r.setP("autoLoad", 0.0f);
       r.p.setKitsDirForTest(dir); w();
@@ -797,7 +797,7 @@ int main()
       tap("tlx", "tly", 0, 8);
       CHECK(txt("brpath") == "Drives" && txt("brow1") == "[Samples (MPCtakt)]", "\"..\" from the samples folder shows the drives (%s)", txt("brow1").c_str());
       // a folder elsewhere, with a sub-folder and a file; favourites
-      const std::string ext = "/home/claude/scratch/brw_test";
+      const std::string ext = "/tmp/mpctakt_test/brw_test";
       std::system(("rm -rf '" + ext + "' && mkdir -p '" + ext + "/Sub' && cp '/home/claude/mpctakt/Content/Samples/03 Clap.wav' '" + ext + "/Zap.wav'").c_str());
       r.p.browseForTest(ext); w();
       CHECK(txt("brow2") == "[Sub]" && txt("brow3") == "Zap.wav", "folders first, then .wav files (%s, %s)", txt("brow2").c_str(), txt("brow3").c_str());
@@ -910,12 +910,40 @@ int main()
       CHECK(r.finite(), "Sync modes 0..4 are stable"); }
 
 
+    { Rig r; settle();   // 0.56: each pad has its own zoom; ZOOM OFF
+      auto G = [&](const char* id) { return r.p.get(r.idx(id)); };
+      auto w = [] { std::this_thread::sleep_for(std::chrono::milliseconds(150)); };
+      r.setP("curInst", 1.0f); w();
+      r.setP("wzoom", 8.0f); r.setP("wpos", 0.3f); r.setP("wyzoom", 4.0f); r.setP("ezoom", 5.0f); w();
+      const float s1 = G("sta01"), e1 = G("end01"), s2 = G("sta02"), e2 = G("end02");
+      r.setP("curInst", 2.0f); w(); w();
+      CHECK(std::fabs(G("wzoom") - 1.0f) < 0.01f && std::fabs(G("wyzoom") - 1.0f) < 0.01f && std::fabs(G("ezoom") - 1.0f) < 0.01f, "another pad: not zoomed (%.2f %.2f %.2f)", G("wzoom"), G("wyzoom"), G("ezoom"));
+      r.setP("wzoom", 2.0f); w();
+      r.setP("curInst", 1.0f); w(); w();
+      CHECK(std::fabs(G("wzoom") - 8.0f) < 0.05f && std::fabs(G("wpos") - 0.3f) < 0.01f && std::fabs(G("wyzoom") - 4.0f) < 0.05f && std::fabs(G("ezoom") - 5.0f) < 0.05f, "back on pad 1: its own zoom (%.2f at %.2f)", G("wzoom"), G("wpos"));
+      r.setP("zoomoff", 1.0f); w(); r.setP("zoomoff", 0.0f); w();
+      CHECK(std::fabs(G("wzoom") - 1.0f) < 0.01f && std::fabs(G("wyzoom") - 1.0f) < 0.01f && std::fabs(G("ezoom") - 1.0f) < 0.01f, "ZOOM OFF: the whole sound (%.2f)", G("wzoom"));
+      r.setP("curInst", 2.0f); w(); w();
+      CHECK(std::fabs(G("wzoom") - 2.0f) < 0.02f, "ZOOM OFF leaves the other pads alone (%.2f)", G("wzoom"));
+      CHECK(G("sta01") == s1 && G("end01") == e1 && G("sta02") == s2 && G("end02") == e2, "zoom and pad changes never move Start / End");
+      r.setP("pit02", -12.0f); w(); r.setP("zoomoff", 1.0f); w(); r.setP("zoomoff", 0.0f); w();
+      CHECK(std::fabs(G("wzoom") - 0.5f) < 0.02f, "ZOOM OFF, one octave down: twice as long, still whole (%.2f)", G("wzoom"));
+      // a project loaded into an instance that has zooms of its own: the shown pad takes the project's, the others start whole
+      r.setP("wzoom", 16.0f); w(); std::vector<uint8_t> st; r.p.saveExtraState(st);
+      Rig q; settle(); q.setP("curInst", 3.0f); w(); q.setP("wzoom", 9.0f); w(); q.setP("curInst", 2.0f); w(); w();
+      for (int i = 0; i < r.p.numParams(); ++i) q.p.setNormalised(i, r.p.getNormalised(i));
+      q.p.loadExtraState(st.data(), st.size()); w(); w();
+      auto Q = [&](const char* id) { return q.p.get(q.idx(id)); };
+      CHECK((int)Q("curInst") == 2 && std::fabs(Q("wzoom") - 16.0f) < 0.1f, "project loaded: the shown pad has the project's zoom (%.2f)", Q("wzoom"));
+      q.setP("curInst", 3.0f); w(); w();
+      CHECK(std::fabs(Q("wzoom") - 1.0f) < 0.01f, "project loaded: the other pads are not zoomed (%.2f)", Q("wzoom")); }
+
     { Rig r; settle();   // 0.27: MPC drum program import (.xpm, gzip + json)
       std::system("rm -rf /tmp/xpmt && mkdir -p '/tmp/xpmt/Tuned_[ProgramData]' && cp /home/claude/mpctakt/tests/xpm/Tuned.xpm /tmp/xpmt/ && "
                   "cp /home/claude/mpctakt/tests/formats/ad.wav /home/claude/mpctakt/tests/formats/st48.wav '/tmp/xpmt/Tuned_[ProgramData]/'");
       std::vector<tk::XpmPad> pads; std::string name;
-      CHECK(tk::readXpm("/home/claude/mpctakt/tests/xpm/Test DrumKit MPCtakt 001.xpm", pads, name) && pads.size() == 16
-            && pads[0].file == "ApocalyptoEDM_Kick_12_SP.wav" && pads[15].file == "VEE FX 044.wav" && name == "Test DrumKit MPCtakt 001",
+      CHECK(tk::readXpm("/home/claude/mpctakt/tests/xpm/Test Program 001.xpm", pads, name) && pads.size() == 16
+            && pads[0].file == "Sample 01.wav" && pads[15].file == "Sample 16.wav" && name == "Test Program 001",
             "the MPC 3.10 program is read: '%s', pad 1 %s, pad 16 %s", name.c_str(), pads.empty() ? "" : pads[0].file.c_str(), pads.size() < 16 ? "" : pads[15].file.c_str());
       int nf = 0, nt = 0;
       const KitState st = r.p.importXpm("/tmp/xpmt/Tuned.xpm", &nf, &nt);
