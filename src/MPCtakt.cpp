@@ -400,8 +400,8 @@ inline int mvTarget(int i, int e)
 {
     static const int t[kNumMv][3] = {
         {kDlyMs, kRevSize, kChoDepth}, {kDlyFb, kRevPre, kChoSpeed}, {kDlyWidth, kRevDamp, kChoWidth}, {kDlyLevel, kRevLevel, kChoLevel},
-        {kDlyHp, kRevHp, -1}, {kDlyLp, kRevLp, -1}, {kDlyToRev, -1, kChoToRev}, {-1, kRevType, -1}, {kDlyPing, -1, -1},
-        {kDlySync, kRevSync, -1}, {kDlyOut, kRevOut, kChoOut} };
+        {kDlyHp, kRevHp, -1}, {kDlyLp, kRevLp, -1}, {kDlyToRev, -1, kChoToRev}, {kDlyOut, kRevOut, kChoOut},   // 0.55.1: Out in row 2
+        {kDlyPing, -1, -1}, {kDlySync, kRevSync, -1}, {-1, kRevType, -1} };
     return i >= 0 && i < kNumMv && e >= 0 && e < 3 ? t[i][e] : -1;
 }
 // 0.54: what view i of the LFO page shows for LFO l (EDIT mirrors: the LFOs of Cur Pad)
@@ -954,12 +954,12 @@ public:
                 // 0.55: MASTER FX
                 addParam(mpc::choiceParam("mfxsel", "MFX Sel", {"Delay", "Reverb", "Chorus"}, 0));
                 {
-                    static const char* vn[kNumMv] = {"FX Main", "FX Second", "FX Third", "FX Level", "FX HP", "FX LP", "FX To Rev", "FX Type", "Ping Pong", "Tempo Sync", "FX Out"};
-                    static const char* vi[kNumMv] = {"mv_a", "mv_b", "mv_c", "mv_lvl", "mv_hp", "mv_lp", "mv_torev", "mv_type", "mv_ping", "mv_sync", "mv_out"};
+                    static const char* vn[kNumMv] = {"FX Main", "FX Second", "FX Third", "FX Level", "FX HP", "FX LP", "FX To Rev", "FX Out", "Ping Pong", "Tempo Sync", "FX Type"};
+                    static const char* vi[kNumMv] = {"mv_a", "mv_b", "mv_c", "mv_lvl", "mv_hp", "mv_lp", "mv_torev", "mv_out", "mv_ping", "mv_sync", "mv_type"};
                     for (int i = 0; i < kNumMv; ++i)
                     {
                         if (i < 7) { mpc::Param q = mpc::floatParam(vi[i], vn[i], 0.0f, 1.0f, 0.5f, "", 3); addParam(q); continue; }
-                        mpc::Param q = param(i == 7 ? kRevType : i == 8 ? kDlyPing : i == 9 ? kDlySync : kDlyOut);
+                        mpc::Param q = param(i == 7 ? kDlyOut : i == 8 ? kDlyPing : i == 9 ? kDlySync : kRevType);
                         q.id = vi[i]; q.name = vn[i]; addParam(q);
                     }
                 }
@@ -983,7 +983,7 @@ public:
         }
         for (int i = 0; i < kInst; ++i) { for (int v = 0; v < kVoicesPerInst; ++v) voices_[i][v].env.setSampleRate(44100.0); }
         running_.store(true);
-        tk::bb::install(mpc::contentPath("blackbox.txt"), mpc::contentPath("blackbox-alive.txt"), "0.55");   // 0.53.3
+        tk::bb::install(mpc::contentPath("blackbox.txt"), mpc::contentPath("blackbox-alive.txt"), "0.55.1");   // 0.53.3
         tk::bb::event(tk::bb::thHost, "plugin created");
         worker_ = std::thread([this] { workerLoop(); });
     }
@@ -1164,7 +1164,9 @@ public:
         }
         if (index >= kMv0 && index < kMv0 + kNumMv)   // 0.55: MASTER FX: the text of what the slot shows, with its unit
         {
-            const int e = std::min(std::max((int)std::lround(get(kMfxSel)), 0), 2), t = mvTarget(index - kMv0, e);
+            const int e = std::min(std::max((int)std::lround(get(kMfxSel)), 0), 2);
+            int t = mvTarget(index - kMv0, e);
+            for (int k = 0; t < 0 && k < 3; ++k) t = mvTarget(index - kMv0, k);   // 0.55.1: hidden slot: a text all the same
             if (t < 0) { out = " "; return true; }
             const mpc::Param& tp = param(t);
             const float v = index - kMv0 < 7 ? tp.toPlain(plain) : plain;
@@ -3433,8 +3435,9 @@ private:
             const float t = getNormalised(target);
             if (fresh) { if (getNormalised(view) != t) { setNormalised(view, t); queueNotify(view); } last = t; return; }
             const float v = getNormalised(view);
-            if (v != last) { setNormalised(target, v); last = v; queueNotify(target); }   // turned on the page
-            else if (t != last) { setNormalised(view, t); last = t; queueNotify(view); }   // changed elsewhere
+            // 0.55.1: a hair (nudgeAndNotify, to make the MPC read a text again) is not a turn
+            if (std::fabs(v - last) > 5e-6f) { setNormalised(target, v); last = v; queueNotify(target); }   // turned on the page
+            else if (std::fabs(t - last) > 5e-6f) { setNormalised(view, t); last = t; queueNotify(view); }   // changed elsewhere
         };
         const bool lvNew = l != lvSelLast_, scNew = g != scSelLast_;
         {   // 0.55: MASTER FX (slots the chosen effect does not have are left alone) and SIMILAR's Type
@@ -3447,7 +3450,7 @@ private:
                 if (pg == pgDelay || pg == pgReverb || pg == pgChorus)
                 { page_.store(e == 0 ? pgDelay : e == 1 ? pgReverb : pgChorus, std::memory_order_release); fxPageOpened_.store(true, std::memory_order_release); }
                 force = true;
-                for (int i = 0; i < kNumMv; ++i) queueNotify(kMv0 + i);   // the texts of the slots change with the effect
+                for (int i = 0; i < kNumMv; ++i) nudgeAndNotify(kMv0 + i);   // the texts change with the effect (0.55.1: nudged, or the MPC keeps the old ones)
             }
             mvSelLast_ = e;
             static const int ringOf[3][2] = { {-1, 27}, {28, -1}, {29, -1} };   // = kRingNames: Dly Fdbk 27, Rev Size 28, Cho Depth 29
@@ -5905,9 +5908,11 @@ private:
         const bool fresh = liveInst_.load(std::memory_order_acquire) == ci;
         {   // 0.41: Dly Time's text follows Dly Sync
             const float dk = get(kDlySync);
-            if (dk != dlyKey_) { dlyKey_ = dk; queueNotify(kDlyMs); queueNotify(kMv0); }
+            // 0.55.1: nudged: with only a notification the MPC kept the texts of the other mode (Rev Sync turned off still
+            // showed note values)
+            if (dk != dlyKey_) { const bool first = dlyKey_ < 0.0f; dlyKey_ = dk; if (!first) { nudgeAndNotify(kDlyMs); nudgeAndNotify(kMv0); } }
             const float rk = get(kRevSync);   // 0.55: Rev Pre / Rev Size texts follow Rev Sync
-            if (rk != revKey_) { revKey_ = rk; queueNotify(kRevPre); queueNotify(kRevSize); queueNotify(kMv0); queueNotify(kMv0 + 1); }
+            if (rk != revKey_) { const bool first = revKey_ < 0.0f; revKey_ = rk; if (!first) { nudgeAndNotify(kRevPre); nudgeAndNotify(kRevSize); nudgeAndNotify(kMv0); nudgeAndNotify(kMv0 + 1); } }
         }
         // 0.44.1: in Sync, Speed (LFO 1-3, Cur Pad) and Dly Time move one note value per step: a value the knob left
         // goes on to the next note value in the direction it turned (the MPC turns them as continuous knobs)

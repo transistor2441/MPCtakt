@@ -924,7 +924,7 @@ def make_038_pngs(out):
 RING_NAMES = ["Pitch", "Level", "Pan", "Start", "Start Pos", "Cutoff", "Reso", "Drive", "EQ1 Gain", "EQ2 Gain", "EQ3 Gain",
               "EQ4 Gain", "EQ1 Freq", "EQ2 Freq", "EQ3 Freq", "EQ4 Freq", "SRR", "Bits", "Dly Send", "Rev Send", "Cho Send",
               "L1 Speed", "L2 Speed", "L3 Speed", "L1 Depth", "L2 Depth", "L3 Depth", "Dly Fdbk", "Rev Size", "Cho Depth",
-              "LFO Speed", "LFO Depth", "FX Main", "FX Second"]   # = kRingNames (0.54: + the LFO page's views; 0.55: MASTER FX)
+              "LFO Speed", "LFO Depth"]   # = kRingNames (0.54: + the LFO page's views; 0.55.1: none on MASTER FX)
 
 
 def add_rings(tui, tabs, prm, done):

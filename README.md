@@ -3,7 +3,7 @@
 16-pad drum sampler for the Akai MPC standalone (made on an MPC Live III), by transistor2441. VST2 built with the
 MPC Plugin Builder SDK 1.2.
 
-**Status: prototype 0.55** (December 2026). It plays and is tested on the MPC every version; see the history below
+**Status: prototype 0.55.1** (December 2026). It plays and is tested on the MPC every version; see the history below
 and `docs/WISHLIST.md` for what is waiting for a test on the machine.
 
 ## What it does
@@ -66,6 +66,12 @@ g++ -std=c++17 -O2 -Isrc tools/genkits.cpp -o genkits && ./genkits <Content fold
 - A soft clipper keeps the output below 0 dBFS; it is a safety net, not a limiter.
 
 # History
+
+## 0.55.1
+- MASTER FX: no LFO rings on the first two knobs (with them, those knobs did not light their Q-Link bank nor gave the
+  Q-Links their name); Out in row 2 (CHORUS: Cho>Rev and Cho Out side by side), Ping Pong / Tempo Sync / Rev Type in row 3.
+- Rev Type (MASTER FX) steps through its 5 types again (the parameter dump saw no choices while DELAY was chosen).
+- Rev Sync / Dly Sync turned off: the knobs show times again (the MPC kept the note values: the texts are now nudged).
 
 ## 0.55
 - **Q-Links**: a page's rows of knobs are banks 1, 2, 3... in order (until 0.54 they kept the banks of their screen

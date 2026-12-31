@@ -810,7 +810,7 @@
           "widget": "knob"
         },
         {
-          "param": "FX Type",
+          "param": "FX Out",
           "widget": "knob",
           "overlay": "menu"
         },
@@ -823,7 +823,7 @@
           "widget": "switch"
         },
         {
-          "param": "FX Out",
+          "param": "FX Type",
           "widget": "knob",
           "overlay": "menu"
         },
