@@ -403,7 +403,8 @@ constexpr int kRevFreeze = kDlyPre + 1;
 constexpr int kChoHp = kRevFreeze + 1, kChoLp = kChoHp + 1;
 constexpr int kChoSync = kChoLp + 1, kChoFlanger = kChoSync + 1;
 constexpr int kMvX = kChoFlanger + 1;
-constexpr int kNumParams = kMvX + 1;
+constexpr int kQlStep = kMvX + 1;   // 0.57.1: how far a Q-Link turns for one step of a list or a switch (% of the travel)
+constexpr int kNumParams = kQlStep + 1;
 // 0.55: what view i of MASTER FX shows for effect e (0 Delay, 1 Reverb, 2 Chorus); -1 = nothing. 0.57: 12 views (the
 // 12th is kMvX), no holes: each effect's settings are packed to the left, row by row. On the page: row 1 views 0-3,
 // row 2 views 4-7, row 3: view 9 (Tempo Sync, a switch), view 8 (Ping Pong / Freeze / Flanger, a switch), views 10, 11.
@@ -413,9 +414,10 @@ inline int mvOfIdx(int index) { return index >= kMv0 && index < kMv0 + kNumMv ? 
 inline int mvTarget(int i, int e)
 {
     static const int t[kNumMvAll][3] = {
-        {kDlyMs, kRevSize, kChoDepth}, {kDlyFb, kRevPre, kChoSpeed}, {kDlyWidth, kRevDamp, kChoWidth}, {kDlyLevel, kRevLevel, kChoLevel},
-        {kDlyHp, kRevHp, kChoHp}, {kDlyLp, kRevLp, kChoLp}, {kDlyToRev, kRevOut, kChoToRev}, {kDlyOut, kRevType, kChoOut},
-        {kDlyPing, kRevFreeze, kChoFlanger}, {kDlySync, kRevSync, kChoSync}, {kDlyPre, kFxPad, kFxPad}, {kFxPad, -1, -1} };
+        // 0.57.1: DELAY: Time, Fdbk, Width, Pre / Level, HP, LP, >Rev / Sync, Ping, Out, FX LFO Pad
+        {kDlyMs, kRevSize, kChoDepth}, {kDlyFb, kRevPre, kChoSpeed}, {kDlyWidth, kRevDamp, kChoWidth}, {kDlyPre, kRevLevel, kChoLevel},
+        {kDlyLevel, kRevHp, kChoHp}, {kDlyHp, kRevLp, kChoLp}, {kDlyLp, kRevOut, kChoToRev}, {kDlyToRev, kRevType, kChoOut},
+        {kDlyPing, kRevFreeze, kChoFlanger}, {kDlySync, kRevSync, kChoSync}, {kDlyOut, kFxPad, kFxPad}, {kFxPad, -1, -1} };
     return i >= 0 && i < kNumMvAll && e >= 0 && e < 3 ? t[i][e] : -1;
 }
 // 0.54: what view i of the LFO page shows for LFO l (EDIT mirrors: the LFOs of Cur Pad)
@@ -994,6 +996,7 @@ public:
                 addParam(mpc::choiceParam("chosync", "Cho Sync", {"Free", "Sync"}, 0));
                 addParam(mpc::choiceParam("choflanger", "Flanger", {"Off", "On"}, 0));
                 addParam(mpc::floatParam("mv_x", "FX Extra", 0.0f, 1.0f, 0.5f, "", 3));
+                addParam(mpc::intParam("qlstep", "QL Step", 2, 30, 10));   // 0.57.1
             }
             for (bool& a : touchArmed_) a = true;
             for (auto& m : ccMap_) m.store(kNoParam);
@@ -1007,7 +1010,7 @@ public:
         }
         for (int i = 0; i < kInst; ++i) { for (int v = 0; v < kVoicesPerInst; ++v) voices_[i][v].env.setSampleRate(44100.0); }
         running_.store(true);
-        tk::bb::install(mpc::contentPath("blackbox.txt"), mpc::contentPath("blackbox-alive.txt"), "0.57");   // 0.53.3
+        tk::bb::install(mpc::contentPath("blackbox.txt"), mpc::contentPath("blackbox-alive.txt"), "0.57.1");   // 0.53.3
         tk::bb::event(tk::bb::thHost, "plugin created");
         worker_ = std::thread([this] { workerLoop(); });
     }
@@ -1193,6 +1196,12 @@ public:
         {
             const int l = std::min(std::max((int)std::lround(get(kLfoSel)), 0), kNumLfo - 1);
             return formatValue(lvTarget(index - kLv0, l), plain, out);
+        }
+        if (!dynNames_.load(std::memory_order_acquire) && ((mvOfIdx(index) >= 0 && mvOfIdx(index) != 8 && mvOfIdx(index) != 9) || index == kLv0 + 3 || index == kScV0 + scLenSync))
+        {   // 0.57.1: before the audio runs (the build's dump) these views say a plain number: they show different settings
+            // (a list here or there), and the dump took them for lists, so the skin fixed their texts and steps (Dly Time
+            // stayed in note values with Tempo Sync off, Cho Depth showed note values)
+            char b[24]; std::snprintf(b, sizeof b, "%.3f", plain); out = b; return true;
         }
         if (mvOfIdx(index) >= 0)   // 0.55: MASTER FX: the text of what the slot shows, with its unit (0.57: all views are 0..1)
         {
@@ -5238,6 +5247,10 @@ private:
             default: return 0;
         }
     }
+    // 0.57.1: the turn is measured from the host's own moves (the last value it sent, or ours if it reads ours back:
+    // the smaller of the two), added up, and one step is taken each time it passes QL Step % of the travel (never more
+    // than one step's width). Between steps the setting stays exactly on its value. (0.57 compared with our value only:
+    // if the MPC keeps its own, the setting jumped back and forth.)
     float fromHost(int index, float v) override
     {
         if (index < 0 || index >= kNumParams || qlPending_.empty()) return v;
@@ -5245,18 +5258,23 @@ private:
         const int n = stepsOf(index);
         if (n < 2 || n > 32) return v;
         const float st = 1.0f / (float)(n - 1);
-        if (std::fabs(v - std::round(v / st) * st) < 2e-4f) return v;            // on a step
-        if (qlPending_[(size_t)index].load(std::memory_order_acquire)) return getNormalised(index);   // a step the MPC does not know yet
-        const float cur = getNormalised(index);
-        const int k = std::min(std::max((int)std::lround(cur / st), 0), n - 1);
-        const float d = v - (float)k * st;
-        if (std::fabs(d) < std::min(0.45f * st, 0.03f)) return v;                 // not far enough: same step
-        if (std::fabs(d) > std::max(st, 0.25f)) return v;                          // a jump
-        const int k2 = std::min(std::max(k + (d > 0.0f ? 1 : -1), 0), n - 1);
-        qlPending_[(size_t)index].store(1, std::memory_order_release); qlAny_.store(true, std::memory_order_release);
-        qlSteps_.fetch_add(1, std::memory_order_relaxed);
+        float& last = qlHost_[(size_t)index]; float& acc = qlAcc_[(size_t)index];
+        if (std::fabs(v - std::round(v / st) * st) < 2e-4f) { last = v; acc = 0.0f; return v; }   // on a step: screen, wheel, preset
+        const int k = std::min(std::max((int)std::lround(getNormalised(index) / st), 0), n - 1);
+        const float dPrev = v - last, dCur = v - (float)k * st;
+        // the same value again = the MPC adds its tick to our value (which did not move): count that tick
+        const float d = std::fabs(dPrev) < 1e-7f ? dCur : std::fabs(dPrev) <= std::fabs(dCur) ? dPrev : dCur;
+        last = v;
+        if (std::fabs(d) > 0.25f) { acc = 0.0f; return v; }                          // a jump (automation)
+        acc += d;
+        const float thr = std::min(st, std::max(0.02f, get(kQlStep) * 0.01f));
+        if (std::fabs(acc) < thr) return (float)k * st;                                // same step
+        const int k2 = std::min(std::max(k + (acc > 0.0f ? 1 : -1), 0), n - 1);
+        acc = 0.0f;
+        if (k2 != k) { qlPending_[(size_t)index].store(1, std::memory_order_release); qlAny_.store(true, std::memory_order_release); qlSteps_.fetch_add(1, std::memory_order_relaxed); }
         return (float)k2 * st;
     }
+    std::vector<float> qlHost_ = std::vector<float>((size_t)kNumParams, -10.0f), qlAcc_ = std::vector<float>((size_t)kNumParams, 0.0f);
     std::vector<std::atomic<uint8_t>> qlPending_ = std::vector<std::atomic<uint8_t>>((size_t)kNumParams);
     std::atomic<bool> qlAny_{false};
     std::atomic<int> qlSteps_{0};
@@ -5268,7 +5286,7 @@ private:
         if (mv < 0) return nullptr;
         // 0.57: 12 slots packed to the left; a slot the effect does not use has no name (its Q-Link does nothing)
         static const char* n[3][kNumMvAll] = {
-            {"Dly Time", "Dly Fdbk", "Dly Width", "Dly Level", "Dly HP", "Dly LP", "Dly>Rev", "Dly Out", "Ping Pong", "Tempo Sync", "Dly Pre", "FX LFO Pad"},
+            {"Dly Time", "Dly Fdbk", "Dly Width", "Dly Pre", "Dly Level", "Dly HP", "Dly LP", "Dly>Rev", "Ping Pong", "Tempo Sync", "Dly Out", "FX LFO Pad"},
             {"Rev Size", "Rev Pre", "Rev Damp", "Rev Level", "Rev HP", "Rev LP", "Rev Out", "Rev Type", "Freeze", "Tempo Sync", "FX LFO Pad", " "},
             {"Cho Depth", "Cho Speed", "Cho Width", "Cho Level", "Cho HP", "Cho LP", "Cho>Rev", "Cho Out", "Flanger", "Tempo Sync", "FX LFO Pad", " "} };
         const int e = std::min(std::max((int)std::lround(get(kMfxSel)), 0), 2);
@@ -6141,7 +6159,7 @@ private:
             const float rk = get(kRevSync);   // 0.55: Rev Pre / Rev Size texts follow Rev Sync
             if (rk != revKey_) { const bool first = revKey_ < 0.0f; revKey_ = rk; if (!first) { nudgeAndNotify(kRevPre); nudgeAndNotify(kRevSize); nudgeAndNotify(kMv0); nudgeAndNotify(kMv0 + 1); } }
             // 0.57: Dly Pre follows Dly Sync, Cho Speed follows Cho Sync
-            if (dk != dlyPreKey_) { const bool first = dlyPreKey_ < 0.0f; dlyPreKey_ = dk; if (!first) { nudgeAndNotify(kDlyPre); nudgeAndNotify(mvIdx(10)); } }
+            if (dk != dlyPreKey_) { const bool first = dlyPreKey_ < 0.0f; dlyPreKey_ = dk; if (!first) { nudgeAndNotify(kDlyPre); nudgeAndNotify(mvIdx(3)); } }
             const float ck = get(kChoSync);
             if (ck != choKey_) { const bool first = choKey_ < 0.0f; choKey_ = ck; if (!first) { nudgeAndNotify(kChoSpeed); nudgeAndNotify(kMv0 + 1); } }
         }

@@ -2,7 +2,7 @@
 
 **English** · [Français](MANUAL.fr.md) · [Back to the README](../README.md)
 
-Version 0.57. MPCtakt is **in development**: pages and settings can still change. Tested on an MPC Live III only.
+Version 0.57.1. MPCtakt is **in development**: pages and settings can still change. Tested on an MPC Live III only.
 
 - [How the controls work](#how-the-controls-work)
 - [Controls that are easy to confuse](#controls-that-are-easy-to-confuse)
@@ -27,7 +27,7 @@ Version 0.57. MPCtakt is **in development**: pages and settings can still change
 - **Push button** (LOAD, SAVE KIT, GENERATE...): acts once per press and is red while your finger is down.
 - **Switch** (REVERSE, MODE, SYNC...): each press goes to the other value. The text on the button is the current state.
 - Rows of knobs are Q-Link banks 1, 2, 3 in order. Touching a knob, a switch or a MIXER fader lights its bank. Each
-  Q-Link has the name of the control it turns; on a list or a switch it steps: a small move (about 3 % of a turn) goes
+  Q-Link has the name of the control it turns; on a list or a switch it steps: about 10 % of the Q-Link's travel goes
   to the next value, a switch turns on or off. Push buttons have no Q-Link, except on GEN (the Q-Links choose the types
   of sound there).
 - In Program Mode the Q-Links set Cur Pad: Level, Pan, Pitch, Gain / Cutoff, Reso, Drive, F Type / Attack, Decay,

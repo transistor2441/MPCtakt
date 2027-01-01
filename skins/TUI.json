@@ -17578,38 +17578,6 @@
         ]
       },
       {
-        "key": "Parameter 3162",
-        "value": [
-          "Off",
-          "Pitch",
-          "Level",
-          "Pan",
-          "Cutoff",
-          "Reso",
-          "Drive",
-          "Start",
-          "EQ1 Gain",
-          "EQ2 Gain",
-          "EQ3 Gain",
-          "EQ4 Gain",
-          "EQ1 Freq",
-          "EQ2 Freq",
-          "EQ3 Freq",
-          "EQ4 Freq",
-          "Nxt Speed",
-          "Nxt Depth",
-          "SRR",
-          "Bits",
-          "Dly Send",
-          "Rev Send",
-          "Cho Send",
-          "Dly Time",
-          "Dly Fdbk",
-          "Rev Size",
-          "Cho Depth"
-        ]
-      },
-      {
         "key": "Parameter 3163",
         "value": [
           "Tri",
@@ -17687,23 +17655,6 @@
         ]
       },
       {
-        "key": "Parameter 3185",
-        "value": [
-          "1/64",
-          "1/32",
-          "1/16T",
-          "1/16",
-          "1/8T",
-          "1/8",
-          "1/8D",
-          "1/4T",
-          "1/4",
-          "1/4D",
-          "1/2",
-          "1 Bar"
-        ]
-      },
-      {
         "key": "Parameter 3188",
         "value": [
           "One Shot",
@@ -17751,46 +17702,6 @@
         ]
       },
       {
-        "key": "Parameter 3232",
-        "value": [
-          "1/32",
-          "1/16T",
-          "1/16",
-          "1/8T",
-          "1/16D",
-          "1/8",
-          "1/4T",
-          "1/8D",
-          "1/4",
-          "1/4D",
-          "1/2",
-          "1/2D",
-          "1 bar"
-        ]
-      },
-      {
-        "key": "Parameter 3239",
-        "value": [
-          "Main",
-          "Bus 1",
-          "Bus 2",
-          "Bus 3",
-          "Bus 4",
-          "Bus 5",
-          "Bus 6",
-          "Bus 7",
-          "Bus 8",
-          "Bus 9",
-          "Bus 10",
-          "Bus 11",
-          "Bus 12",
-          "Bus 13",
-          "Bus 14",
-          "Bus 15",
-          "Bus 16"
-        ]
-      },
-      {
         "key": "Parameter 3240",
         "value": [
           "Off",
@@ -17802,22 +17713,6 @@
         "value": [
           "Free",
           "Sync"
-        ]
-      },
-      {
-        "key": "Parameter 3242",
-        "value": [
-          "0",
-          "1/128",
-          "1/64",
-          "1/32T",
-          "1/32",
-          "1/16T",
-          "1/16",
-          "1/8T",
-          "1/8",
-          "1/8D",
-          "1/4"
         ]
       },
       {

@@ -2,7 +2,7 @@
 
 [English](MANUAL.md) · **Français** · [Retour au README](../README.fr.md)
 
-Version 0.57. MPCtakt est **en développement** : les pages et les réglages peuvent encore changer. Testé sur une MPC
+Version 0.57.1. MPCtakt est **en développement** : les pages et les réglages peuvent encore changer. Testé sur une MPC
 Live III uniquement.
 
 - [Comment marchent les contrôles](#comment-marchent-les-contrôles)
@@ -29,7 +29,7 @@ Live III uniquement.
 - **Interrupteur** (REVERSE, MODE, SYNC…) : chaque appui passe à l'autre valeur. Le texte du bouton donne l'état actuel.
 - Les lignes de rotatifs sont les banques de Q-Links 1, 2, 3 dans l'ordre. Toucher un rotatif ou un interrupteur allume
   sa banque (les faders du MIXER aussi). Chaque Q-Link porte le nom du contrôle qu'il tourne ; sur une liste ou un
-  interrupteur, il avance par crans : un petit mouvement (environ 3 % d'un tour) passe à la valeur suivante, un
+  interrupteur, il avance par crans : environ 10 % de la course du Q-Link passe à la valeur suivante, un
   interrupteur s'allume ou s'éteint. Les boutons poussoirs n'ont pas de Q-Link, sauf sur GEN (les Q-Links y choisissent les
   types de sons).
 - En mode Program, les Q-Links règlent Cur Pad : Level, Pan, Pitch, Gain / Cutoff, Reso, Drive, F Type / Attack, Decay,

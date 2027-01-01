@@ -2,6 +2,15 @@
 
 Newest first. The oldest notes are at the end. Page and control names are those of the version described.
 
+## 0.57.1
+- **Q-Link steps** rebuilt: the turn is measured from the MPC's own moves and added up; a setting with a few values
+  moves one value per 10 % of the travel (was 3 %, and the value could jump back and forth when the MPC keeps its own
+  value). Between steps the setting stays exactly on its value.
+- **MASTER FX**: the knobs that show different settings (FX Main ... FX Extra, LFO Dest, SC Length) no longer get a
+  fixed list from the build: Dly Time and Dly Pre go back to ms with Tempo Sync off (and turn smoothly), Rev Pre / Rev
+  Size likewise, CHORUS no longer shows note values on Cho Depth.
+- **DELAY** layout: Time, Fdbk, Width, Pre / Level, HP, LP, Dly>Rev / Tempo Sync, Ping Pong, Out, FX LFO Pad.
+
 ## 0.57
 - **Q-Links step** on lists and switches: a short turn moves a setting with a few values one value (about 3 % of a turn
   per value; a switch turns on or off). The MPC turns Q-Links as continuous knobs whatever the skin says; MPCtakt now

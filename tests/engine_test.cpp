@@ -46,7 +46,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 3256, "3256 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 3257, "3257 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -69,7 +69,7 @@ int main()
         CHECK(txt == "Off" && t2 == "Off" && t3 == "Off", "0.54: SC Pad 0, Out CC -1, Out Ch 0 (view) read Off ('%s', '%s', '%s')", txt.c_str(), t2.c_str(), t3.c_str());
     }
     {   // 0.55: MASTER FX: the slots show and edit the chosen effect; Rev Sync: note values, a ruler in bars
-        Rig m; settle();
+        Rig m; settle(); m.run(512, {}); std::this_thread::sleep_for(std::chrono::milliseconds(100));   // 0.57.1: texts once the audio runs
         m.setP("mfxsel", 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(300));
         const int rs = m.idx("revsize"), mv = m.idx("mv_a");
         m.p.setNormalised(mv, 0.25f); std::this_thread::sleep_for(std::chrono::milliseconds(400));
@@ -89,23 +89,29 @@ int main()
         Rig q; settle(); q.run(512, {}); std::this_thread::sleep_for(std::chrono::milliseconds(100));
         const int mute = q.idx("e_mute") >= 0 ? q.idx("e_mute") : q.idx("mute01"), rt = q.idx("revtype");
         q.p.setNormalised(rt, 0.0f);                                    // Room
-        const float a1 = q.p.fromHost(rt, 0.02f);                       // a small turn: stays on Room
-        q.p.setNormalised(rt, a1);
-        const int t1 = (int)std::lround(q.p.get(rt));
-        const float a2 = q.p.fromHost(rt, 0.04f);                       // past 3 %: one step, Hall
-        q.p.setNormalised(rt, a2);
-        const int t2 = (int)std::lround(q.p.get(rt));
-        const float a3 = q.p.fromHost(rt, 0.30f);                       // before the MPC is told: held
-        std::this_thread::sleep_for(std::chrono::milliseconds(60));    // the worker tells the MPC
+        q.setP("qlstep", 8.0f);                                         // 8 % of the travel per step
+        // the MPC keeps its own value and adds 1 % per tick
+        int t1 = -1; float v = 0.0f, a = 0.0f;
+        for (int k = 1; k <= 7; ++k) { v = 0.01f * k; a = q.p.fromHost(rt, v); q.p.setNormalised(rt, a); }
+        t1 = (int)std::lround(q.p.get(rt));                              // 7 %: still Room
+        v = 0.08f; a = q.p.fromHost(rt, v); q.p.setNormalised(rt, a);
+        const int t2 = (int)std::lround(q.p.get(rt));                  // 8 %: Hall
+        int back = 0;
+        for (int k = 9; k <= 15; ++k) { a = q.p.fromHost(rt, 0.01f * k); q.p.setNormalised(rt, a); if ((int)std::lround(q.p.get(rt)) != 1) back++; }
+        // the MPC reads our value back and adds 1 % per tick
+        for (int k = 0; k < 8; ++k) { a = q.p.fromHost(rt, q.p.getNormalised(rt) + 0.01f); q.p.setNormalised(rt, a); }
+        const int t3 = (int)std::lround(q.p.get(rt));                  // Plate
         const float a4 = q.p.fromHost(rt, 0.75f);                       // on a step (screen, data wheel): as it comes
-        const float a5 = q.p.fromHost(rt, 0.9f);                        // a jump: as it comes
+        q.p.setNormalised(rt, a4);
+        const float a5 = q.p.fromHost(rt, 0.1f);                        // a jump: as it comes
         const float dv = q.p.fromHost(q.idx("dlylevel"), 0.333f);       // a continuous setting: as it comes
-        CHECK(t1 == 0 && t2 == 1 && std::fabs(a2 - 0.25f) < 1e-6f && std::fabs(a3 - 0.25f) < 1e-6f && a4 == 0.75f && a5 == 0.9f && dv == 0.333f,
-              "0.57: Q-Link steps on Rev Type: %d, %d (%.3f), held %.3f, step %.2f, jump %.2f, continuous %.3f", t1, t2, a2, a3, a4, a5, dv);
+        CHECK(t1 == 0 && t2 == 1 && back == 0 && t3 == 2 && a4 == 0.75f && a5 == 0.1f && dv == 0.333f,
+              "0.57.1: Q-Link steps on Rev Type: %d, %d (no jump back: %d), %d, step %.2f, jump %.2f, continuous %.3f", t1, t2, back, t3, a4, a5, dv);
         (void)mute;
         int tog = -1;
-        {   const int ds = q.idx("dlysync"); q.p.setNormalised(ds, 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(60));
-            const float b = q.p.fromHost(ds, 0.96f); q.p.setNormalised(ds, b); tog = (int)std::lround(q.p.get(ds)); }
+        {   const int ds = q.idx("dlysync"); q.p.setNormalised(ds, 1.0f);
+            for (int k = 1; k <= 10; ++k) { const float b = q.p.fromHost(ds, 1.0f - 0.01f * k); q.p.setNormalised(ds, b); if (k == 7 && (int)std::lround(q.p.get(ds)) != 1) tog = -2; }
+            if (tog != -2) tog = (int)std::lround(q.p.get(ds)); }
         CHECK(tog == 0, "0.57: a switch's Q-Link: a short turn down turns it off (%d)", tog);
     }
     {   // 0.57: LFO Dest: the FX destinations only on the FX LFO Pad; MASTER FX's 12 slots; SC Length (ms or note)
