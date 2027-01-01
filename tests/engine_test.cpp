@@ -112,6 +112,18 @@ int main()
         {   const int ds = q.idx("dlysync"); q.p.setNormalised(ds, 1.0f);
             for (int k = 1; k <= 60; ++k) { const float b = q.p.fromHost(ds, 1.0f - 0.01f * k); q.p.setNormalised(ds, b); if (k == 40) at40 = (int)std::lround(q.p.get(ds)); }
             at60 = (int)std::lround(q.p.get(ds)); }
+        {   // 0.57.3: Dly Time in Sync: 13 note values over the knob, one per 1/12 of the travel (not one per tick)
+            const int ds = q.idx("dlysync"), dt = q.idx("dlyms"); q.p.setNormalised(ds, 1.0f); q.p.setNormalised(dt, 6.0f / 12.0f);
+            std::this_thread::sleep_for(std::chrono::milliseconds(60));
+            const float n0 = q.p.getNormalised(dt);
+            for (int k = 1; k <= 4; ++k) { const float b = q.p.fromHost(dt, n0 + 0.01f * k); q.p.setNormalised(dt, b); }
+            std::this_thread::sleep_for(std::chrono::milliseconds(60));
+            const int d5 = (int)std::lround(q.p.getNormalised(dt) * 12.0f);
+            for (int k = 5; k <= 9; ++k) { const float b = q.p.fromHost(dt, n0 + 0.01f * k); q.p.setNormalised(dt, b); }
+            std::this_thread::sleep_for(std::chrono::milliseconds(60));
+            const int d9 = (int)std::lround(q.p.getNormalised(dt) * 12.0f);
+            CHECK(d5 == 6 && d9 == 7, "0.57.3: Dly Time in Sync steps as a list: %d after 4 %%, %d after 9 %%", d5, d9);
+        }
         CHECK(at40 == 1 && at60 == 0, "0.57.2: a switch's Q-Link turns off past half the travel (%d at 40 %%, %d at 60 %%)", at40, at60);
     }
     {   // 0.57: LFO Dest: the FX destinations only on the FX LFO Pad; MASTER FX's 12 slots; SC Length (ms or note)
@@ -1562,7 +1574,8 @@ int main()
         std::string d0, d1; r.p.formatValue(r.idx("dlyms"), r.p.get(r.idx("dlyms")), d0);
         r.setP("dlyms", r.p.get(r.idx("dlyms")) + 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(200));
         r.p.formatValue(r.idx("dlyms"), r.p.get(r.idx("dlyms")), d1);
-        CHECK(d0 != d1 && !d1.empty(), "0.44.1: Dly Time in Sync: one step = the next note value (%s -> %s)", d0.c_str(), d1.c_str());
+        // 0.57.3: a value set off a note goes back to the nearest note (the knob's steps are made in fromHost)
+        CHECK(d0 == d1 && !d1.empty(), "0.57.3: Dly Time in Sync: a value off a note goes to the nearest note (%s -> %s)", d0.c_str(), d1.c_str());
     }
 
     {   // 0.44: SIMILAR: a library of 30 generated sounds (kicks, snares, hats), half named, half not

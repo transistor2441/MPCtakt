@@ -1013,7 +1013,7 @@ public:
         }
         for (int i = 0; i < kInst; ++i) { for (int v = 0; v < kVoicesPerInst; ++v) voices_[i][v].env.setSampleRate(44100.0); }
         running_.store(true);
-        tk::bb::install(mpc::contentPath("blackbox.txt"), mpc::contentPath("blackbox-alive.txt"), "0.57.2");   // 0.53.3
+        tk::bb::install(mpc::contentPath("blackbox.txt"), mpc::contentPath("blackbox-alive.txt"), "0.57.3");   // 0.53.3
         tk::bb::event(tk::bb::thHost, "plugin created");
         worker_ = std::thread([this] { workerLoop(); });
     }
@@ -5245,7 +5245,9 @@ private:
             return stepsOf(scIdx(g, f));
         }
         if (index == kSimPadType) return stepsOf(kGen0 + std::min(std::max(curInst_.load(), 0), kInst - 1));
-        // (Dly Time and the LFO Speeds in Sync already step by note values: 0.44.1)
+        // 0.57.3: Dly Time in Sync: its 13 note values sit evenly on the knob (10 ms x 200^(d/12)), so it is a list like the
+        // others (0.44.1 moved it one note value per tick of the Q-Link: far too fast). (LFO Speeds keep 0.44.1's steps.)
+        if (index == kDlyMs && get(kDlySync) >= 0.5f) return 13;
         if (index == kChoSpeed && get(kChoSync) >= 0.5f) return kNumLfoRates;
         if ((index == kRevPre || index == kRevSize) && revSync()) return index == kRevPre ? kRevPreDivs : kRevDecDivs;
         if (index == kDlyPre && get(kDlySync) >= 0.5f) return kRevPreDivs;
@@ -6207,9 +6209,7 @@ private:
             {
                 std::vector<float> st; for (int d = 0; d <= 12; ++d) st.push_back(dlyMsOfDiv(d));
                 float t = dv;
-                if (!dlySnapOn_ || !std::isfinite(dlySnap_)) t = snapNearest(dv, st);
-                else if (std::fabs(dv - dlySnap_) > 0.05f) t = snapStep(dv, dlySnap_, st);
-                else t = dlySnap_;
+                t = snapNearest(dv, st);   // 0.57.3: only puts a value set elsewhere (Sync turned on, a kit) on a note; the knob steps in fromHost
                 dlySnapOn_ = true;
                 if (std::fabs(t - dv) > 0.05f) { set(kDlyMs, t); notifyHostParameterChanged(kDlyMs); }
                 dlySnap_ = get(kDlyMs);

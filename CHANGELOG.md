@@ -2,6 +2,10 @@
 
 Newest first. The oldest notes are at the end. Page and control names are those of the version described.
 
+## 0.57.3
+- **Dly Time** in Tempo Sync: its Q-Link (and the data wheel) now steps through the 13 note values like the other lists
+  (each takes 1/13 of the travel); it used to jump one note value per tick of the Q-Link.
+
 ## 0.57.2
 - **Q-Links on lists and switches** behave as a plain knob would (each of the N values takes 1/N of the Q-Link's travel,
   as in StepFX or Loop-SaboteurXXL): a switch changes past half the travel. MPCtakt keeps the knob's position itself, so
