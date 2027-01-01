@@ -2,7 +2,7 @@
 
 [English](MANUAL.md) · **Français** · [Retour au README](../README.fr.md)
 
-Version 0.56. MPCtakt est **en développement** : les pages et les réglages peuvent encore changer. Testé sur une MPC
+Version 0.56.1. MPCtakt est **en développement** : les pages et les réglages peuvent encore changer. Testé sur une MPC
 Live III uniquement.
 
 - [Comment marchent les contrôles](#comment-marchent-les-contrôles)
@@ -27,7 +27,12 @@ Live III uniquement.
   liste ouvre son menu.
 - **Bouton poussoir** (LOAD, SAVE KIT, GENERATE…) : agit une fois par appui, rouge tant que le doigt est posé.
 - **Interrupteur** (REVERSE, MODE, SYNC…) : chaque appui passe à l'autre valeur. Le texte du bouton donne l'état actuel.
-- Les lignes de rotatifs sont les banques de Q-Links 1, 2, 3 dans l'ordre.
+- Les lignes de rotatifs sont les banques de Q-Links 1, 2, 3 dans l'ordre. Toucher un rotatif ou un interrupteur allume
+  sa banque. Chaque Q-Link porte le nom du contrôle qu'il tourne ; sur une liste ou un interrupteur, il avance par crans
+  (2 crans pour un interrupteur). Les boutons poussoirs n'ont pas de Q-Link, sauf sur GEN (les Q-Links y choisissent les
+  types de sons).
+- En mode Program, les Q-Links règlent Cur Pad : Level, Pan, Pitch, Gain / Cutoff, Reso, Drive, F Type / Attack, Decay,
+  Sus Level, Release / Start, End, Dly Send, Rev Send.
 
 Le son d'un pad traverse : Sample → SRR / Bits → Filtre et Drive → EQ → niveau et pan des LFO → Fader, Mute, Solo, Pan →
 Duck → Out. Les envois sont pris après le fader.
@@ -299,7 +304,7 @@ changer). Touche un fader et la molette le règle.
 
 ### MASTER FX
 
-Les trois effets communs. **DELAY / REVERB / CHORUS** en haut choisissent celui qui est affiché.
+Les trois effets communs. **DELAY / REVERB / CHORUS** en haut choisissent celui qui est affiché. Les rotatifs et leurs Q-Links prennent les noms des réglages de cet effet.
 
 | Delay | Ce qu'il fait |
 |---|---|

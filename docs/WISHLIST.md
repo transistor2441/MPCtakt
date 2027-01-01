@@ -16,6 +16,7 @@ Efforts : **S** = 1 version, **M** = 2 à 3, **L** = 4 à 6, **XL** = plus de 6.
 | 0.32 | MIXER ; Drive Pre / Post ; courbes réelles du filtre et de l'EQ ; kits dans le navigateur ; renommage des kits et des banques |
 | 0.33 | SRR / BR ; 5 caractères de drive ; delay, reverb et chorus en envoi ; time-stretch (onglet STRETCH) ; boutons avec texte ; MIXER revu |
 | 0.34 | Envois vers les returns de la MPC (par bus) ; sorties des effets sur bus ; delay / chorus vers la reverb ; pages DELAY, REVERB, CHORUS avec images ; durée en mesures sur STRETCH |
+| 0.56.1 | Q-Links : le toucher allume la banque (interrupteurs compris), nom du contrôle, crans sur les listes et interrupteurs, pas de boutons poussoirs sauf GEN, mode Program ; MASTER FX : noms selon l'effet, image redessinée. À vérifier sur un projet neuf |
 | 0.56 | Zoom propre à chaque pad ; ZOOM OFF sur WAVE, AMP ENV et STRETCH ; touche BROWSE : KITS, GEN, SIMILAR, BROWSE. À vérifier sur la MPC |
 | 0.55.1 | MASTER FX : Q-Links des rotatifs 1 et 2, CHORUS sur une ligne, Rev Type discret, textes après Sync coupé |
 | 0.55 | Q-Links : banques dans l'ordre des lignes ; MASTER FX (Delay, Reverb, Chorus avec sélecteur), SIDECHAIN dans MIX ; Rev Sync (axe en mesures) ; Level et Gain sur FILTER et EQ ; SIMILAR : Sim Type, référence après RANDOM ; STRETCH BPM /2, BPM *2 |

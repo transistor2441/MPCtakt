@@ -8,10 +8,10 @@ A 16-pad drum sampler plugin for standalone Akai MPCs, with per-pad effects, a s
 
 ![The EDIT page](docs/images/edit.png)
 
-> **In development, beta 0.56.** Tested on an **MPC Live III** only. It changes quickly: save your projects often, and keep a
+> **In development, beta 0.56.1.** Tested on an **MPC Live III** only. It changes quickly: save your projects often, and keep a
 > copy before you update.
 
-**[Download the latest version](https://github.com/transistor2441/MPCtakt/raw/main/download/mpctakt-0.56-mpc.zip)** ·
+**[Download the latest version](https://github.com/transistor2441/MPCtakt/raw/main/download/mpctakt-0.56.1-mpc.zip)** ·
 **[User manual](docs/MANUAL.md)** · [Changelog](CHANGELOG.md) · [Multi-output guide](docs/multiout.md)
 
 ## What it does
@@ -42,7 +42,7 @@ A 16-pad drum sampler plugin for standalone Akai MPCs, with per-pad effects, a s
 
 You need **MPC OS 3.10.1** or later.
 
-1. Download [`mpctakt-0.56-mpc.zip`](https://github.com/transistor2441/MPCtakt/raw/main/download/mpctakt-0.56-mpc.zip)
+1. Download [`mpctakt-0.56.1-mpc.zip`](https://github.com/transistor2441/MPCtakt/raw/main/download/mpctakt-0.56.1-mpc.zip)
    and unzip it.
 2. Copy the two folders `transistor2441 - VST - MPCtakt` and `transistor2441 - VST - MPCtakt Out` into a folder named
    `VST2 Plugins` at the root of a drive the MPC uses (internal, SSD, SD card or USB).

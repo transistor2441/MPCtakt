@@ -2,6 +2,16 @@
 
 Newest first. The oldest notes are at the end. Page and control names are those of the version described.
 
+## 0.56.1
+- **Q-Links**: touching a knob or a switch on the screen lights its Q-Link bank on every page (the on/off switches too);
+  each Q-Link has the name of the control it turns; lists and switches step through their values (a switch has 2 steps);
+  push buttons have no Q-Link any more, except on GEN (the Q-Links choose the types of sound there).
+- **Program Mode** Q-Links: Level, Pan, Pitch, Gain / Cutoff, Reso, Drive, F Type / Attack, Decay, Sus Level, Release /
+  Start, End, Dly Send, Rev Send of Cur Pad.
+- **MASTER FX**: the knobs and their Q-Links take the names of the chosen effect (Dly Time, Rev Size, Cho Depth...); the
+  picture follows every change of a knob and shows the chosen effect (REVERB could show DELAY's bars).
+- Test on a **new project**: a project saved before keeps its old Q-Links.
+
 ## 0.56
 - **Zoom per pad**: zooming on WAVE, AMP ENV or STRETCH applies to Cur Pad only. Another pad opens on its whole sound; a pad
   zoomed before is found again as it was left (until 0.55.1 the zoom stayed when the pad changed).

@@ -2,7 +2,7 @@
 
 **English** · [Français](MANUAL.fr.md) · [Back to the README](../README.md)
 
-Version 0.56. MPCtakt is **in development**: pages and settings can still change. Tested on an MPC Live III only.
+Version 0.56.1. MPCtakt is **in development**: pages and settings can still change. Tested on an MPC Live III only.
 
 - [How the controls work](#how-the-controls-work)
 - [Controls that are easy to confuse](#controls-that-are-easy-to-confuse)
@@ -26,7 +26,11 @@ Version 0.56. MPCtakt is **in development**: pages and settings can still change
   menu.
 - **Push button** (LOAD, SAVE KIT, GENERATE...): acts once per press and is red while your finger is down.
 - **Switch** (REVERSE, MODE, SYNC...): each press goes to the other value. The text on the button is the current state.
-- Rows of knobs are Q-Link banks 1, 2, 3 in order.
+- Rows of knobs are Q-Link banks 1, 2, 3 in order. Touching a knob or a switch lights its bank. Each Q-Link has the name
+  of the control it turns; on a list or a switch it steps (2 steps for a switch). Push buttons have no Q-Link, except on
+  GEN (the Q-Links choose the types of sound there).
+- In Program Mode the Q-Links set Cur Pad: Level, Pan, Pitch, Gain / Cutoff, Reso, Drive, F Type / Attack, Decay,
+  Sus Level, Release / Start, End, Dly Send, Rev Send.
 
 The sound of a pad goes through: Sample → SRR / Bits → Filter and Drive → EQ → LFO level and pan → Fader, Mute, Solo,
 Pan → Duck → Out. The sends are taken after the fader.
@@ -296,7 +300,7 @@ One strip per pad: number and name, meter, fader (Level), Pan, Gain, MUTE, SOLO,
 
 ### MASTER FX
 
-The three shared effects. **DELAY / REVERB / CHORUS** at the top choose the one shown.
+The three shared effects. **DELAY / REVERB / CHORUS** at the top choose the one shown. The knobs and their Q-Links take the names of that effect's settings.
 
 | Delay | What it does |
 |---|---|
