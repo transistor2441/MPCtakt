@@ -1903,11 +1903,11 @@ def post055(tui, tabs, prm, done):
             defs.append(d); have.add(key)
         return key
     # per slot (view name): the name for each effect (None: the effect has no such setting; "": the view's own name)
-    slots = {"FX Main": ("Dly Time", "Rev Size", "Cho Depth"), "FX Second": ("Dly Fdbk", "Rev Pre", "Cho Speed"),
-             "FX Third": ("Dly Width", "Rev Damp", "Cho Width"), "FX Level": ("Dly Level", "Rev Level", "Cho Level"),
-             "FX HP": ("Dly HP", "Rev HP", None), "FX LP": ("Dly LP", "Rev LP", None), "FX To Rev": ("Dly>Rev", None, "Cho>Rev"),
-             "FX Type": (None, "Rev Type", None), "Ping Pong": ("", None, None), "Tempo Sync": ("", "", None),
-             "FX Out": ("Dly Out", "Rev Out", "Cho Out")}
+    # per slot (view name): which effects have it (0.55.2: the knob's name comes from the plugin, named after the chosen
+    # effect's setting, so no fixed texts any more)
+    slots = {"FX Main": (1, 1, 1), "FX Second": (1, 1, 1), "FX Third": (1, 1, 1), "FX Level": (1, 1, 1), "FX HP": (1, 1, 0),
+             "FX LP": (1, 1, 0), "FX To Rev": (1, 0, 1), "FX Out": (1, 1, 1), "Ping Pong": (1, 0, 0), "Tempo Sync": (1, 1, 0),
+             "FX Type": (0, 1, 0)}
     for t in tabs:
         if get(t, "tabName") != "MASTER FX":
             continue
@@ -1917,17 +1917,14 @@ def post055(tui, tabs, prm, done):
             nm = get(get(e, "componentData"), "name")
             if nm not in slots:
                 out.append(e); continue
-            names = slots[nm]
-            if all(n == "" for n in names):
+            has = slots[nm]
+            if all(has):
                 out.append(e); continue
-            for i, n in enumerate(names):
-                if n is None:
+            for i, h in enumerate(has):
+                if not h:
                     continue
                 c = show_for(copy.deepcopy(e), i)
-                cd = get(c, "componentData")
-                set_(cd, "name", "%s %d" % (nm, i))
-                if n:
-                    set_(cd, "type", named(get(cd, "type"), n))
+                set_(get(c, "componentData"), "name", "%s %d" % (nm, i))
                 out.append(c)
         set_(get(t, "componentDefinition"), "componentsData", out)
         done.append("MASTER FX slots")
@@ -2087,6 +2084,150 @@ def fix_qlinks(path, tabs, prm):
         f.write(dump(q) + "\n")
 
 
+# ---- 0.55.2: the Q-Link rules, applied last, on the written TUI.json and Q-Links.json -------------------------------
+# 1. a page's banks are its rows of Q-Link controls, from bank 1, and each bank's rectangle encloses its controls;
+# 2. touching any of them selects its bank (switches too: wrapped in a component whose touch selects the bank and flips
+#    the value; a bare Button widget takes the touch and selects nothing);
+# 3. a discrete parameter has discrete steps (replacementStrings: choices, bools, small integers);
+# 5. no action buttons (LOAD, SAVE KIT, BPM /2, ...) on the Q-Links: a turn would trigger them;
+# 7. Program Mode Q-Links: the 16 most used settings of Cur Pad.
+PROGRAM_QLINKS = {13: "Level", 14: "Pan", 15: "Pitch", 16: "Gain", 9: "Cutoff", 10: "Reso", 11: "Drive", 12: "F Type",
+                  5: "Attack", 6: "Decay", 7: "Sus Level", 8: "Release", 1: "Start", 2: "End", 3: "Dly Send", 4: "Rev Send"}
+
+
+def qlinks055(tmp, prm, params, push_names, done):
+    tui_path, q_path = os.path.join(tmp, "TUI.json"), os.path.join(tmp, "Q-Links.json")
+    tui, q = load_pairs(tui_path), load_pairs(q_path)
+    kinds = {i: (p.get("kind"), len(p.get("choices") or [])) for i, p in enumerate(params)}
+    pushes = set()
+    for n in push_names:
+        try:
+            pushes.add(int(prm(n).split()[1]))
+        except KeyError:
+            pass
+    tabs = []
+    def find_tabs(o):
+        if isinstance(o, Pairs):
+            keys = [k for k, _ in o]
+            if "tabName" in keys and "fnKeyIndex" in keys:
+                tabs.append(o)
+            for _, v in o:
+                find_tabs(v)
+        elif isinstance(o, list):
+            for v in o:
+                find_tabs(v)
+    find_tabs(tui)
+    bytab = {(get(t, "fnKeyIndex") + 1, get(t, "fnKeySubIndex") + 1): t for t in tabs}
+    defs = get(get(get(tui, "pageData"), "componentDefinitions"), "localComponentDefinitions")
+    have = {get(d, "key") for d in defs}
+    reps = get(get(tui, "pageData"), "replacementStrings")
+    repkeys = {get(e, "key") for e in reps}
+    wrapped = removed = 0
+    for m in get(get(q, "Screen Mode Q-Links"), "map"):
+        t = bytab.get((get(m, "Tab"), get(m, "SubTab")))
+        if t is None or get(m, "Bank Direction") != "RowTopDown":
+            continue
+        ql = get(m, "Q-Links")
+        val = {k: v for k, v in ql}
+        if get(t, "tabName") != "GEN":   # rule 5 (GEN keeps what it has: the types)
+            for k in list(val):
+                if val[k] in pushes:
+                    val[k] = -1; removed += 1
+        banks = [[val["Q-Link %d" % n] for n in bank] for bank in BANKS_ROWTOPDOWN]
+        filled = [b for b in banks if any(v >= 0 for v in b)]
+        for bi, bank in enumerate(BANKS_ROWTOPDOWN):   # rule 1
+            src = filled[bi] if bi < len(filled) else [-1, -1, -1, -1]
+            for n, v in zip(bank, src):
+                val["Q-Link %d" % n] = v
+        for i, (key, _v) in enumerate(ql):
+            ql[i] = (key, val[key])
+        comps = get(get(t, "componentDefinition"), "componentsData")
+        where = {}
+        for c in comps:
+            try:
+                mp = get(get(c, "handle remapping"), "map")
+            except KeyError:
+                continue
+            for mm in mp:
+                v = get(mm, "value")
+                if isinstance(v, str) and v.startswith("Parameter ") and get(mm, "key") == "Data":
+                    where.setdefault(int(v.split()[1]), []).append(c)
+        old = [list(map(int, r.split())) for r in get(t, "qlinkBoundsData")]
+        def inside(r, b):
+            for v in b:
+                for c in where.get(v, [])[:1]:
+                    x, y, w_, h_ = map(int, get(get(c, "bounds"), "bounds").split())
+                    if not (r[0] <= x + w_ / 2 <= r[0] + r[2] and r[1] <= y + h_ / 2 <= r[1] + r[3]):
+                        return False
+            return True
+        keep = len(old) == len(filled) and all(inside(r, b) for r, b in zip(old, filled))   # the page's own, when right
+        if old and not keep:   # rule 1: one rectangle per bank, around its controls
+            rects = []
+            for b in filled:
+                xs = []
+                for v in b:
+                    for c in where.get(v, [])[:1]:
+                        xs.append(list(map(int, get(get(c, "bounds"), "bounds").split())))
+                if not xs:
+                    continue
+                x0 = max(0, min(r[0] for r in xs) - 6); y0 = max(0, min(r[1] for r in xs) - 6)
+                x1 = min(1280, max(r[0] + r[2] for r in xs) + 6); y1 = min(628, max(r[1] + r[3] for r in xs) + 6)
+                rects.append([x0, y0, x1, y1])
+            for a_, b_ in zip(rects, rects[1:]):   # neighbours meet half-way instead of overlapping
+                if a_[3] > b_[1] and a_[1] < b_[1] and a_[0] < b_[2] and b_[0] < a_[2]:
+                    mid = (a_[3] + b_[1]) // 2; a_[3] = mid; b_[1] = mid
+            set_(t, "qlinkBoundsData", ["%d %d %d %d" % (r[0], r[1], r[2] - r[0], r[3] - r[1]) for r in rects])
+        for v in [v for b in filled for v in b if v >= 0]:
+            kind, nch = kinds.get(v, ("float", 0))
+            key = "Parameter %d" % v
+            if kind in ("choice", "bool") and key not in repkeys and nch:   # rule 3
+                reps.append(P({"key": key, "value": list(params[v]["choices"])})); repkeys.add(key)
+            for c in where.get(v, []):   # rule 2: a bare two-state switch becomes a component that selects the bank
+                cd = get(c, "componentData")
+                if get(cd, "type") != "Button":
+                    continue
+                data = get(cd, "data")
+                try:
+                    if get(data, "numButtonsInGroup") != 1 or get(data, "buttonId") != 1:
+                        continue
+                    on, off = get(data, "onImage"), get(data, "offImage")
+                except KeyError:
+                    continue
+                if (kind == "choice" and nch != 2) or kind not in ("choice", "bool"):
+                    continue
+                w, h = list(map(int, get(get(c, "bounds"), "bounds").split()))[2:]
+                strip_img = "tk_qs_%s" % off.replace("tk_", "")
+                key = "qswitch %s %dx%d" % (off, w, h)
+                if key not in have:
+                    defs.append(P({"key": key, "value": {
+                        "version": 2,
+                        "actions": [{"version": 1, "onAction": "Mouse Down", "handler": "Q-Link", "handleName": "Data", "additionalData": ""},
+                                    {"version": 1, "onAction": "Mouse Down", "handler": "Toggle Switch", "handleName": "Data", "additionalData": ""}],
+                        "backgroundData": {"version": 1, "focussed": {"version": 1, "colour": "00000000", "image": ""},
+                                           "unfocussed": {"version": 1, "colour": "00000000", "image": ""}},
+                        "ignoreMousePresses": False, "disableCoarseDataWheel": False,
+                        "componentsData": [strip("state", strip_img, 2, "Data", rect(0, 0, w, h))]}}))
+                    have.add(key)
+                    a, b = Image.open(os.path.join(tmp, off)).convert("RGBA"), Image.open(os.path.join(tmp, on)).convert("RGBA")
+                    im = Image.new("RGBA", (a.width, a.height * 2), (0, 0, 0, 0)); im.paste(a, (0, 0)); im.paste(b.resize(a.size), (0, a.height))
+                    im.save(os.path.join(tmp, strip_img))
+                set_(cd, "type", key)
+                set_(cd, "data", P({"version": 1, "handleName": "Data"}))
+                wrapped += 1
+    prog = get(q, "Program Mode Q-Links")   # rule 7
+    for i, (k, _v) in enumerate(prog):
+        n = int(k.split()[-1])
+        try:
+            prog[i] = (k, int(prm(PROGRAM_QLINKS[n]).split()[1]))
+        except (KeyError, ValueError):
+            pass
+    with open(tui_path, "w", encoding="utf-8") as f:
+        f.write(dump(tui) + "\n")
+    with open(q_path, "w", encoding="utf-8") as f:
+        f.write(dump(q) + "\n")
+    done.append("Q-Links: %d action buttons off, %d switches select their bank" % (removed, wrapped))
+
+
 def main():
     sdk = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else ".")
     project = os.path.join(sdk, "plugins", "MPCtakt")
@@ -2216,7 +2357,8 @@ def main():
                              ("SC Pad", ["Off"] + [str(k) for k in range(1, 17)]), ("SC Out Ch", ["Off"] + [str(k) for k in range(1, 17)]),
                              ("SC Out CC", ["Off"] + [str(k) for k in range(0, 120)]),
                              ("SC Min", [str(k) for k in range(0, 128)]), ("SC Max", [str(k) for k in range(0, 128)]),
-                             ("LFO Sel", ["LFO 1", "LFO 2", "LFO 3"]), ("SC Sel", ["A", "B"]), ("MFX Sel", ["Delay", "Reverb", "Chorus"])):
+                             ("LFO Sel", ["LFO 1", "LFO 2", "LFO 3"]), ("SC Sel", ["A", "B"]), ("MFX Sel", ["Delay", "Reverb", "Chorus"])) + \
+                            tuple(json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "steps.json"))).items()):   # 0.55.2: whole numbers on Q-Links
             key = prm(name)
             if not any(get(e, "key") == key for e in reps):
                 reps.append(P({"key": key, "value": values}))
@@ -2254,6 +2396,7 @@ def main():
             button_png(tmp, img, text.upper(), w, h, on)
         fill_qlinks(os.path.join(tmp, "Q-Links.json"), tui, idx)
         fix_qlinks(os.path.join(tmp, "Q-Links.json"), tabs, prm)
+        qlinks055(tmp, prm, params, push_names, done)
         skins = os.path.join(project, "skins")
         if os.path.isdir(skins):
             shutil.rmtree(skins)

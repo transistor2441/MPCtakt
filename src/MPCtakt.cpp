@@ -986,7 +986,7 @@ public:
         }
         for (int i = 0; i < kInst; ++i) { for (int v = 0; v < kVoicesPerInst; ++v) voices_[i][v].env.setSampleRate(44100.0); }
         running_.store(true);
-        tk::bb::install(mpc::contentPath("blackbox.txt"), mpc::contentPath("blackbox-alive.txt"), "0.56");   // 0.53.3
+        tk::bb::install(mpc::contentPath("blackbox.txt"), mpc::contentPath("blackbox-alive.txt"), "0.56.1");   // 0.53.3
         tk::bb::event(tk::bb::thHost, "plugin created");
         worker_ = std::thread([this] { workerLoop(); });
     }
@@ -3452,10 +3452,11 @@ private:
     // 0.54: the LFO page and the SIDECHAIN page show views of the LFO / sidechain chosen by LFO Sel / SC Sel. As the EDIT
     // page's mirrors (syncEditor): a view turned on the page writes what it shows; what changed elsewhere (or another
     // selection) is copied into the views. The pictures (wave, dot, rings, lamp, play head) are copied from the chosen one.
-    std::atomic<bool> viewsReload_{true};
+    std::atomic<bool> viewsReload_{true}, fxRedrawNow_{false};
     std::atomic<int64_t> viewOpenedAt_{0};
     int lvSelLast_ = -1, scSelLast_ = -1; int64_t viewOpenSeen_ = 0, viewNudge1_ = 0, viewNudge2_ = 0;
     float lvLast_[kNumLv] = {}, scvLast_[kNumScFields] = {};
+    bool viewTurned_ = false;
     int mvSelLast_ = -1, stPadLast_ = -1; float mvLast_[kNumMv] = {}, stLast_ = 0.0f;   // 0.55
     void syncViews(std::chrono::steady_clock::time_point now)
     {
@@ -3469,7 +3470,7 @@ private:
             if (fresh) { if (getNormalised(view) != t) { setNormalised(view, t); queueNotify(view); } last = t; return; }
             const float v = getNormalised(view);
             // 0.55.1: a hair (nudgeAndNotify, to make the MPC read a text again) is not a turn
-            if (std::fabs(v - last) > 5e-6f) { setNormalised(target, v); last = v; queueNotify(target); }   // turned on the page
+            if (std::fabs(v - last) > 5e-6f) { setNormalised(target, v); last = v; queueNotify(target); viewTurned_ = true; }   // turned on the page
             else if (std::fabs(t - last) > 5e-6f) { setNormalised(view, t); last = t; queueNotify(view); }   // changed elsewhere
         };
         const bool lvNew = l != lvSelLast_, scNew = g != scSelLast_;
@@ -3483,9 +3484,16 @@ private:
                 if (pg == pgDelay || pg == pgReverb || pg == pgChorus)
                 { page_.store(e == 0 ? pgDelay : e == 1 ? pgReverb : pgChorus, std::memory_order_release); fxPageOpened_.store(true, std::memory_order_release); }
                 force = true;
-                for (int i = 0; i < kNumMv; ++i) nudgeAndNotify(kMv0 + i);   // the texts change with the effect (0.55.1: nudged, or the MPC keeps the old ones)
+                // 0.55.2: the names and texts of the slots change with the effect: the MPC reads them again on a display update
+                requestDisplayUpdate();
             }
             mvSelLast_ = e;
+            if (!dynNames_.load(std::memory_order_relaxed) && blkCount_ > 0) { dynNames_.store(true, std::memory_order_release); requestDisplayUpdate(); }
+            {   // 0.55.2: the picture is the chosen effect's even if the selection changed while another page was shown
+                const int pg = page_.load(std::memory_order_acquire), want = e == 0 ? pgDelay : e == 1 ? pgReverb : pgChorus;
+                if ((pg == pgDelay || pg == pgReverb || pg == pgChorus) && pg != want)
+                { page_.store(want, std::memory_order_release); fxPageOpened_.store(true, std::memory_order_release); }
+            }
             static const int ringOf[3][2] = { {-1, 27}, {28, -1}, {29, -1} };   // = kRingNames: Dly Fdbk 27, Rev Size 28, Cho Depth 29
             for (int k = 0; k < 2; ++k) setDisplay(kMvRing0 + k, ringOf[e][k] >= 0 ? get(kRing0 + ringOf[e][k]) : 0.0f, force);
             const int ci = std::min(std::max(curInst_.load(), 0), kInst - 1);
@@ -3508,6 +3516,7 @@ private:
             force = true;
         }
         lvSelLast_ = l; scSelLast_ = g;
+        if (viewTurned_) { viewTurned_ = false; fxRedrawNow_.store(true, std::memory_order_release); }   // 0.55.2
         // film strips are drawn only when their value changes: resent 0.25 s and 0.9 s after the page opens
         const int64_t ms = nowMs(), op = viewOpenedAt_.load(std::memory_order_acquire);
         if (op != viewOpenSeen_) { viewOpenSeen_ = op; viewNudge1_ = op + 250; viewNudge2_ = op + 900; force = true; }
@@ -3840,13 +3849,14 @@ private:
         if (fxPageOpened_.exchange(false, std::memory_order_acq_rel))
         { force = true; fxFlipAt_[0] = now + std::chrono::milliseconds(250); fxFlipAt_[1] = now + std::chrono::milliseconds(900); }
         for (auto& t : fxFlipAt_) if (t.time_since_epoch().count() != 0 && now >= t) { t = {}; force = true; }
+        const bool redrawNow = fxRedrawNow_.exchange(false, std::memory_order_acq_rel);   // 0.55.2: a view turned
         const int pg = page_.load(std::memory_order_acquire);
         const bool onFx = pg >= pgFilter && pg <= pgScB;
         if (now >= fxResend_) { if (onFx) force = true; fxResend_ = now + std::chrono::seconds(3); }
         if (force) forceFlip_ = !forceFlip_;
         const int ci = std::min(std::max(curInst_.load(), 0), kInst - 1);
         // 0.32: curves and meters, only for the page shown (about 15 times a second)
-        if (force || now >= fxCurveAt_)
+        if (force || redrawNow || now >= fxCurveAt_)
         {
             fxCurveAt_ = now + std::chrono::milliseconds(66);
             const bool freshC = liveInst_.load(std::memory_order_acquire) == ci;
@@ -5085,6 +5095,19 @@ private:
   public:
     int automateCountForTest() const { return automates_.load(); }
     float scPosForTest(int g) const { return scPosSec_[g].load(); }
+    // 0.55.2: MASTER FX: each slot is named after what it shows (the Q-Links and the knob labels say "Rev Size", not
+    // "FX Main"). Only once the audio runs: the build's parameter dump reads the declared names.
+    const char* dynamicName(int index) const override
+    {
+        if (index < kMv0 || index >= kMv0 + kNumMv || !dynNames_.load(std::memory_order_acquire)) return nullptr;
+        static const char* n[3][kNumMv] = {
+            {"Dly Time", "Dly Fdbk", "Dly Width", "Dly Level", "Dly HP", "Dly LP", "Dly>Rev", "Dly Out", "Ping Pong", "Tempo Sync", nullptr},
+            {"Rev Size", "Rev Pre", "Rev Damp", "Rev Level", "Rev HP", "Rev LP", nullptr, "Rev Out", nullptr, "Tempo Sync", "Rev Type"},
+            {"Cho Depth", "Cho Speed", "Cho Width", "Cho Level", nullptr, nullptr, "Cho>Rev", "Cho Out", nullptr, nullptr, nullptr} };
+        const int e = std::min(std::max((int)std::lround(get(kMfxSel)), 0), 2);
+        return n[e][index - kMv0];
+    }
+    std::atomic<bool> dynNames_{false};
     std::string simRefForTest(int pad) const { return simPad_[pad].ref; }
     int displayUpdatesForTest() const { return displayUpdates_.load(); }
     void loadKitForTest(int bank, int prog) { std::lock_guard<std::mutex> l(stateMutex_); loadKit(bank, prog); }

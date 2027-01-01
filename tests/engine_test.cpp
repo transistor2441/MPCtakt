@@ -85,6 +85,16 @@ int main()
         const double rt = tk::FdnReverb::rt60Of(1, tk::FdnReverb::sizeOfRt60(1, 2.0));
         CHECK(std::fabs(rt - 2.0) < 1e-6, "0.55: the reverb's Size for a 2 s decay gives 2 s (%.4f)", rt);
     }
+    {   // 0.55.2: MASTER FX slots are named after the chosen effect's settings (once the audio runs)
+        Rig dn;
+        const char* before = dn.p.dynamicName(kMv0);
+        settle(); dn.run(512, {}); dn.setP("mfxsel", 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        const char* rev = dn.p.dynamicName(kMv0); const char* hidden = dn.p.dynamicName(kMv0 + 8);
+        dn.setP("mfxsel", 2.0f); std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        const char* cho = dn.p.dynamicName(kMv0 + 1);
+        CHECK(before == nullptr && rev && std::string(rev) == "Rev Size" && hidden == nullptr && cho && std::string(cho) == "Cho Speed",
+              "0.55.2: MASTER FX names: none before the audio runs, then '%s' (Reverb), '%s' (Chorus)", rev ? rev : "-", cho ? cho : "-");
+    }
     {   // 0.55: SIMILAR's Type is Gen NN of Cur Pad
         Rig st; settle();
         st.setP("simptype", (float)tk::syn::stClap); std::this_thread::sleep_for(std::chrono::milliseconds(400));
@@ -1351,6 +1361,7 @@ int main()
         const int rulerFree = (int)r.p.get(r.idx("xruler"));
         r.setP("dlysync", 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(400));
         const int rulerSync = (int)r.p.get(r.idx("xruler"));
+        r.setP("mfxsel", 1.0f);   // 0.55.2: MASTER FX shows the chosen effect's picture
         r.p.formatValue(r.idx("prober"), 0.0f, pr); std::this_thread::sleep_for(std::chrono::milliseconds(400));
         const int rulerRev = (int)r.p.get(r.idx("xruler"));
         CHECK(rulerSync == 1 && rulerFree == 3 && rulerRev >= 3, "rulers: delay Sync = 2 bars (%d), Free 300 ms single echo = 0.5 s (%d), reverb in seconds (%d)", rulerSync, rulerFree, rulerRev);
