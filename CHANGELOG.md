@@ -2,6 +2,24 @@
 
 Newest first. The oldest notes are at the end. Page and control names are those of the version described.
 
+## 0.57
+- **Q-Links step** on lists and switches: a short turn moves a setting with a few values one value (about 3 % of a turn
+  per value; a switch turns on or off). The MPC turns Q-Links as continuous knobs whatever the skin says; MPCtakt now
+  does the steps itself (only once the audio runs).
+- **MIXER**: touching a fader lights its Q-Link bank.
+- **MASTER FX** packed to the left, no holes; row 3: Tempo Sync, then Ping Pong (DELAY) / Freeze (REVERB) / Flanger
+  (CHORUS), then the rest. New: **Dly Pre** (pre-delay before the first echo: ms, or a note value with Tempo Sync),
+  **Freeze** (the reverb's tail holds), **Cho HP / Cho LP**, **Tempo Sync** for the chorus (Cho Speed as a note value,
+  8 bars .. 1/64), **Flanger** (a short delay with feedback). **FX LFO Pad** moved from FX to MASTER FX. A slot an
+  effect does not use has no name and its Q-Link does nothing. The CHORUS picture: the voice's delay over a time ruler.
+- **LFO Dest**: Dly Time, Dly Fdbk, Rev Size and Cho Depth are offered only on the FX LFO Pad (no menu on this knob any
+  more: its list depends on the pad).
+- **SIDECHAIN**: one **SC Length** knob, in ms or as a note value (SC Len Mode); no small extra knob.
+- Selectors (DELAY / REVERB / CHORUS, SC A / B, LFO 1 / 2 / 3) 160 x 44: stacked at the right of the picture on MASTER
+  FX and SIDECHAIN, in the top line on LFO.
+- FILTER / EQ: the spectrum starts empty (its bars were all at 0 dB the first time the page opened).
+- New parameters at the end of the list: projects and automation made before are not shifted.
+
 ## 0.56.1
 - **Q-Links**: touching a knob or a switch on the screen lights its Q-Link bank on every page (the on/off switches too);
   each Q-Link has the name of the control it turns; lists and switches step through their values (a switch has 2 steps);

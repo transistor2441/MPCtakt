@@ -2,7 +2,7 @@
 
 [English](MANUAL.md) · **Français** · [Retour au README](../README.fr.md)
 
-Version 0.56.1. MPCtakt est **en développement** : les pages et les réglages peuvent encore changer. Testé sur une MPC
+Version 0.57. MPCtakt est **en développement** : les pages et les réglages peuvent encore changer. Testé sur une MPC
 Live III uniquement.
 
 - [Comment marchent les contrôles](#comment-marchent-les-contrôles)
@@ -28,8 +28,9 @@ Live III uniquement.
 - **Bouton poussoir** (LOAD, SAVE KIT, GENERATE…) : agit une fois par appui, rouge tant que le doigt est posé.
 - **Interrupteur** (REVERSE, MODE, SYNC…) : chaque appui passe à l'autre valeur. Le texte du bouton donne l'état actuel.
 - Les lignes de rotatifs sont les banques de Q-Links 1, 2, 3 dans l'ordre. Toucher un rotatif ou un interrupteur allume
-  sa banque. Chaque Q-Link porte le nom du contrôle qu'il tourne ; sur une liste ou un interrupteur, il avance par crans
-  (2 crans pour un interrupteur). Les boutons poussoirs n'ont pas de Q-Link, sauf sur GEN (les Q-Links y choisissent les
+  sa banque (les faders du MIXER aussi). Chaque Q-Link porte le nom du contrôle qu'il tourne ; sur une liste ou un
+  interrupteur, il avance par crans : un petit mouvement (environ 3 % d'un tour) passe à la valeur suivante, un
+  interrupteur s'allume ou s'éteint. Les boutons poussoirs n'ont pas de Q-Link, sauf sur GEN (les Q-Links y choisissent les
   types de sons).
 - En mode Program, les Q-Links règlent Cur Pad : Level, Pan, Pitch, Gain / Cutoff, Reso, Drive, F Type / Attack, Decay,
   Sus Level, Release / Start, End, Dly Send, Rev Send.
@@ -158,7 +159,6 @@ Quatre bandes, une par colonne. Une bande à 0 dB ne coûte rien.
 | **Send 1 à 4** | Quantité envoyée vers une piste MPCtakt Out dont le Bus est Send 1 à 4. |
 | **SRR** | Réduction d'échantillonnage : garde un échantillon sur N (1 = rien, jusqu'à 64). |
 | **Bits** | Résolution, de 16 (propre) à 1. |
-| **FX LFO Pad** | Les effets communs n'appartiennent à aucun pad. Ce réglage choisit le seul pad dont les LFO peuvent bouger Dly Time, Dly Fdbk, Rev Size et Cho Depth. |
 
 ### LFO
 
@@ -167,7 +167,7 @@ autour d'un rotatif montre qu'un LFO le fait bouger.
 
 | Réglage | Ce qu'il fait |
 |---|---|
-| **Dest** | Ce qui bouge : Pitch, Level, Pan, Cutoff, Reso, Drive, Start, le gain et la fréquence des bandes d'EQ, SRR, Bits, les envois, et pour le FX LFO Pad les effets communs. **Nxt Speed** et **Nxt Depth** font bouger le LFO suivant (1 → 2 → 3 → 1). |
+| **Dest** | Ce qui bouge : Pitch, Level, Pan, Cutoff, Reso, Drive, Start, le gain et la fréquence des bandes d'EQ, SRR, Bits, les envois, et sur le FX LFO Pad seulement (réglé dans MASTER FX) Dly Time, Dly Fdbk, Rev Size et Cho Depth : sur les autres pads ces destinations ne sont pas proposées. **Nxt Speed** et **Nxt Depth** font bouger le LFO suivant (1 → 2 → 3 → 1). |
 | **Depth** | Quantité, -64 à 63. Une valeur négative retourne l'onde. |
 | **Wave** | Tri, Sine, Square, Saw, Exp, Ramp, Random. |
 | **Sync** | Allumé : Speed est une valeur de note, au tempo. Éteint (Free) : une fréquence en Hz. |
@@ -304,7 +304,12 @@ changer). Touche un fader et la molette le règle.
 
 ### MASTER FX
 
-Les trois effets communs. **DELAY / REVERB / CHORUS** en haut choisissent celui qui est affiché. Les rotatifs et leurs Q-Links prennent les noms des réglages de cet effet.
+Les trois effets communs. **DELAY / REVERB / CHORUS**, à droite de l'image, choisissent celui qui est affiché. Les
+rotatifs et leurs Q-Links prennent les noms des réglages de cet effet, rangés à gauche sans trou. Un emplacement que
+l'effet n'utilise pas n'a pas de nom et son Q-Link ne fait rien.
+
+**FX LFO Pad** (sur les trois effets) : les effets communs n'appartiennent à aucun pad. Ce réglage choisit le seul pad
+dont les LFO peuvent bouger Dly Time, Dly Fdbk, Rev Size et Cho Depth.
 
 | Delay | Ce qu'il fait |
 |---|---|
@@ -317,6 +322,7 @@ Les trois effets communs. **DELAY / REVERB / CHORUS** en haut choisissent celui 
 | **Dly Level** | Volume de l'effet. |
 | **Dly>Rev** | Part des échos envoyée dans la reverb. |
 | **Dly Out** | Main ou un bus. |
+| **Dly Pre** | Attente avant le premier écho : 0 à 500 ms, ou une valeur de note avec Tempo Sync. Les échos suivants restent espacés de Dly Time. |
 
 | Reverb | Ce qu'il fait |
 |---|---|
@@ -327,11 +333,15 @@ Les trois effets communs. **DELAY / REVERB / CHORUS** en haut choisissent celui 
 | **Rev Damp** | Au-dessus de cette fréquence, la queue s'assombrit. |
 | **Rev HP**, **Rev LP** | Coupent les graves et les aigus. |
 | **Rev Level**, **Rev Out** | Volume et sortie. |
+| **Freeze** | Allumé : la queue tient sans s'éteindre et plus aucun son n'y entre. Éteint : elle décroît normalement. |
 
 | Chorus | Ce qu'il fait |
 |---|---|
 | **Cho Depth**, **Cho Speed** | Ampleur et vitesse du mouvement. |
-| **Cho Width** | Largeur stéréo. |
+| **Tempo Sync** | Allumé : Cho Speed est une durée de cycle en valeur de note (8 bars à 1/64). |
+| **Cho Width** | Largeur stéréo (décalage de la voix de droite). |
+| **Cho HP**, **Cho LP** | Coupent les graves et les aigus du chorus. |
+| **Flanger** | Allumé : délai très court avec réinjection, l'effet « avion » du flanger. |
 | **Cho Level**, **Cho>Rev**, **Cho Out** | Volume, part envoyée dans la reverb, sortie. |
 
 Si tu n'entends rien, monte d'abord l'envoi du pad dans FX > FX.
@@ -342,7 +352,7 @@ MUTE et SOLO des 16 pads. Voir aussi les [banques de pads](#les-banques-de-pads)
 
 ### SIDECHAIN
 
-Deux sidechains. **SC A / SC B** en haut choisissent celui qui est affiché. Pour faire baisser un pad avec le kick : mets
+Deux sidechains. **SC A / SC B**, à droite de l'image, choisissent celui qui est affiché. Pour faire baisser un pad avec le kick : mets
 **SC Pad** sur le pad du kick, puis **Duck** sur A pour le pad qui doit baisser.
 
 | Réglage | Ce qu'il fait |
@@ -352,7 +362,7 @@ Deux sidechains. **SC A / SC B** en haut choisissent celui qui est affiché. Pou
 | **SC Tension** | Déforme la remontée : plus tôt en dessous de 0, plus tard au-dessus. |
 | **SC Attack** | Temps de descente, 0 à 200 ms. |
 | **SC Hold** | Temps passé en bas. |
-| **SC Len Mode**, **SC Length / Len Sync** | Longueur en ms, ou en valeur de note. |
+| **SC Len Mode**, **SC Length** | Longueur en ms, ou en valeur de note : le même rotatif, selon SC Len Mode. |
 | **SC Depth** | Profondeur de la baisse. |
 | **SC Vel Sens** | 0 : toujours la même baisse. 100 : une frappe forte baisse davantage. |
 | **SC Trig Mode** | One Shot : la longueur décide. Held : reste en bas tant que le pad est tenu. |

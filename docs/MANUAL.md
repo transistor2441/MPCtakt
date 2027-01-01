@@ -2,7 +2,7 @@
 
 **English** · [Français](MANUAL.fr.md) · [Back to the README](../README.md)
 
-Version 0.56.1. MPCtakt is **in development**: pages and settings can still change. Tested on an MPC Live III only.
+Version 0.57. MPCtakt is **in development**: pages and settings can still change. Tested on an MPC Live III only.
 
 - [How the controls work](#how-the-controls-work)
 - [Controls that are easy to confuse](#controls-that-are-easy-to-confuse)
@@ -26,9 +26,10 @@ Version 0.56.1. MPCtakt is **in development**: pages and settings can still chan
   menu.
 - **Push button** (LOAD, SAVE KIT, GENERATE...): acts once per press and is red while your finger is down.
 - **Switch** (REVERSE, MODE, SYNC...): each press goes to the other value. The text on the button is the current state.
-- Rows of knobs are Q-Link banks 1, 2, 3 in order. Touching a knob or a switch lights its bank. Each Q-Link has the name
-  of the control it turns; on a list or a switch it steps (2 steps for a switch). Push buttons have no Q-Link, except on
-  GEN (the Q-Links choose the types of sound there).
+- Rows of knobs are Q-Link banks 1, 2, 3 in order. Touching a knob, a switch or a MIXER fader lights its bank. Each
+  Q-Link has the name of the control it turns; on a list or a switch it steps: a small move (about 3 % of a turn) goes
+  to the next value, a switch turns on or off. Push buttons have no Q-Link, except on GEN (the Q-Links choose the types
+  of sound there).
 - In Program Mode the Q-Links set Cur Pad: Level, Pan, Pitch, Gain / Cutoff, Reso, Drive, F Type / Attack, Decay,
   Sus Level, Release / Start, End, Dly Send, Rev Send.
 
@@ -156,7 +157,6 @@ Four bands, one per column. A band at 0 dB costs nothing.
 | **Send 1 to 4** | Amount sent to an MPCtakt Out track whose Bus is Send 1 to 4. |
 | **SRR** | Sample-rate reduction: keeps one sample in N (1 = off, up to 64). |
 | **Bits** | Resolution, 16 (clean) to 1. |
-| **FX LFO Pad** | The shared effects belong to no pad. This chooses the one pad whose LFOs may move Dly Time, Dly Fdbk, Rev Size and Cho Depth. |
 
 ### LFO
 
@@ -165,7 +165,7 @@ an LFO is moving it.
 
 | Control | What it does |
 |---|---|
-| **Dest** | What moves: Pitch, Level, Pan, Cutoff, Reso, Drive, Start, the gain and frequency of the EQ bands, SRR, Bits, the sends, and for the FX LFO Pad the shared effects. **Nxt Speed** and **Nxt Depth** move the next LFO (1 → 2 → 3 → 1). |
+| **Dest** | What moves: Pitch, Level, Pan, Cutoff, Reso, Drive, Start, the gain and frequency of the EQ bands, SRR, Bits, the sends, and on the FX LFO Pad only (set on MASTER FX) Dly Time, Dly Fdbk, Rev Size and Cho Depth: other pads do not offer these. **Nxt Speed** and **Nxt Depth** move the next LFO (1 → 2 → 3 → 1). |
 | **Depth** | Amount, -64 to 63. Negative turns the wave upside down. |
 | **Wave** | Tri, Sine, Square, Saw, Exp, Ramp, Random. |
 | **Sync** | On: Speed is a note value at the tempo. Off (Free): a frequency in Hz. |
@@ -300,7 +300,12 @@ One strip per pad: number and name, meter, fader (Level), Pan, Gain, MUTE, SOLO,
 
 ### MASTER FX
 
-The three shared effects. **DELAY / REVERB / CHORUS** at the top choose the one shown. The knobs and their Q-Links take the names of that effect's settings.
+The three shared effects. **DELAY / REVERB / CHORUS**, at the right of the picture, choose the one shown. The knobs and
+their Q-Links take the names of that effect's settings, packed to the left with no holes. A slot the effect does not use
+has no name and its Q-Link does nothing.
+
+**FX LFO Pad** (on all three): the shared effects belong to no pad. This chooses the one pad whose LFOs may move Dly
+Time, Dly Fdbk, Rev Size and Cho Depth.
 
 | Delay | What it does |
 |---|---|
@@ -313,6 +318,7 @@ The three shared effects. **DELAY / REVERB / CHORUS** at the top choose the one 
 | **Dly Level** | Volume of the effect. |
 | **Dly>Rev** | Part of the echoes sent to the reverb. |
 | **Dly Out** | Main or a bus. |
+| **Dly Pre** | Wait before the first echo: 0 to 500 ms, or a note value with Tempo Sync. The next echoes stay Dly Time apart. |
 
 | Reverb | What it does |
 |---|---|
@@ -323,11 +329,15 @@ The three shared effects. **DELAY / REVERB / CHORUS** at the top choose the one 
 | **Rev Damp** | Above this frequency, the tail gets darker. |
 | **Rev HP**, **Rev LP** | Cut the lows and highs. |
 | **Rev Level**, **Rev Out** | Volume and output. |
+| **Freeze** | On: the tail holds without dying and no new sound goes in. Off: it decays as usual. |
 
 | Chorus | What it does |
 |---|---|
 | **Cho Depth**, **Cho Speed** | Amount and speed of the movement. |
-| **Cho Width** | Stereo width. |
+| **Tempo Sync** | On: Cho Speed is a cycle length as a note value (8 bars to 1/64). |
+| **Cho Width** | Stereo width (how much later the right voice moves). |
+| **Cho HP**, **Cho LP** | Cut the lows and the highs of the chorus. |
+| **Flanger** | On: a very short delay with feedback, the flanger's "jet". |
 | **Cho Level**, **Cho>Rev**, **Cho Out** | Volume, part sent to the reverb, output. |
 
 If you hear nothing, raise the pad's send on FX > FX first.
@@ -338,7 +348,7 @@ MUTE and SOLO for the 16 pads. See also [pad banks](#pad-banks) C, E and G.
 
 ### SIDECHAIN
 
-Two sidechains. **SC A / SC B** at the top choose the one shown. To make a pad drop with the kick: set **SC Pad** to the
+Two sidechains. **SC A / SC B**, at the right of the picture, choose the one shown. To make a pad drop with the kick: set **SC Pad** to the
 kick's pad, then **Duck** to A on the pad that should drop.
 
 | Control | What it does |
@@ -348,7 +358,7 @@ kick's pad, then **Duck** to A on the pad that should drop.
 | **SC Tension** | Bends the return: below 0 sooner, above 0 later. |
 | **SC Attack** | Time to go down, 0 to 200 ms. |
 | **SC Hold** | Time spent at the bottom. |
-| **SC Len Mode**, **SC Length / Len Sync** | Length in ms, or as a note value. |
+| **SC Len Mode**, **SC Length** | Length in ms, or as a note value: the same knob, as SC Len Mode says. |
 | **SC Depth** | How far it drops. |
 | **SC Vel Sens** | 0: always the same drop. 100: harder hits drop more. |
 | **SC Trig Mode** | One Shot: the length decides. Held: stays down while the pad is held. |
