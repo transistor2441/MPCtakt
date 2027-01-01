@@ -417,10 +417,7 @@
           "param": "Bits",
           "widget": "knob"
         },
-        {
-          "param": "FX LFO Pad",
-          "widget": "knob"
-        },
+        "empty",
         "empty"
       ]
     },
@@ -443,8 +440,7 @@
         },
         {
           "param": "LFO Dest",
-          "widget": "knob",
-          "overlay": "menu"
+          "widget": "knob"
         },
         {
           "param": "LFO Wave",
@@ -811,23 +807,24 @@
         },
         {
           "param": "FX Out",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Ping Pong",
-          "widget": "switch"
+          "widget": "knob"
         },
         {
           "param": "Tempo Sync",
           "widget": "switch"
         },
         {
-          "param": "FX Type",
-          "widget": "knob",
-          "overlay": "menu"
+          "param": "Ping Pong",
+          "widget": "switch"
         },
-        "empty"
+        {
+          "param": "FX Type",
+          "widget": "knob"
+        },
+        {
+          "param": "FX Extra",
+          "widget": "knob"
+        }
       ]
     },
     {
@@ -931,12 +928,7 @@
         },
         {
           "param": "SC Len Sync",
-          "widget": "knob",
-          "overlay": "menu",
-          "visibleWhen": {
-            "param": "SC Len Mode",
-            "choice": "Sync"
-          }
+          "widget": "knob"
         },
         {
           "param": "SC Depth",

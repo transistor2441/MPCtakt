@@ -701,6 +701,11 @@ def make_fx_pngs(out):
 GCX, GCW, GCOLS = 190, 900, 90          # curves: left, width (= the ruler), columns of 10 px (0.32)
 SPEC_BANDS, SPEC_LEVELS = 30, 16         # 0.54: spectrum behind the FILTER / EQ curves
 SEL_X, SEL_W, SEL_H = 760, 128, 34       # 0.54: LFO 1 / 2 / 3 and A / B selectors in the page's top line
+# 0.57: all selectors 160 x 44 (they were missed): LFO's in the top line; MASTER FX's and SIDECHAIN's stacked at the right
+# of the picture
+SEL_W, SEL_H = 160, 44
+SEL_RX, SEL_RY, SEL_RDY = 1100, 38, 50
+LFO_SEL_X = 648
 GLEVELS = 24
 GFRAMES = 1 + GLEVELS * (GLEVELS + 1) // 2
 METER_FRAMES = 32
@@ -739,7 +744,8 @@ def page_fx(prm, name):
             for i in range(3):
                 c.append(entry("lfo sel %d" % (i + 1), "Button", {"version": 2, "onImage": "tk_sel_l%d_on.png" % (i + 1), "offImage": "tk_sel_l%d.png" % (i + 1),
                                                                   "buttonId": i, "numButtonsInGroup": 3, "handleName": prm("LFO Sel"), "gestureBehaviour": "Instant"},
-                               rect(SEL_X + i * (SEL_W + 8), 0, SEL_W, SEL_H)))
+                               rect(LFO_SEL_X + i * (SEL_W + 8), 0, SEL_W, SEL_H)))
+            set_(get(c[0], "bounds"), "bounds", rect(GX, 0, LFO_SEL_X - GX - 8, 33))   # the pad's name stops before them
         c += [label("probe", "Value", prm("Probe L%s" % l), rect(1180, 2, 90, 30), 22.0, "00000000"),
               strip("scope", "tk_scope.png", len(WAVES), prm("Ic Wave%s" % l), rect(SCX, SCY, SCW, SCH)),
               xypad("dot", prm("H L%sX" % l), prm("H L%sY" % l), "tk_dot.png", rect(SCX, SCY, SCW, SCH)),
@@ -929,9 +935,9 @@ def make_038_pngs(out):
     # 0.39: sidechain play head (a thin line, centred in an xypad as wide as the picture) and trigger lamp (off, on)
     hd = Image.new("RGBA", (3, XH), (0, 0, 0, 0)); ImageDraw.Draw(hd).rectangle([1, 0, 1, XH - 1], fill=(0xff, 0xff, 0xff, 0xe0))
     hd.save(os.path.join(out, "tk_schead.png"))
-    lp = Image.new("RGBA", (60, 120), (0, 0, 0, 0)); dl = ImageDraw.Draw(lp)
-    dl.ellipse([8, 8, 51, 51], fill=(0x2a, 0x2a, 0x2e, 0xff), outline=(0x6a, 0x6a, 0x70, 0xff), width=2)
-    dl.ellipse([2, 62, 57, 117], fill=(0x5a, 0x10, 0x20, 0xff)); dl.ellipse([8, 68, 51, 111], fill=(0xff, 0x3a, 0x5a, 0xff), outline=(0xff, 0xc0, 0xc8, 0xff), width=2)
+    lp = Image.new("RGBA", (40, 80), (0, 0, 0, 0)); dl = ImageDraw.Draw(lp)   # 0.57: 40 x 40 under the A / B selectors
+    dl.ellipse([5, 5, 34, 34], fill=(0x2a, 0x2a, 0x2e, 0xff), outline=(0x6a, 0x6a, 0x70, 0xff), width=2)
+    dl.ellipse([1, 41, 38, 78], fill=(0x5a, 0x10, 0x20, 0xff)); dl.ellipse([5, 45, 34, 74], fill=(0xff, 0x3a, 0x5a, 0xff), outline=(0xff, 0xc0, 0xc8, 0xff), width=2)
     lp.save(os.path.join(out, "tk_lamp.png"))
 
 
@@ -1362,16 +1368,16 @@ def post034(tui, tabs, prm, done):
                 for i, t in enumerate(("dly", "rev", "cho")):
                     add.append(entry("mfx sel %s" % t, "Button", {"version": 2, "onImage": "tk_sel_%s_on.png" % t, "offImage": "tk_sel_%s.png" % t,
                                                                  "buttonId": i, "numButtonsInGroup": 3, "handleName": prm("MFX Sel"), "gestureBehaviour": "Instant"},
-                                     rect(SEL_X + i * (SEL_W + 8), 0, SEL_W, SEL_H)))
+                                     rect(SEL_RX, SEL_RY + i * SEL_RDY, SEL_W, SEL_H)))
             if name in ("SC A", "SC B", "SIDECHAIN"):   # 0.39: play head over the curve, trigger lamp at the right
                 g = "V" if name == "SIDECHAIN" else name[-1]
                 if name == "SIDECHAIN":   # 0.54: one page, sidechain A or B chosen by SC Sel
                     for i, t in enumerate(("a", "b")):
                         add.append(entry("sc sel %s" % t, "Button", {"version": 2, "onImage": "tk_sel_%s_on.png" % t, "offImage": "tk_sel_%s.png" % t,
                                                                     "buttonId": i, "numButtonsInGroup": 2, "handleName": prm("SC Sel"), "gestureBehaviour": "Instant"},
-                                         rect(SEL_X + 136 + i * (SEL_W + 8), 0, SEL_W, SEL_H)))
+                                         rect(SEL_RX, SEL_RY + i * SEL_RDY, SEL_W, SEL_H)))
                 add.append(xypad("sc head", prm("H SC " + g), FIXED_MID, "tk_schead.png", rect(GCX - 1, 38, XW + 3, XH)))
-                add.append(strip("sc lamp", "tk_lamp.png", 2, prm("SC Lamp " + g), rect(GCX + XW + 30, 56, 60, 60)))
+                add.append(strip("sc lamp", "tk_lamp.png", 2, prm("SC Lamp " + g), rect(SEL_RX + (SEL_W - 40) // 2, SEL_RY + 2 * SEL_RDY + 4, 40, 40)))
             comps.extend(P(add))
             done.append("%s picture" % name)
 
@@ -1468,10 +1474,10 @@ def pngs054(out):
     for key, txt in (("l1", "LFO 1"), ("l2", "LFO 2"), ("l3", "LFO 3"), ("a", "SC A"), ("b", "SC B"), ("dly", "DELAY"), ("rev", "REVERB"), ("cho", "CHORUS")):
         for on in (False, True):
             im = Image.new("RGBA", (SEL_W, SEL_H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
-            d.rounded_rectangle([1, 1, SEL_W - 2, SEL_H - 2], radius=7, fill=(0xd3, 0x11, 0x45, 0xff) if on else (0x2a, 0x2a, 0x2e, 0xff),
+            d.rounded_rectangle([1, 1, SEL_W - 2, SEL_H - 2], radius=9, fill=(0xd3, 0x11, 0x45, 0xff) if on else (0x2a, 0x2a, 0x2e, 0xff),
                                 outline=(0xff, 0xff, 0xff, 0xff) if on else (0x6a, 0x6a, 0x70, 0xff), width=2)
-            ft = font(20); tw = d.textlength(txt, font=ft)
-            d.text(((SEL_W - tw) / 2, 5), txt, fill=(0xff, 0xff, 0xff, 0xff) if on else (0xbd, 0xbd, 0xbd, 0xff), font=ft)
+            ft = font(23); tw = d.textlength(txt, font=ft)
+            d.text(((SEL_W - tw) / 2, (SEL_H - 30) / 2), txt, fill=(0xff, 0xff, 0xff, 0xff) if on else (0xbd, 0xbd, 0xbd, 0xff), font=ft)
             im.save(os.path.join(out, "tk_sel_%s%s.png" % (key, "_on" if on else "")))
 
 
@@ -1879,7 +1885,7 @@ def write_desktop_gui(tui_path, out_path, done, scale=DESKTOP_SCALE, groups=None
                                                                        W * scale, H * scale, scale))
 
 
-def post055(tui, tabs, prm, done):
+def post055(tui, tabs, prm, done, sw_images=None):
     """0.55: MASTER FX: each slot shows only for the effects that have it (MFX Sel), with the effect's own name on the
     first three; FILTER / EQ: Level and Gain of Cur Pad at the right of the meter"""
     defs = get(get(get(tui, "pageData"), "componentDefinitions"), "localComponentDefinitions")
@@ -1905,9 +1911,10 @@ def post055(tui, tabs, prm, done):
     # per slot (view name): the name for each effect (None: the effect has no such setting; "": the view's own name)
     # per slot (view name): which effects have it (0.55.2: the knob's name comes from the plugin, named after the chosen
     # effect's setting, so no fixed texts any more)
-    slots = {"FX Main": (1, 1, 1), "FX Second": (1, 1, 1), "FX Third": (1, 1, 1), "FX Level": (1, 1, 1), "FX HP": (1, 1, 0),
-             "FX LP": (1, 1, 0), "FX To Rev": (1, 0, 1), "FX Out": (1, 1, 1), "Ping Pong": (1, 0, 0), "Tempo Sync": (1, 1, 0),
-             "FX Type": (0, 1, 0)}
+    # 0.57: every effect packed to the left: only the 12th slot (FX LFO Pad for DELAY) is not used by all three; the
+    # second switch is Ping Pong / Freeze / Flanger (one picture per effect, the same view)
+    slots = {"FX Extra": (1, 0, 0)}
+    sw_words = {"Ping Pong": ("PING PONG", "FREEZE", "FLANGER")}
     for t in tabs:
         if get(t, "tabName") != "MASTER FX":
             continue
@@ -1915,6 +1922,20 @@ def post055(tui, tabs, prm, done):
         out = []
         for e in comps:
             nm = get(get(e, "componentData"), "name")
+            if nm in sw_words:   # 0.57: one switch per effect, each with its own words
+                cd = get(e, "componentData"); data = get(cd, "data")
+                off = get(data, "offImage")
+                for i, word in enumerate(sw_words[nm]):
+                    c = show_for(copy.deepcopy(e), i)
+                    set_(get(c, "componentData"), "name", "%s %d" % (nm, i))
+                    slug = "fx_" + word.lower().replace(" ", "_")
+                    d2 = get(get(c, "componentData"), "data")
+                    set_(d2, "offImage", "tk_sw_%s.png" % slug); set_(d2, "onImage", "tk_sw_%s_on.png" % slug)
+                    if sw_images is not None and off in sw_images:
+                        top, big, w, h, lit = sw_images[off]
+                        sw_images["tk_sw_%s.png" % slug] = ("", word, w, h, False); sw_images["tk_sw_%s_on.png" % slug] = ("", word, w, h, True)
+                    out.append(c)
+                continue
             if nm not in slots:
                 out.append(e); continue
             has = slots[nm]
@@ -1966,6 +1987,11 @@ def post039(tui, tabs, prm, done):
             done.append("%s twin" % b)
         if name in ("SC A", "SC B", "SIDECHAIN"):
             g = "" if name == "SIDECHAIN" else name[-1]   # 0.54: the SIDECHAIN page's views are "SC Len Sync" ...
+            if name == "SIDECHAIN":   # 0.57: one length knob (ms or a note value, the plugin says which): no extra knob
+                comps.extend(P([label("sc max", "Value", prm("SC Max"), rect(23, 38, 160, 30), 22.0, "ffbdbdbd"),
+                                label("sc min", "Value", prm("SC Min"), rect(23, 104, 160, 30), 22.0, "ffbdbdbd")]))
+                done.append("SIDECHAIN +Min/Max")
+                continue
             ls = find(t, "SC%s Len Sync" % g)
             ln = copy.deepcopy(ls)   # Length (ms): a small knob at the right of the curve, shown when Len Mode = ms
             set_(get(ln, "componentData"), "name", "SC%s Length" % g)
@@ -2142,6 +2168,35 @@ def qlinks055(tmp, prm, params, push_names, done):
         for i, (key, _v) in enumerate(ql):
             ql[i] = (key, val[key])
         comps = get(get(t, "componentDefinition"), "componentsData")
+        qvals = {v for v in val.values() if v >= 0}
+        for c in comps:   # 0.57: rule 2 for the MIXER's faders: a bare Slider selects nothing; wrapped, a touch selects its bank
+            cd = get(c, "componentData")
+            if get(cd, "type") != "Slider":
+                continue
+            data = get(cd, "data")
+            h = get(data, "handleName")
+            if not (isinstance(h, str) and h.startswith("Parameter ")) or int(h.split()[1]) not in qvals:
+                continue
+            w, hh = list(map(int, get(get(c, "bounds"), "bounds").split()))[2:]
+            key = "qslider %s %dx%d" % (get(data, "thumbImage"), w, hh)
+            if key not in have:
+                child = copy.deepcopy(c)
+                set_(get(child, "componentData"), "name", "slider")
+                set_(get(get(child, "componentData"), "data"), "handleName", "Data")
+                set_(get(child, "bounds"), "bounds", rect(0, 0, w, hh))
+                defs.append(P({"key": key, "value": {
+                    "version": 2,
+                    "actions": [{"version": 1, "onAction": "Mouse Down", "handler": "Q-Link", "handleName": "Data", "additionalData": ""}],
+                    "backgroundData": {"version": 1, "focussed": {"version": 1, "colour": "00000000", "image": ""},
+                                       "unfocussed": {"version": 1, "colour": "00000000", "image": ""}},
+                    "ignoreMousePresses": False, "disableCoarseDataWheel": False,
+                    "componentsData": []}}))
+                get(get(defs[-1], "value"), "componentsData").append(child)
+                have.add(key)
+            set_(cd, "type", key)
+            set_(cd, "data", P({"version": 1, "handleName": "Data"}))
+            set_(get(c, "handle remapping"), "map", [P({"key": "Data", "value": h})])
+            wrapped += 1
         where = {}
         for c in comps:
             try:
@@ -2177,6 +2232,11 @@ def qlinks055(tmp, prm, params, push_names, done):
                 if a_[3] > b_[1] and a_[1] < b_[1] and a_[0] < b_[2] and b_[0] < a_[2]:
                     mid = (a_[3] + b_[1]) // 2; a_[3] = mid; b_[1] = mid
             set_(t, "qlinkBoundsData", ["%d %d %d %d" % (r[0], r[1], r[2] - r[0], r[3] - r[1]) for r in rects])
+        if get(t, "tabName") == "LFO":   # 0.57: the first bank's frame starts under the LFO 1 / 2 / 3 selectors (44 high)
+            rs = [list(map(int, r.split())) for r in get(t, "qlinkBoundsData")]
+            if rs and rs[0][1] < SEL_H + 1:
+                rs[0][3] -= SEL_H + 1 - rs[0][1]; rs[0][1] = SEL_H + 1
+                set_(t, "qlinkBoundsData", ["%d %d %d %d" % tuple(r) for r in rs])
         for v in [v for b in filled for v in b if v >= 0]:
             kind, nch = kinds.get(v, ("float", 0))
             key = "Parameter %d" % v
@@ -2370,7 +2430,7 @@ def main():
         post050(tui, tabs, prm, done)   # before post039: it makes the list overlay of EDIT's Color
         post039(tui, tabs, prm, done)
         post044(tui, tabs, prm, done)
-        post055(tui, tabs, prm, done)
+        post055(tui, tabs, prm, done, sw_images)
         add_rings(tui, tabs, prm, done)
         with open(tui_path, "w", encoding="utf-8") as f:
             f.write(dump(tui) + "\n")

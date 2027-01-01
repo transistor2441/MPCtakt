@@ -46,7 +46,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 3249, "3249 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 3256, "3256 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -85,14 +85,92 @@ int main()
         const double rt = tk::FdnReverb::rt60Of(1, tk::FdnReverb::sizeOfRt60(1, 2.0));
         CHECK(std::fabs(rt - 2.0) < 1e-6, "0.55: the reverb's Size for a 2 s decay gives 2 s (%.4f)", rt);
     }
+    {   // 0.57: Q-Links by steps: off-step values from the host move a short setting one step at a time
+        Rig q; settle(); q.run(512, {}); std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        const int mute = q.idx("e_mute") >= 0 ? q.idx("e_mute") : q.idx("mute01"), rt = q.idx("revtype");
+        q.p.setNormalised(rt, 0.0f);                                    // Room
+        const float a1 = q.p.fromHost(rt, 0.02f);                       // a small turn: stays on Room
+        q.p.setNormalised(rt, a1);
+        const int t1 = (int)std::lround(q.p.get(rt));
+        const float a2 = q.p.fromHost(rt, 0.04f);                       // past 3 %: one step, Hall
+        q.p.setNormalised(rt, a2);
+        const int t2 = (int)std::lround(q.p.get(rt));
+        const float a3 = q.p.fromHost(rt, 0.30f);                       // before the MPC is told: held
+        std::this_thread::sleep_for(std::chrono::milliseconds(60));    // the worker tells the MPC
+        const float a4 = q.p.fromHost(rt, 0.75f);                       // on a step (screen, data wheel): as it comes
+        const float a5 = q.p.fromHost(rt, 0.9f);                        // a jump: as it comes
+        const float dv = q.p.fromHost(q.idx("dlylevel"), 0.333f);       // a continuous setting: as it comes
+        CHECK(t1 == 0 && t2 == 1 && std::fabs(a2 - 0.25f) < 1e-6f && std::fabs(a3 - 0.25f) < 1e-6f && a4 == 0.75f && a5 == 0.9f && dv == 0.333f,
+              "0.57: Q-Link steps on Rev Type: %d, %d (%.3f), held %.3f, step %.2f, jump %.2f, continuous %.3f", t1, t2, a2, a3, a4, a5, dv);
+        (void)mute;
+        int tog = -1;
+        {   const int ds = q.idx("dlysync"); q.p.setNormalised(ds, 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(60));
+            const float b = q.p.fromHost(ds, 0.96f); q.p.setNormalised(ds, b); tog = (int)std::lround(q.p.get(ds)); }
+        CHECK(tog == 0, "0.57: a switch's Q-Link: a short turn down turns it off (%d)", tog);
+    }
+    {   // 0.57: LFO Dest: the FX destinations only on the FX LFO Pad; MASTER FX's 12 slots; SC Length (ms or note)
+        Rig v; settle(); v.run(512, {});
+        v.setP("fxpad", 1.0f); v.setP("curInst", 2.0f);   // Cur Pad = pad 2, FX LFO Pad = pad 1
+        std::this_thread::sleep_for(std::chrono::milliseconds(150));
+        const int dv = v.idx("lv_Dest");
+        v.p.setNormalised(dv, 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(150));
+        std::string t2; v.p.formatValue(dv, 1.0f, t2);
+        v.setP("curInst", 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(150));
+        v.p.setNormalised(dv, 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(150));
+        std::string t1; v.p.formatValue(dv, 1.0f, t1);
+        CHECK(t2 == "Cho Send" && t1 == "Cho Depth", "0.57: LFO Dest ends on '%s' (pad 2) and '%s' (the FX LFO Pad)", t2.c_str(), t1.c_str());
+        v.setP("mfxsel", 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(150));
+        const int x = v.idx("mv_x"), ty = v.idx("mv_out"), fr = v.idx("mv_ping");
+        v.p.setNormalised(ty, 0.75f); v.p.setNormalised(fr, 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(150));
+        const int rtype = (int)std::lround(v.p.get(v.idx("revtype"))), frz = (int)std::lround(v.p.get(v.idx("revfreeze")));
+        v.setP("mfxsel", 0.0f); std::this_thread::sleep_for(std::chrono::milliseconds(150));
+        v.p.setNormalised(x, 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(150));
+        const int fp = (int)std::lround(v.p.get(v.idx("fxpad")));
+        v.setP("revfreeze", 0.0f);
+        CHECK(rtype == 3 && frz == 1 && fp == 16, "0.57: MASTER FX: Reverb's slot 8 = Rev Type (%d), switch = Freeze (%d); Delay's 12th = FX LFO Pad (%d)", rtype, frz, fp);
+        const int sl = v.idx("scvlsync"), lm = v.idx("scalmode");
+        v.setP("scalmode", 0.0f); std::this_thread::sleep_for(std::chrono::milliseconds(150));
+        v.p.setNormalised(sl, v.p.param(v.idx("scalen")).toNormalised(500.0f)); std::this_thread::sleep_for(std::chrono::milliseconds(150));
+        const float ms = v.p.get(v.idx("scalen"));
+        std::string lt; v.p.formatValue(sl, v.p.getNormalised(sl), lt);
+        CHECK(lm >= 0 && std::fabs(ms - 500.0f) < 2.0f && lt.find("500") != std::string::npos, "0.57: SC Length in ms mode sets SCA Length (%.1f, '%s')", ms, lt.c_str());
+    }
+    {   // 0.57: Dly Pre: the first echo comes after pre-delay + time; Freeze holds the tail; the flanger stays finite
+        const double sr = 44100.0; const int n = 44100;
+        tk::StereoDelay d; d.prepare(sr);
+        std::vector<float> in((size_t)n, 0.0f), z((size_t)n, 0.0f), ol((size_t)n, 0.0f), orr((size_t)n, 0.0f); in[0] = 1.0f;
+        for (int k = 0; k < 100; ++k) d.process(in.data(), in.data(), ol.data(), orr.data(), 0, sr, 4410.0f, 0.0f, false, 1.0f, 20.0f, 20000.0f, 1.0f, 8820.0f);
+        d.process(in.data(), in.data(), ol.data(), orr.data(), n, sr, 4410.0f, 0.0f, false, 1.0f, 20.0f, 20000.0f, 1.0f, 8820.0f);
+        int pk = 0; for (int i = 1; i < n; ++i) if (std::fabs(ol[(size_t)i]) > std::fabs(ol[(size_t)pk])) pk = i;
+        CHECK(std::abs(pk - 13230) < 4, "0.57: Dly Pre 200 ms + Dly Time 100 ms: first echo at %d samples (13230)", pk);
+        tk::FdnReverb r; r.prepare(sr);
+        std::vector<float> noise((size_t)n); for (int i = 0; i < n; ++i) noise[(size_t)i] = (float)((i * 7919 % 2003) / 1001.5 - 1.0) * 0.3f;
+        auto rms = [](const std::vector<float>& a) { double e = 0; for (float v : a) e += (double)v * v; return std::sqrt(e / a.size()); };
+        std::fill(ol.begin(), ol.end(), 0.0f); std::fill(orr.begin(), orr.end(), 0.0f);
+        r.process(noise.data(), noise.data(), ol.data(), orr.data(), n, 0.3f, 10.0f, 8000.0f, 20.0f, 20000.0f, 1.0f, 1, false);
+        std::fill(ol.begin(), ol.end(), 0.0f); std::fill(orr.begin(), orr.end(), 0.0f);
+        r.process(z.data(), z.data(), ol.data(), orr.data(), 4410, 0.3f, 10.0f, 8000.0f, 20.0f, 20000.0f, 1.0f, 1, true);   // freeze on
+        std::vector<float> a(ol.begin(), ol.begin() + 4410);
+        for (int k = 0; k < 6; ++k) { std::fill(ol.begin(), ol.end(), 0.0f); r.process(z.data(), z.data(), ol.data(), orr.data(), n, 0.3f, 10.0f, 8000.0f, 20.0f, 20000.0f, 1.0f, 1, true); }
+        std::vector<float> b(ol.begin() + n - 4410, ol.end());
+        const double ra = rms(a), rb = rms(b);
+        for (int k = 0; k < 3; ++k) { std::fill(ol.begin(), ol.end(), 0.0f); r.process(z.data(), z.data(), ol.data(), orr.data(), n, 0.3f, 10.0f, 8000.0f, 20.0f, 20000.0f, 1.0f, 1, false); }
+        const double rc = rms(ol);
+        CHECK(ra > 1e-4 && rb > 0.5 * ra && rb < 1.5 * ra && rc < 0.05 * ra, "0.57: Freeze holds the tail 6 s (%.5f -> %.5f), released it dies (%.6f)", ra, rb, rc);
+        tk::StereoChorus c; c.prepare(sr);
+        std::fill(ol.begin(), ol.end(), 0.0f); std::fill(orr.begin(), orr.end(), 0.0f);
+        c.process(noise.data(), noise.data(), ol.data(), orr.data(), n, sr, 1.0f, 0.5f, 1.0f, 1.0f, 200.0f, 5000.0f, true);
+        bool fin = true; double pkc = 0; for (float v : ol) { fin = fin && std::isfinite(v); pkc = std::max(pkc, (double)std::fabs(v)); }
+        CHECK(fin && pkc < 4.0 && pkc > 0.01, "0.57: the flanger stays finite and bounded (peak %.3f)", pkc);
+    }
     {   // 0.55.2: MASTER FX slots are named after the chosen effect's settings (once the audio runs)
         Rig dn;
         const char* before = dn.p.dynamicName(kMv0);
         settle(); dn.run(512, {}); dn.setP("mfxsel", 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(300));
-        const char* rev = dn.p.dynamicName(kMv0); const char* hidden = dn.p.dynamicName(kMv0 + 8);
+        const char* rev = dn.p.dynamicName(kMv0); const char* hidden = dn.p.dynamicName(kMvX);
         dn.setP("mfxsel", 2.0f); std::this_thread::sleep_for(std::chrono::milliseconds(200));
         const char* cho = dn.p.dynamicName(kMv0 + 1);
-        CHECK(before == nullptr && rev && std::string(rev) == "Rev Size" && hidden == nullptr && cho && std::string(cho) == "Cho Speed",
+        CHECK(before == nullptr && rev && std::string(rev) == "Rev Size" && hidden && std::string(hidden) == " " && cho && std::string(cho) == "Cho Speed",
               "0.55.2: MASTER FX names: none before the audio runs, then '%s' (Reverb), '%s' (Chorus)", rev ? rev : "-", cho ? cho : "-");
     }
     {   // 0.55: SIMILAR's Type is Gen NN of Cur Pad
@@ -1611,6 +1689,7 @@ int main()
         }
         {   // 0.53.4: a kit load tells the MPC nothing setting by setting (it froze the MPC while playing): one display update
             r.setP("autoLoad", 0.0f);
+            std::this_thread::sleep_for(std::chrono::milliseconds(400));   // 0.57: what the pages before still had to tell is told
             const int before = r.p.automateCountForTest();
             r.p.loadKitForTest(0, 1);
             const int burst = r.p.automateCountForTest() - before;

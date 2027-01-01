@@ -81,7 +81,7 @@ int main(int argc, char** argv)
             case 4: { char id[8]; std::snprintf(id, sizeof id, "pit%02d", 1 + (int)(rng() % 16)); setP(id, (float)((int)(rng() % 25) - 12)); break; }
             case 5: setP("curInst", (float)(1 + rng() % 16)); break;
             case 6: setP("kitBank", (float)(rng() % 2)); ++loads; break;
-            case 7: { const int i = (int)(rng() % (unsigned)nParams); p.setNormalised(i, (float)(rng() % 1000) / 1000.0f); break; }   // any knob
+            case 7: { const int i = (int)(rng() % (unsigned)nParams); p.setNormalised(i, p.fromHost(i, (float)(rng() % 1000) / 1000.0f)); break; }   // any knob (0.57: as the host sets it)
             case 8: setP("kitSave", 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(30)); setP("kitSave", 0.0f); ++saves; break;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(rng() % 25));

@@ -40,14 +40,17 @@ struct DelayLine
 struct StereoDelay
 {
     DelayLine l, r; OnePole lpL, lpR, hpL, hpR;
-    float cur = 0.0f;
-    void prepare(double sr) { l.init((int)(sr * 2.6) + 8); r.init((int)(sr * 2.6) + 8); cur = 0.0f; }
-    void clear() { l.clear(); r.clear(); lpL.clear(); lpR.clear(); hpL.clear(); hpR.clear(); }
-    // in / out are separate buffers; out is added to
+    DelayLine pL, pR;   // 0.57: pre-delay (before the first echo)
+    float cur = 0.0f, curPre = -1.0f;
+    void prepare(double sr) { l.init((int)(sr * 2.6) + 8); r.init((int)(sr * 2.6) + 8); pL.init((int)(sr * 1.05) + 8); pR.init((int)(sr * 1.05) + 8); cur = 0.0f; curPre = -1.0f; }
+    void clear() { l.clear(); r.clear(); pL.clear(); pR.clear(); lpL.clear(); lpR.clear(); hpL.clear(); hpR.clear(); }
+    // in / out are separate buffers; out is added to. preSmp: the first echo comes preSmp + timeSmp after the sound
     void process(const float* inL, const float* inR, float* outL, float* outR, int n, double sr, float timeSmp, float fb,
-                 bool ping, float width, float hp, float lp, float level)
+                 bool ping, float width, float hp, float lp, float level, float preSmp = 0.0f)
     {
         if (l.buf.empty()) return;
+        preSmp = std::min(std::max(preSmp, 0.0f), (float)pL.mask - 4.0f);
+        if (curPre < 0.0f) curPre = preSmp;
         timeSmp = std::min(std::max(timeSmp, 4.0f), (float)l.mask - 4.0f);
         if (cur <= 0.0f) cur = timeSmp;
         lpL.setLp(lp, sr); lpR.setLp(lp, sr); hpL.setLp(hp, sr); hpR.setLp(hp, sr);
@@ -55,11 +58,15 @@ struct StereoDelay
         for (int i = 0; i < n; ++i)
         {
             cur += (timeSmp - cur) * 0.0005f;
+            curPre += (preSmp - curPre) * 0.0005f;
+            float xl = inL[i], xr = inR[i];
+            pL.push(xl); pR.push(xr);
+            if (curPre >= 1.0f) { xl = pL.read(curPre); xr = pR.read(curPre); }
             float dl = l.read(cur), dr = r.read(cur);
             dl = hpL.hp(lpL.lp(dl)); dr = hpR.hp(lpR.lp(dr));
-            const float mono = 0.5f * (inL[i] + inR[i]);
+            const float mono = 0.5f * (xl + xr);
             if (ping) { l.push(flushDenorm(mono + fb * dr)); r.push(flushDenorm(fb * dl)); }
-            else      { l.push(flushDenorm(inL[i] + fb * dl)); r.push(flushDenorm(inR[i] + fb * dr)); }
+            else      { l.push(flushDenorm(xl + fb * dl)); r.push(flushDenorm(xr + fb * dr)); }
             // width: 0 = mono return, 1 = full stereo
             const float m = 0.5f * (dl + dr), s = 0.5f * (dl - dr) * width;
             outL[i] += level * (m + s); outR[i] += level * (m - s);
@@ -76,6 +83,7 @@ struct FdnReverb
     int len[N] = {}, diffLen[4] = {};
     double sr = 44100.0, modPh = 0.0;   // 0.34: two lines slowly modulated (less metallic ringing)
     float lastSize = -1.0f; int lastType = -1;
+    float frz = 0.0f;   // 0.57: Freeze, 0..1 (glides): the tail holds (no decay, no damping, no new sound)
     // 0.39: types. Spring: a chain of short all-passes (dispersion: the "boing"); Shimmer: the tail pitched up an octave
     // and fed back into the reverb
     static constexpr int kSpr = 8;
@@ -115,9 +123,10 @@ struct FdnReverb
         return std::min(1.0, std::max(0.0, std::log(std::max(rt, 1e-3) / base) / std::log(mult)));
     }
     void process(const float* inL, const float* inR, float* outL, float* outR, int n, float size, float preMs, float dampHz,
-                 float hp, float lp, float level, int type = tHall)
+                 float hp, float lp, float level, int type = tHall, bool freeze = false)
     {
         if (pre.buf.empty()) return;
+        const float frzTo = freeze ? 1.0f : 0.0f, frzK = (float)(1.0 / (0.05 * sr));
         if (size != lastSize || type != lastType)
         {   // line lengths 30..110 ms scaled by size (mutually prime-ish ratios); smaller for Room, Plate, Spring
             static const double base[N] = {0.0311, 0.0373, 0.0419, 0.0461, 0.0533, 0.0593, 0.0647, 0.0727};
@@ -138,7 +147,8 @@ struct FdnReverb
         const float preD = std::min(std::max(preMs * 0.001f * (float)sr, 1.0f), (float)pre.mask - 2.0f);
         for (int i = 0; i < n; ++i)
         {
-            pre.push(0.5f * (inL[i] + inR[i]) + (type == tShimmer ? shimK * shimFb : 0.0f));
+            frz += std::max(-frzK, std::min(frzK, frzTo - frz));
+            pre.push(0.5f * (inL[i] + inR[i]) * (1.0f - frz) + (type == tShimmer ? shimK * shimFb * (1.0f - frz) : 0.0f));
             float x = pre.read(preD);
             if (type == tSpring)
                 for (int k = 0; k < kSpr; ++k)   // dispersion: short all-passes with a high coefficient
@@ -160,14 +170,18 @@ struct FdnReverb
             const float m = (float)(0.0003 * sr) * modDepth * (float)std::sin(2.0 * kPi * modPh);
             float o[N];
             for (int k = 0; k < N; ++k)
-                o[k] = damp[k].lp(k == 1 ? line[k].read((float)len[k] + m) : k == 6 ? line[k].read((float)len[k] - m) : line[k].tap(len[k]));
+            {
+                const float raw = k == 1 ? line[k].read((float)len[k] + m) : k == 6 ? line[k].read((float)len[k] - m) : line[k].tap(len[k]);
+                const float dmp = damp[k].lp(raw);
+                o[k] = frz > 0.0f ? dmp + (raw - dmp) * frz : dmp;
+            }
             // Hadamard 8 (normalised): butterflies
             float h[N]; for (int k = 0; k < N; ++k) h[k] = o[k];
             for (int s = 1; s < N; s <<= 1)
                 for (int a = 0; a < N; a += 2 * s)
                     for (int b = a; b < a + s; ++b) { const float u = h[b], v = h[b + s]; h[b] = u + v; h[b + s] = u - v; }
             const float nrm = 0.35355339f;   // 1/sqrt(8)
-            for (int k = 0; k < N; ++k) line[k].push(flushDenorm(x + g[k] * h[k] * nrm));
+            for (int k = 0; k < N; ++k) line[k].push(flushDenorm(x + (g[k] + (0.9995f - g[k]) * frz) * h[k] * nrm));
             const float l = outHpL.hp(outLpL.lp(o[0] - o[2] + o[4] - o[6] + 0.5f * (o[1] - o[7]))),
                         r = outHpR.hp(outLpR.lp(o[1] - o[3] + o[5] - o[7] + 0.5f * (o[6] - o[0])));
             outL[i] += level * 0.5f * l; outR[i] += level * 0.5f * r;
@@ -194,22 +208,29 @@ struct FdnReverb
 // ---- chorus: two modulated delays (L / R in quadrature), 5..25 ms
 struct StereoChorus
 {
-    DelayLine l, r; double ph = 0.0;
+    DelayLine l, r; double ph = 0.0; OnePole lpL, lpR, hpL, hpR; float fbL = 0.0f, fbR = 0.0f;
     void prepare(double sr) { l.init((int)(sr * 0.05) + 8); r.init((int)(sr * 0.05) + 8); }
-    void clear() { l.clear(); r.clear(); }
+    void clear() { l.clear(); r.clear(); lpL.clear(); lpR.clear(); hpL.clear(); hpR.clear(); fbL = fbR = 0.0f; }
+    // voice delay: chorus 12 ms +- 8 ms x depth; 0.57: flanger 2.5 ms +- 2 ms x depth with feedback (the comb sweeps)
+    static double baseMs(bool flanger) { return flanger ? 2.5 : 12.0; }
+    static double depthMs(bool flanger) { return flanger ? 2.0 : 8.0; }
     void process(const float* inL, const float* inR, float* outL, float* outR, int n, double sr, float depth, float speedHz,
-                 float width, float level)
+                 float width, float level, float hp = 20.0f, float lp = 20000.0f, bool flanger = false)
     {
         if (l.buf.empty()) return;
         const double inc = speedHz / sr;
-        const float base = (float)(0.012 * sr), dep = (float)(0.008 * sr) * depth;
+        const float base = (float)(baseMs(flanger) * 0.001 * sr), dep = (float)(depthMs(flanger) * 0.001 * sr) * depth;
         const double off = 0.25 * width;   // phase offset of the right side (quarter cycle at full width)
+        lpL.setLp(lp, sr); lpR.setLp(lp, sr); hpL.setLp(hp, sr); hpR.setLp(hp, sr);
+        const float fb = flanger ? 0.7f : 0.0f;
         for (int i = 0; i < n; ++i)
         {
-            l.push(inL[i]); r.push(inR[i]);
+            l.push(flushDenorm(inL[i] + fb * fbL)); r.push(flushDenorm(inR[i] + fb * fbR));
             ph += inc; if (ph >= 1.0) ph -= 1.0;
             const float ml = base + dep * (float)std::sin(2.0 * kPi * ph), mr = base + dep * (float)std::sin(2.0 * kPi * (ph + off));
-            outL[i] += level * l.read(ml); outR[i] += level * r.read(mr);
+            const float wl = l.read(std::max(1.0f, ml)), wr = r.read(std::max(1.0f, mr));
+            fbL = wl; fbR = wr;
+            outL[i] += level * hpL.hp(lpL.lp(wl)); outR[i] += level * hpR.hp(lpR.lp(wr));
         }
     }
 };

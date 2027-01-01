@@ -396,15 +396,27 @@ constexpr int kRevSync = kMvRing0 + 2;                          // 0.55: Free / 
 constexpr int kSimPadType = kRevSync + 1;
 // 0.56: ZOOM OFF (push): WAVE, AMP ENV and STRETCH
 constexpr int kZoomOff = kSimPadType + 1;
-constexpr int kNumParams = kZoomOff + 1;
-// 0.55: what slot i of MASTER FX shows for effect e (0 Delay, 1 Reverb, 2 Chorus); -1 = nothing
+// 0.57: Dly Pre (ms, or a note value with Dly Sync), Rev Freeze, Cho HP / LP, Cho Sync (Speed as a note value), Flanger,
+// and MASTER FX's 12th slot (the views come first in the list: the new one is at the end so nothing shifts)
+constexpr int kDlyPre = kZoomOff + 1;
+constexpr int kRevFreeze = kDlyPre + 1;
+constexpr int kChoHp = kRevFreeze + 1, kChoLp = kChoHp + 1;
+constexpr int kChoSync = kChoLp + 1, kChoFlanger = kChoSync + 1;
+constexpr int kMvX = kChoFlanger + 1;
+constexpr int kNumParams = kMvX + 1;
+// 0.55: what view i of MASTER FX shows for effect e (0 Delay, 1 Reverb, 2 Chorus); -1 = nothing. 0.57: 12 views (the
+// 12th is kMvX), no holes: each effect's settings are packed to the left, row by row. On the page: row 1 views 0-3,
+// row 2 views 4-7, row 3: view 9 (Tempo Sync, a switch), view 8 (Ping Pong / Freeze / Flanger, a switch), views 10, 11.
+constexpr int kNumMvAll = kNumMv + 1;
+inline int mvIdx(int i) { return i < kNumMv ? kMv0 + i : kMvX; }
+inline int mvOfIdx(int index) { return index >= kMv0 && index < kMv0 + kNumMv ? index - kMv0 : index == kMvX ? kNumMv : -1; }
 inline int mvTarget(int i, int e)
 {
-    static const int t[kNumMv][3] = {
+    static const int t[kNumMvAll][3] = {
         {kDlyMs, kRevSize, kChoDepth}, {kDlyFb, kRevPre, kChoSpeed}, {kDlyWidth, kRevDamp, kChoWidth}, {kDlyLevel, kRevLevel, kChoLevel},
-        {kDlyHp, kRevHp, -1}, {kDlyLp, kRevLp, -1}, {kDlyToRev, -1, kChoToRev}, {kDlyOut, kRevOut, kChoOut},   // 0.55.1: Out in row 2
-        {kDlyPing, -1, -1}, {kDlySync, kRevSync, -1}, {-1, kRevType, -1} };
-    return i >= 0 && i < kNumMv && e >= 0 && e < 3 ? t[i][e] : -1;
+        {kDlyHp, kRevHp, kChoHp}, {kDlyLp, kRevLp, kChoLp}, {kDlyToRev, kRevOut, kChoToRev}, {kDlyOut, kRevType, kChoOut},
+        {kDlyPing, kRevFreeze, kChoFlanger}, {kDlySync, kRevSync, kChoSync}, {kDlyPre, kFxPad, kFxPad}, {kFxPad, -1, -1} };
+    return i >= 0 && i < kNumMvAll && e >= 0 && e < 3 ? t[i][e] : -1;
 }
 // 0.54: what view i of the LFO page shows for LFO l (EDIT mirrors: the LFOs of Cur Pad)
 inline int lvTarget(int i, int l)
@@ -931,6 +943,7 @@ public:
                 {
                     static const char* vn[kNumLv] = {"Speed", "Mult", "Fade", "Dest", "Wave", "Phase", "Mode", "Depth", "Sync", "Polarity", "Offset"};
                     mpc::Param q = param(lvTarget(i, 0));
+                    if (i == 3) q = mpc::floatParam("x", "x", 0.0f, 1.0f, 0.0f, "", 3);   // 0.57: Dest: the FX destinations only on the FX LFO Pad
                     q.id = std::string("lv_") + vn[i]; q.name = std::string("LFO ") + vn[i]; addParam(q);
                 }
                 shown(mpc::intParam("probelv", "Probe LV", 0, 1, 0));
@@ -944,7 +957,9 @@ public:
                 for (int f = 0; f < kNumScFields; ++f)
                 {
                     mpc::Param q = param(scIdx(0, f));
-                    q.id = "scv" + q.id.substr(3); q.name = "SC " + q.name.substr(4); addParam(q);
+                    const std::string id = "scv" + q.id.substr(3), nm = "SC " + q.name.substr(4);
+                    if (f == scLenSync) q = mpc::floatParam("x", "x", 0.0f, 1.0f, 0.0f, "", 3);   // 0.57: Length in ms or as a note value (Len Mode)
+                    q.id = id; q.name = nm; addParam(q);
                 }
                 shown(mpc::intParam("probesv", "Probe SV", 0, 1, 0));
                 { mpc::Param q = param(kScLamp0); q.id = "sclampv"; q.name = "SC Lamp V"; shown(q); }
@@ -958,12 +973,10 @@ public:
                 {
                     static const char* vn[kNumMv] = {"FX Main", "FX Second", "FX Third", "FX Level", "FX HP", "FX LP", "FX To Rev", "FX Out", "Ping Pong", "Tempo Sync", "FX Type"};
                     static const char* vi[kNumMv] = {"mv_a", "mv_b", "mv_c", "mv_lvl", "mv_hp", "mv_lp", "mv_torev", "mv_out", "mv_ping", "mv_sync", "mv_type"};
+                    // 0.57: 0..1 (each slot shows different settings); the two switches stay two-state (their targets all are)
                     for (int i = 0; i < kNumMv; ++i)
-                    {
-                        if (i < 7) { mpc::Param q = mpc::floatParam(vi[i], vn[i], 0.0f, 1.0f, 0.5f, "", 3); addParam(q); continue; }
-                        mpc::Param q = param(i == 7 ? kDlyOut : i == 8 ? kDlyPing : i == 9 ? kDlySync : kRevType);
-                        q.id = vi[i]; q.name = vn[i]; addParam(q);
-                    }
+                        addParam(i == 8 ? mpc::choiceParam(vi[i], vn[i], {"Off", "On"}, 0) : i == 9 ? mpc::choiceParam(vi[i], vn[i], {"Free", "Sync"}, 0)
+                                        : mpc::floatParam(vi[i], vn[i], 0.0f, 1.0f, 0.5f, "", 3));
                 }
                 shown(mpc::intParam("probemv", "Probe MV", 0, 1, 0));
                 shown(mpc::intParam("ringmva", "Ring FX Main", 0, kRingFrames - 1, 0));
@@ -973,6 +986,14 @@ public:
                     mpc::Param q = param(kGen0); q.id = "simptype"; q.name = "Sim Type"; addParam(q);
                 }
                 addParam(mpc::boolParam("zoomoff", "Zoom Off", false));   // 0.56
+                // 0.57
+                addParam(mpc::floatParam("dlypre", "Dly Pre", 0.0f, 500.0f, 0.0f, "ms", 0));
+                addParam(mpc::choiceParam("revfreeze", "Rev Freeze", {"Off", "On"}, 0));
+                { mpc::Param q = mpc::floatParam("chohp", "Cho HP", 20.0f, 2000.0f, 20.0f, "Hz", 0); q.logarithmic = true; addParam(q); }
+                { mpc::Param q = mpc::floatParam("cholp", "Cho LP", 500.0f, 20000.0f, 20000.0f, "Hz", 0); q.logarithmic = true; addParam(q); }
+                addParam(mpc::choiceParam("chosync", "Cho Sync", {"Free", "Sync"}, 0));
+                addParam(mpc::choiceParam("choflanger", "Flanger", {"Off", "On"}, 0));
+                addParam(mpc::floatParam("mv_x", "FX Extra", 0.0f, 1.0f, 0.5f, "", 3));
             }
             for (bool& a : touchArmed_) a = true;
             for (auto& m : ccMap_) m.store(kNoParam);
@@ -986,7 +1007,7 @@ public:
         }
         for (int i = 0; i < kInst; ++i) { for (int v = 0; v < kVoicesPerInst; ++v) voices_[i][v].env.setSampleRate(44100.0); }
         running_.store(true);
-        tk::bb::install(mpc::contentPath("blackbox.txt"), mpc::contentPath("blackbox-alive.txt"), "0.56.1");   // 0.53.3
+        tk::bb::install(mpc::contentPath("blackbox.txt"), mpc::contentPath("blackbox-alive.txt"), "0.57");   // 0.53.3
         tk::bb::event(tk::bb::thHost, "plugin created");
         worker_ = std::thread([this] { workerLoop(); });
     }
@@ -1147,6 +1168,14 @@ public:
         set(kKitName, (float)(b * 129 + k));
     }
 
+    // 0.57: the text of a 0..1 view that shows parameter t (its own text, with the unit of a plain number)
+    bool viewText(int t, float norm, std::string& out)
+    {
+        const mpc::Param& tp = param(t);
+        const float v = tp.toPlain(norm);
+        if (!formatValue(t, v, out)) { out = tp.display(v); if (!tp.unit.empty() && tp.kind == mpc::Param::Kind::Float) out += " " + tp.unit; }
+        return true;
+    }
     bool formatValue(int index, float plain, std::string& out) override
     {
         tk::bb::Scope bbScope(tk::bb::thHost); tk::bb::phase(tk::bb::thHost, "parameter text", index);   // 0.53.3
@@ -1160,21 +1189,33 @@ public:
                 out = std::to_string(v); return true;
             }
         }
-        if (index >= kLv0 && index < kLv0 + kNumLv)   // 0.54: a view says what it shows says
+        if (index >= kLv0 && index < kLv0 + kNumLv && index != kLv0 + 3)   // 0.54: a view says what it shows says
         {
             const int l = std::min(std::max((int)std::lround(get(kLfoSel)), 0), kNumLfo - 1);
             return formatValue(lvTarget(index - kLv0, l), plain, out);
         }
-        if (index >= kMv0 && index < kMv0 + kNumMv)   // 0.55: MASTER FX: the text of what the slot shows, with its unit
+        if (mvOfIdx(index) >= 0)   // 0.55: MASTER FX: the text of what the slot shows, with its unit (0.57: all views are 0..1)
         {
-            const int e = std::min(std::max((int)std::lround(get(kMfxSel)), 0), 2);
-            int t = mvTarget(index - kMv0, e);
-            for (int k = 0; t < 0 && k < 3; ++k) t = mvTarget(index - kMv0, k);   // 0.55.1: hidden slot: a text all the same
+            const int mv = mvOfIdx(index), e = std::min(std::max((int)std::lround(get(kMfxSel)), 0), 2);
+            int t = mvTarget(mv, e);
+            if (t < 0 && dynNames_.load(std::memory_order_acquire)) { out = " "; return true; }   // 0.57: unused slot: nothing
+            for (int k = 0; t < 0 && k < 3; ++k) t = mvTarget(mv, k);   // 0.55.1: (the build's dump) a text all the same
             if (t < 0) { out = " "; return true; }
+            return viewText(t, plain, out);
+        }
+        if (index == kLv0 + 3)   // 0.57: LFO Dest (0..1 over the destinations the pad can use)
+        {
+            const int l = std::min(std::max((int)std::lround(get(kLfoSel)), 0), kNumLfo - 1), nd = destCount();
+            const int t = lvTarget(3, l), ti = std::min(std::max((int)std::lround(get(t)), 0), kNumLfoDests - 1);
+            const int vi = std::min(std::max((int)std::lround(plain * (nd - 1)), 0), nd - 1);
             const mpc::Param& tp = param(t);
-            const float v = index - kMv0 < 7 ? tp.toPlain(plain) : plain;
-            if (!formatValue(t, v, out)) { out = tp.display(v); if (!tp.unit.empty() && tp.kind == mpc::Param::Kind::Float) out += " " + tp.unit; }
-            return true;
+            if (ti >= nd && vi == nd - 1) { out = tp.choices[(size_t)ti] + " (FX pad only)"; return true; }
+            out = tp.choices[(size_t)vi]; return true;
+        }
+        if (index == kScV0 + scLenSync)   // 0.57: SC Length: ms or a note value
+        {
+            const int g = std::min(std::max((int)std::lround(get(kScSel)), 0), 1);
+            return viewText(scIdx(g, get(scIdx(g, scLenMode)) >= 0.5f ? scLenSync : scLenMs), plain, out);
         }
         if (index == kSimPadType)   // 0.55: Keep = no type of its own: the sound's (what the library says it is)
         {
@@ -1199,6 +1240,8 @@ public:
             out = " "; return true;
         }
         if (index == kRevPre && revSync()) { out = revPreName(revPreDivOf(plain)); return true; }    // 0.55
+        if (index == kDlyPre && get(kDlySync) >= 0.5f) { out = revPreName(dlyPreDivOf(plain)); return true; }   // 0.57
+        if (index == kChoSpeed && get(kChoSync) >= 0.5f) { out = kLfoRateNames[choRateOf(plain)]; return true; }
         if (index == kRevSize && revSync()) { out = revDecName(revDecDivOf(plain)); return true; }
         if (index == kDlyMs && get(kDlySync) >= 0.5f)   // 0.41: Dly Time in Sync shows its note value
         {
@@ -2644,7 +2687,8 @@ private:
     static const std::vector<int>& kitFxParams()
     {
         static const std::vector<int> v = { kDlyTime, kDlyFb, kDlyPing, kDlyWidth, kDlyHp, kDlyLp, kDlyLevel, kRevSize, kRevPre, kRevDamp, kRevHp,
-                                            kRevLp, kRevLevel, kChoDepth, kChoSpeed, kChoWidth, kChoLevel, kDlyToRev, kChoToRev, kDlySync, kDlyMs, kRevType, kRevSync };
+                                            kRevLp, kRevLevel, kChoDepth, kChoSpeed, kChoWidth, kChoLevel, kDlyToRev, kChoToRev, kDlySync, kDlyMs, kRevType, kRevSync,
+                                            kDlyPre, kRevFreeze, kChoHp, kChoLp, kChoSync, kChoFlanger };   // 0.57
         static const std::vector<int> all = [] { std::vector<int> a = v; for (int i = kSc0; i < kDuck0 + 16; ++i) a.push_back(i); return a; }();   // 0.38: sidechains and Duck
         return all;
     }
@@ -2997,6 +3041,8 @@ private:
                 }
                 tk::bb::phase(tk::bb::thWorker, "editor"); syncEditor(now, lastRefresh, lastDisplay, lastProxy, displayPending);
                 tk::bb::phase(tk::bb::thWorker, "views"); syncViews(now);           // 0.54
+                if (qlAny_.exchange(false, std::memory_order_acq_rel))               // 0.57: Q-Link steps told to the MPC
+                    for (int i = 0; i < kNumParams; ++i) if (qlPending_[(size_t)i].exchange(0, std::memory_order_acq_rel)) queueNotify(i);
                 tk::bb::phase(tk::bb::thWorker, "spectrum"); updateSpectrum(now);   // 0.54
                 tk::bb::phase(tk::bb::thWorker, "follow log"); followDrain(now);   // 0.53.2 diagnostic
                 tk::bb::phase(tk::bb::thWorker, "wave"); updateWave(now);
@@ -3379,7 +3425,8 @@ private:
     float specRing_[kSpecRing] = {};
     std::atomic<uint32_t> specW_{0};
     std::atomic<bool> specOn_{false};
-    uint32_t specSeen_ = 0; int64_t specAt_ = 0; float specDb_[kSpecBands] = {};
+    uint32_t specSeen_ = 0; int64_t specAt_ = 0; float specDb_[kSpecBands] = {-200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f,
+        -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f};
     static void fftInPlace(std::vector<std::complex<float>>& a)
     {
         const size_t n = a.size();
@@ -3425,7 +3472,11 @@ private:
         const int pg = page_.load(std::memory_order_acquire);
         const bool on = pg == pgFilter || pg == pgEq;
         if (!on) { if (specOn_.exchange(false)) { for (float& d : specDb_) d = -200.0f; } return; }
-        specOn_.store(true, std::memory_order_relaxed);
+        if (!specOn_.exchange(true, std::memory_order_relaxed))
+        {   // 0.57: the page opens: no bars until the pad plays (the levels started at 0 dB, and old sound was shown)
+            for (float& d : specDb_) d = -200.0f;
+            specSeen_ = specW_.load(std::memory_order_acquire); specAt_ = 0;
+        }
         const int64_t ms = nowMs();
         if (ms - specAt_ < 80) return;
         const double dt = specAt_ ? std::min(0.5, (double)(ms - specAt_) / 1000.0) : 0.08;
@@ -3457,7 +3508,8 @@ private:
     int lvSelLast_ = -1, scSelLast_ = -1; int64_t viewOpenSeen_ = 0, viewNudge1_ = 0, viewNudge2_ = 0;
     float lvLast_[kNumLv] = {}, scvLast_[kNumScFields] = {};
     bool viewTurned_ = false;
-    int mvSelLast_ = -1, stPadLast_ = -1; float mvLast_[kNumMv] = {}, stLast_ = 0.0f;   // 0.55
+    int mvSelLast_ = -1, stPadLast_ = -1; float mvLast_[kNumMvAll] = {}, stLast_ = 0.0f;   // 0.55
+    int destN_ = -1, scLenModeLast_ = -1;   // 0.57
     void syncViews(std::chrono::steady_clock::time_point now)
     {
         (void)now;
@@ -3477,7 +3529,7 @@ private:
         {   // 0.55: MASTER FX (slots the chosen effect does not have are left alone) and SIMILAR's Type
             const int e = std::min(std::max((int)std::lround(get(kMfxSel)), 0), 2);
             const bool mvNew = e != mvSelLast_;
-            for (int i = 0; i < kNumMv; ++i) { const int t = mvTarget(i, e); if (t >= 0) mirror(kMv0 + i, t, mvLast_[i], mvNew); }
+            for (int i = 0; i < kNumMvAll; ++i) { const int t = mvTarget(i, e); if (t >= 0) mirror(mvIdx(i), t, mvLast_[i], mvNew); }
             if (mvNew && mvSelLast_ >= 0)
             {
                 const int pg = page_.load(std::memory_order_acquire);
@@ -3501,8 +3553,35 @@ private:
             if (ci != stPadLast_) queueNotify(kSimPadType);
             stPadLast_ = ci;
         }
-        for (int i = 0; i < kNumLv; ++i) mirror(kLv0 + i, lvTarget(i, l), lvLast_[i], lvNew);
-        for (int f = 0; f < kNumScFields; ++f) mirror(kScV0 + f, scIdx(g, f), scvLast_[f], scNew);
+        for (int i = 0; i < kNumLv; ++i) if (i != 3) mirror(kLv0 + i, lvTarget(i, l), lvLast_[i], lvNew);
+        {   // 0.57: LFO Dest: the FX destinations (Dly Time ... Cho Depth) only on the FX LFO Pad; the view's travel is the
+            // destinations the pad can use
+            const int nd = destCount(), t = lvTarget(3, l), v = kLv0 + 3;
+            const int ti = std::min(std::max((int)std::lround(get(t)), 0), kNumLfoDests - 1);
+            const bool fresh = lvNew || nd != destN_;
+            const float want = (float)std::min(ti, nd - 1) / (float)(nd - 1);
+            if (fresh) { if (getNormalised(v) != want) setNormalised(v, want); lvLast_[3] = getNormalised(v); if (destN_ >= 0) nudgeAndNotify(v); destN_ = nd; }
+            else
+            {
+                const float vv = getNormalised(v);
+                const int vi = std::min(std::max((int)std::lround(vv * (nd - 1)), 0), nd - 1);
+                if (std::fabs(vv - lvLast_[3]) > 5e-6f)
+                {   // turned on the page
+                    lvLast_[3] = vv;
+                    if (vi != std::min(ti, nd - 1) || ti >= nd) { set(t, (float)vi); queueNotify(t); viewTurned_ = true; }
+                }
+                else if (std::fabs(want - (float)std::min(std::max((int)std::lround(vv * (nd - 1)), 0), nd - 1) / (float)(nd - 1)) > 1e-6f)
+                { setNormalised(v, want); lvLast_[3] = want; queueNotify(v); }   // changed elsewhere
+            }
+        }
+        {   // 0.57: SC Length: the SIDECHAIN page's one length knob, in ms or as a note value (Len Mode)
+            const int mode = get(scIdx(g, scLenMode)) >= 0.5f ? 1 : 0;
+            const bool fresh = scNew || mode != scLenModeLast_;
+            for (int f = 0; f < kNumScFields; ++f)
+                mirror(kScV0 + f, f == scLenSync ? scIdx(g, mode ? scLenSync : scLenMs) : scIdx(g, f), scvLast_[f], f == scLenSync ? fresh : scNew);
+            if (fresh && scLenModeLast_ >= 0 && !scNew) nudgeAndNotify(kScV0 + scLenSync);
+            scLenModeLast_ = mode;
+        }
         if (lvNew && lvSelLast_ >= 0)
         {
             const int pg = page_.load(std::memory_order_acquire);
@@ -3741,13 +3820,13 @@ private:
         if (pg == pgDelay)
         {   // echoes: bar height = echo level (dB scale, -48..0). Sync: over 2 bars (ruler in bars.beats); Free: a time ruler
             const bool sync = get(kDlySync) >= 0.5f;
-            const double sec = dlySeconds(), fb = get(kDlyFb) * 0.01, lv = get(kDlyLevel) * 0.01;
+            const double sec = dlySeconds(), fb = get(kDlyFb) * 0.01, lv = get(kDlyLevel) * 0.01, pre = dlyPreMsNow() * 0.001;   // 0.57: pre-delay
             int audible = 1; for (double a = lv * std::max(fb, 0.0); a > 0.004 && audible < 64; a *= std::max(fb, 0.0)) ++audible;
             double span;
             if (sync) { span = 8.0 * 60.0 / std::max(20.0, bpm); ruler = 1; }
-            else span = pickSpan(sec * (std::min(audible, 8) + 0.5));
+            else span = pickSpan(pre + sec * (std::min(audible, 8) + 0.5));
             double a = lv; int n = 0;
-            for (double t = sec; t < span && a > 0.004; t += sec, a *= std::max(fb, 0.0), ++n)
+            for (double t = pre + sec; t < span && a > 0.004; t += sec, a *= std::max(fb, 0.0), ++n)
             {
                 const int c = std::min(kXCols - 1, (int)std::lround(t / span * kXCols));
                 y[c] = std::max(y[c], 1.0 + 20.0 * std::log10(std::max(a, 1e-6)) / 48.0);
@@ -3755,10 +3834,12 @@ private:
             }
             static const char* nm[13] = {"1/32", "1/16T", "1/16", "1/8T", "1/16D", "1/8", "1/4T", "1/8D", "1/4", "1/4D", "1/2", "1/2D", "1 bar"};
             const int ti = dlyDivOf(get(kDlyMs));
+            char pres[48] = "";
+            if (pre > 0.0005) { if (sync) std::snprintf(pres, sizeof pres, "   pre %s", revPreName(dlyPreDivOf(get(kDlyPre)))); else std::snprintf(pres, sizeof pres, "   pre %.0f ms", pre * 1000.0); }
             if (sync)
-                std::snprintf(info, sizeof info, "%s = %.0f ms at %.1f BPM   %d echoes over 2 bars%s", nm[ti], sec * 1000.0, bpm, n, get(kDlyPing) >= 0.5f ? "   ping-pong" : "");
+                std::snprintf(info, sizeof info, "%s = %.0f ms at %.1f BPM%s   %d echoes over 2 bars%s", nm[ti], sec * 1000.0, bpm, pres, n, get(kDlyPing) >= 0.5f ? "   ping-pong" : "");
             else
-                std::snprintf(info, sizeof info, "%.0f ms (= %.2f beat at %.1f BPM)   %d echoes over %.2g s%s", sec * 1000.0, sec * bpm / 60.0, bpm, n, span,
+                std::snprintf(info, sizeof info, "%.0f ms (= %.2f beat at %.1f BPM)%s   %d echoes over %.2g s%s", sec * 1000.0, sec * bpm / 60.0, bpm, pres, n, span,
                               get(kDlyPing) >= 0.5f ? "   ping-pong" : "");
             drawCols(y, true, force);
         }
@@ -3805,20 +3886,39 @@ private:
                 span = kRulerBars[k] * 4.0 * beat; ruler = kRulerBar0 + k;
             }
             else span = pickSpan(pre + rt * 1.05);
+            const bool frozen = get(kRevFreeze) >= 0.5f;   // 0.57: the tail holds
             for (int c = 0; c < kXCols; ++c)
             {
                 const double t = (c + 0.5) / kXCols * span;
-                y[c] = t < pre ? 0.0 : 1.0 - (t - pre) / rt;   // -60 dB at RT60
+                y[c] = t < pre ? 0.0 : frozen ? 1.0 : 1.0 - (t - pre) / rt;   // -60 dB at RT60
             }
-            if (revSync()) std::snprintf(info, sizeof info, "Sync: decay %s (%.2f s at %.1f BPM)   pre-delay %s (%.0f ms)", revDecName(revDecDivOf(get(kRevSize))), rt, bpm, revPreName(revPreDivOf(get(kRevPre))), pre * 1000.0);
+            if (frozen) std::snprintf(info, sizeof info, "FREEZE: the tail holds (no new sound goes in)   decay when released %.2f s", rt);
+            else if (revSync()) std::snprintf(info, sizeof info, "Sync: decay %s (%.2f s at %.1f BPM)   pre-delay %s (%.0f ms)", revDecName(revDecDivOf(get(kRevSize))), rt, bpm, revPreName(revPreDivOf(get(kRevPre))), pre * 1000.0);
             else std::snprintf(info, sizeof info, "decay to -60 dB in %.2f s (%.1f beats at %.1f BPM)   pre-delay %.0f ms", rt, rt * bpm / 60.0, bpm, pre * 1000.0);
             drawCols(y, true, force);
         }
         else
-        {   // the delay time of the left voice over two LFO cycles
-            const double base = 12.0, dep = 8.0 * get(kChoDepth) * 0.01, hz = get(kChoSpeed);
-            for (int c = 0; c < kXCols; ++c) y[c] = 0.5 + 0.45 * std::sin(2.0 * tk::kPi * 2.0 * (c + 0.5) / kXCols) * (dep / 8.0);
-            std::snprintf(info, sizeof info, "voice delay %.0f ms +- %.1f ms, one cycle in %.2f s   width %.0f %%", base, dep, 1.0 / std::max(0.01, hz), (double)get(kChoWidth));
+        {   // 0.57: the delay of the left voice (0 at the bottom, the top = the most it can reach) over a time ruler that holds
+            // two cycles (Sync: a ruler in bars), as the delay and the reverb
+            const bool fl = get(kChoFlanger) >= 0.5f, sync = get(kChoSync) >= 0.5f;
+            const double base = tk::StereoChorus::baseMs(fl), dep = tk::StereoChorus::depthMs(fl) * get(kChoDepth) * 0.01, hz = choHzNow();
+            const double cyc = 1.0 / std::max(0.01, hz), top = tk::StereoChorus::baseMs(fl) + tk::StereoChorus::depthMs(fl);
+            double span;
+            if (sync)
+            {
+                const double beat = 60.0 / std::max(20.0, bpm), need = 2.0 * cyc / beat;
+                int k = 0; while (k < 3 && kRulerBars[k] * 4.0 < need) ++k;
+                span = kRulerBars[k] * 4.0 * beat; ruler = kRulerBar0 + k;
+            }
+            else span = pickSpan(2.0 * cyc);
+            for (int c = 0; c < kXCols; ++c)
+            {
+                const double t = (c + 0.5) / kXCols * span;
+                y[c] = std::min(1.0, std::max(0.02, (base + dep * std::sin(2.0 * tk::kPi * t * hz)) / top));
+            }
+            char sp[40];
+            if (sync) std::snprintf(sp, sizeof sp, "%s (%.2f s)", kLfoRateNames[choRateOf(get(kChoSpeed))], cyc); else std::snprintf(sp, sizeof sp, "%.2f s", cyc);
+            std::snprintf(info, sizeof info, "%s: voice %.1f ms +- %.1f ms, one cycle %s   right voice %.0f deg later", fl ? "FLANGER" : "chorus", base, dep, sp, 90.0 * get(kChoWidth) * 0.01);
             drawCols(y, false, force);
         }
         setDisplay(kXRuler, ruler, force);
@@ -4877,7 +4977,9 @@ private:
             bool in = false;
             if (internal[e]) for (int i = 0; i < n && !in; ++i) in = sendL_[e][i] != 0.0f || sendR_[e][i] != 0.0f;
             static const double tailSec[3] = {12.0, 15.0, 0.1};
-            if (in) fxTail_[e] = (int)(tailSec[e] * sr); else fxTail_[e] = std::max(0, fxTail_[e] - n);
+            if (e == 1 && get(kRevFreeze) >= 0.5f) in = true;   // 0.57: a frozen tail rings on
+            if (e == 2 && get(kChoFlanger) >= 0.5f) { if (in) fxTail_[e] = (int)(0.5 * sr); }   // the flanger's feedback rings a little
+            if (in) fxTail_[e] = std::max(fxTail_[e], (int)(tailSec[e] * sr)); else fxTail_[e] = std::max(0, fxTail_[e] - n);
             return fxTail_[e] > 0;
         };
         const float toRev[2] = { get(kDlyToRev) * 0.01f, get(kChoToRev) * 0.01f };
@@ -4887,7 +4989,7 @@ private:
             std::memset(fxTmpL_, 0, sizeof(float) * (size_t)n); std::memset(fxTmpR_, 0, sizeof(float) * (size_t)n);
             const float t = (float)(dlySeconds() * std::exp2((double)fxMods_[0]) * sr);   // 0.36: LFO -> Dly Time: +-1 octave
             dly_.process(sendL_[0], sendR_[0], fxTmpL_, fxTmpR_, n, sr, t, std::min(0.95f, std::max(0.0f, get(kDlyFb) * 0.01f + fxMods_[1])), get(kDlyPing) >= 0.5f, get(kDlyWidth) * 0.01f,
-                         get(kDlyHp), get(kDlyLp), get(kDlyLevel) * 0.01f);
+                         get(kDlyHp), get(kDlyLp), get(kDlyLevel) * 0.01f, (float)(dlyPreMsNow() * 0.001 * sr));
             dest(kDlyOut, dl, dr);
             for (int i = 0; i < n; ++i) { const float dk = fxDuck(0, i); dl[i] += dk * fxTmpL_[i]; dr[i] += dk * fxTmpR_[i]; sendL_[1][i] += toRev[0] * fxTmpL_[i]; sendR_[1][i] += toRev[0] * fxTmpR_[i]; }
             if (toRev[0] > 0.0f) sendFed_ = true;
@@ -4895,7 +4997,8 @@ private:
         if (tail(2))
         {
             std::memset(fxTmpL_, 0, sizeof(float) * (size_t)n); std::memset(fxTmpR_, 0, sizeof(float) * (size_t)n);
-            cho_.process(sendL_[2], sendR_[2], fxTmpL_, fxTmpR_, n, sr, std::min(1.0f, std::max(0.0f, get(kChoDepth) * 0.01f + fxMods_[3])), get(kChoSpeed), get(kChoWidth) * 0.01f, get(kChoLevel) * 0.01f);
+            cho_.process(sendL_[2], sendR_[2], fxTmpL_, fxTmpR_, n, sr, std::min(1.0f, std::max(0.0f, get(kChoDepth) * 0.01f + fxMods_[3])), (float)choHzNow(), get(kChoWidth) * 0.01f, get(kChoLevel) * 0.01f,
+                         get(kChoHp), get(kChoLp), get(kChoFlanger) >= 0.5f);
             dest(kChoOut, dl, dr);
             for (int i = 0; i < n; ++i) { const float dk = fxDuck(2, i); dl[i] += dk * fxTmpL_[i]; dr[i] += dk * fxTmpR_[i]; sendL_[1][i] += toRev[1] * fxTmpL_[i]; sendR_[1][i] += toRev[1] * fxTmpR_[i]; }
             if (toRev[1] > 0.0f) sendFed_ = true;
@@ -4904,7 +5007,7 @@ private:
         {
             dest(kRevOut, dl, dr);
             std::memset(fxTmpL_, 0, sizeof(float) * (size_t)n); std::memset(fxTmpR_, 0, sizeof(float) * (size_t)n);
-            rev_.process(sendL_[1], sendR_[1], fxTmpL_, fxTmpR_, n, std::min(1.0f, std::max(0.0f, (float)revSizeNow() + fxMods_[2])), (float)revPreMsNow(), get(kRevDamp), get(kRevHp), get(kRevLp), get(kRevLevel) * 0.01f, std::min(std::max((int)std::lround(get(kRevType)), 0), 4));
+            rev_.process(sendL_[1], sendR_[1], fxTmpL_, fxTmpR_, n, std::min(1.0f, std::max(0.0f, (float)revSizeNow() + fxMods_[2])), (float)revPreMsNow(), get(kRevDamp), get(kRevHp), get(kRevLp), get(kRevLevel) * 0.01f, std::min(std::max((int)std::lround(get(kRevType)), 0), 4), get(kRevFreeze) >= 0.5f);
             for (int i = 0; i < n; ++i) { const float dk = fxDuck(1, i); dl[i] += dk * fxTmpL_[i]; dr[i] += dk * fxTmpR_[i]; }
         }
         if (sendFed_) { for (int e = 0; e < 3; ++e) { std::memset(sendL_[e], 0, sizeof(float) * (size_t)n); std::memset(sendR_[e], 0, sizeof(float) * (size_t)n); } sendFed_ = false; }
@@ -5097,15 +5200,79 @@ private:
     float scPosForTest(int g) const { return scPosSec_[g].load(); }
     // 0.55.2: MASTER FX: each slot is named after what it shows (the Q-Links and the knob labels say "Rev Size", not
     // "FX Main"). Only once the audio runs: the build's parameter dump reads the declared names.
+    // 0.57: Q-Links by steps. The MPC turns a Q-Link by small amounts, whatever the skin says (replacementStrings make
+    // the data wheel and the screen step, not the Q-Links), so a setting with a few values needed a long turn per value.
+    // A value from the host that is not one of the steps is a knob turn: past a small amount (3 % of the travel, less than
+    // half a step) the setting goes one step that way, and the MPC is told the new value. Values on a step (screen, data
+    // wheel, presets) and big jumps (automation) are taken as they come.
+    int destCount() const
+    {
+        const int ci = std::min(std::max(curInst_.load(), 0), kInst - 1);
+        const int fp = std::min(std::max((int)std::lround(get(kFxPad)) - 1, 0), kInst - 1);
+        return ci == fp ? (int)kNumLfoDests : (int)ldDlyTime;
+    }
+    int stepsOf(int index) const
+    {
+        if (index < 0 || index >= kNumParams || pushSlot(index) >= 0) return 0;
+        const int mv = mvOfIdx(index);
+        if (mv >= 0) { const int t = mvTarget(mv, std::min(std::max((int)std::lround(get(kMfxSel)), 0), 2)); return t >= 0 ? stepsOf(t) : 0; }
+        if (index == kLv0 + 3) return destCount();
+        if (index >= kLv0 && index < kLv0 + kNumLv) return stepsOf(lvTarget(index - kLv0, std::min(std::max((int)std::lround(get(kLfoSel)), 0), kNumLfo - 1)));
+        if (index >= kScV0 && index < kScV0 + kNumScFields)
+        {
+            const int g = std::min(std::max((int)std::lround(get(kScSel)), 0), 1), f = index - kScV0;
+            if (f == scLenSync) return get(scIdx(g, scLenMode)) >= 0.5f ? stepsOf(scIdx(g, scLenSync)) : 0;
+            return stepsOf(scIdx(g, f));
+        }
+        if (index == kSimPadType) return stepsOf(kGen0 + std::min(std::max(curInst_.load(), 0), kInst - 1));
+        // (Dly Time and the LFO Speeds in Sync already step by note values: 0.44.1)
+        if (index == kChoSpeed && get(kChoSync) >= 0.5f) return kNumLfoRates;
+        if ((index == kRevPre || index == kRevSize) && revSync()) return index == kRevPre ? kRevPreDivs : kRevDecDivs;
+        if (index == kDlyPre && get(kDlySync) >= 0.5f) return kRevPreDivs;
+        const mpc::Param& p = param(index);
+        switch (p.kind)
+        {
+            case mpc::Param::Kind::Bool: return 2;
+            case mpc::Param::Kind::Choice: return (int)p.choices.size();
+            case mpc::Param::Kind::Int: return (int)std::lround(p.max - p.min) + 1;
+            default: return 0;
+        }
+    }
+    float fromHost(int index, float v) override
+    {
+        if (index < 0 || index >= kNumParams || qlPending_.empty()) return v;
+        if (!dynNames_.load(std::memory_order_acquire)) return v;   // only once the audio runs (the build's dump sweeps values)
+        const int n = stepsOf(index);
+        if (n < 2 || n > 32) return v;
+        const float st = 1.0f / (float)(n - 1);
+        if (std::fabs(v - std::round(v / st) * st) < 2e-4f) return v;            // on a step
+        if (qlPending_[(size_t)index].load(std::memory_order_acquire)) return getNormalised(index);   // a step the MPC does not know yet
+        const float cur = getNormalised(index);
+        const int k = std::min(std::max((int)std::lround(cur / st), 0), n - 1);
+        const float d = v - (float)k * st;
+        if (std::fabs(d) < std::min(0.45f * st, 0.03f)) return v;                 // not far enough: same step
+        if (std::fabs(d) > std::max(st, 0.25f)) return v;                          // a jump
+        const int k2 = std::min(std::max(k + (d > 0.0f ? 1 : -1), 0), n - 1);
+        qlPending_[(size_t)index].store(1, std::memory_order_release); qlAny_.store(true, std::memory_order_release);
+        qlSteps_.fetch_add(1, std::memory_order_relaxed);
+        return (float)k2 * st;
+    }
+    std::vector<std::atomic<uint8_t>> qlPending_ = std::vector<std::atomic<uint8_t>>((size_t)kNumParams);
+    std::atomic<bool> qlAny_{false};
+    std::atomic<int> qlSteps_{0};
     const char* dynamicName(int index) const override
     {
-        if (index < kMv0 || index >= kMv0 + kNumMv || !dynNames_.load(std::memory_order_acquire)) return nullptr;
-        static const char* n[3][kNumMv] = {
-            {"Dly Time", "Dly Fdbk", "Dly Width", "Dly Level", "Dly HP", "Dly LP", "Dly>Rev", "Dly Out", "Ping Pong", "Tempo Sync", nullptr},
-            {"Rev Size", "Rev Pre", "Rev Damp", "Rev Level", "Rev HP", "Rev LP", nullptr, "Rev Out", nullptr, "Tempo Sync", "Rev Type"},
-            {"Cho Depth", "Cho Speed", "Cho Width", "Cho Level", nullptr, nullptr, "Cho>Rev", "Cho Out", nullptr, nullptr, nullptr} };
+        if (!dynNames_.load(std::memory_order_acquire)) return nullptr;
+        if (index == kScV0 + scLenSync) return "SC Length";   // 0.57: ms or a note value
+        const int mv = mvOfIdx(index);
+        if (mv < 0) return nullptr;
+        // 0.57: 12 slots packed to the left; a slot the effect does not use has no name (its Q-Link does nothing)
+        static const char* n[3][kNumMvAll] = {
+            {"Dly Time", "Dly Fdbk", "Dly Width", "Dly Level", "Dly HP", "Dly LP", "Dly>Rev", "Dly Out", "Ping Pong", "Tempo Sync", "Dly Pre", "FX LFO Pad"},
+            {"Rev Size", "Rev Pre", "Rev Damp", "Rev Level", "Rev HP", "Rev LP", "Rev Out", "Rev Type", "Freeze", "Tempo Sync", "FX LFO Pad", " "},
+            {"Cho Depth", "Cho Speed", "Cho Width", "Cho Level", "Cho HP", "Cho LP", "Cho>Rev", "Cho Out", "Flanger", "Tempo Sync", "FX LFO Pad", " "} };
         const int e = std::min(std::max((int)std::lround(get(kMfxSel)), 0), 2);
-        return n[e][index - kMv0];
+        return n[e][mv];
     }
     std::atomic<bool> dynNames_{false};
     std::string simRefForTest(int pad) const { return simPad_[pad].ref; }
@@ -5973,6 +6140,10 @@ private:
             if (dk != dlyKey_) { const bool first = dlyKey_ < 0.0f; dlyKey_ = dk; if (!first) { nudgeAndNotify(kDlyMs); nudgeAndNotify(kMv0); } }
             const float rk = get(kRevSync);   // 0.55: Rev Pre / Rev Size texts follow Rev Sync
             if (rk != revKey_) { const bool first = revKey_ < 0.0f; revKey_ = rk; if (!first) { nudgeAndNotify(kRevPre); nudgeAndNotify(kRevSize); nudgeAndNotify(kMv0); nudgeAndNotify(kMv0 + 1); } }
+            // 0.57: Dly Pre follows Dly Sync, Cho Speed follows Cho Sync
+            if (dk != dlyPreKey_) { const bool first = dlyPreKey_ < 0.0f; dlyPreKey_ = dk; if (!first) { nudgeAndNotify(kDlyPre); nudgeAndNotify(mvIdx(10)); } }
+            const float ck = get(kChoSync);
+            if (ck != choKey_) { const bool first = choKey_ < 0.0f; choKey_ = ck; if (!first) { nudgeAndNotify(kChoSpeed); nudgeAndNotify(kMv0 + 1); } }
         }
         // 0.44.1: in Sync, Speed (LFO 1-3, Cur Pad) and Dly Time move one note value per step: a value the knob left
         // goes on to the next note value in the direction it turned (the MPC turns them as continuous knobs)
@@ -6118,7 +6289,25 @@ private:
     static int revPreDivOf(float ms) { return std::min(kRevPreDivs - 1, std::max(0, (int)std::lround(ms / 200.0f * (kRevPreDivs - 1)))); }
     static int revDecDivOf(float pct) { return std::min(kRevDecDivs - 1, std::max(0, (int)std::lround(pct / 100.0f * (kRevDecDivs - 1)))); }
     bool revSync() const { return get(kRevSync) >= 0.5f; }
-    float revKey_ = -1.0f;
+    float revKey_ = -1.0f, dlyPreKey_ = -1.0f, choKey_ = -1.0f;
+    // 0.57: Dly Pre (Free: ms; Sync: the note values of Rev Pre over the knob's travel), Cho Speed in Sync (the LFO rates,
+    // 8 bars .. 1/64, over the knob's travel)
+    static int dlyPreDivOf(float ms) { return std::min(kRevPreDivs - 1, std::max(0, (int)std::lround(ms / 500.0f * (kRevPreDivs - 1)))); }
+    double dlyPreMsNow() const
+    {
+        if (get(kDlySync) < 0.5f) return get(kDlyPre);
+        return std::min(1000.0, revPreQuarters(dlyPreDivOf(get(kDlyPre))) * 60000.0 / revBpm());
+    }
+    static int choRateOf(float hz)
+    {
+        const double norm = std::log(std::min(8.0, std::max(0.05, (double)hz)) / 0.05) / std::log(160.0);
+        return std::min(kNumLfoRates - 1, std::max(0, (int)std::lround(norm * (kNumLfoRates - 1))));
+    }
+    double choHzNow() const
+    {
+        if (get(kChoSync) < 0.5f) return get(kChoSpeed);
+        return 1.0 / (kLfoRateBars[choRateOf(get(kChoSpeed))] * 4.0 * 60.0 / revBpm());
+    }
     double revBpm() const { return blockTempo_ > 20.0 ? blockTempo_ : 120.0; }
     // what the reverb runs with: Size 0..1 and the pre-delay (ms)
     double revSizeNow() const
