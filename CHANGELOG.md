@@ -2,6 +2,11 @@
 
 Newest first. The oldest notes are at the end. Page and control names are those of the version described.
 
+## 0.57.4
+- **LFO Speed** in Sync (LFO page and EDIT): its Q-Link (and the data wheel) goes through the note values in order, each
+  taking the same share of the travel; it used to jump one note value per tick. A value set elsewhere goes to the
+  nearest note value.
+
 ## 0.57.3
 - **Dly Time** in Tempo Sync: its Q-Link (and the data wheel) now steps through the 13 note values like the other lists
   (each takes 1/13 of the travel); it used to jump one note value per tick of the Q-Link.

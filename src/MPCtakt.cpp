@@ -1013,7 +1013,7 @@ public:
         }
         for (int i = 0; i < kInst; ++i) { for (int v = 0; v < kVoicesPerInst; ++v) voices_[i][v].env.setSampleRate(44100.0); }
         running_.store(true);
-        tk::bb::install(mpc::contentPath("blackbox.txt"), mpc::contentPath("blackbox-alive.txt"), "0.57.3");   // 0.53.3
+        tk::bb::install(mpc::contentPath("blackbox.txt"), mpc::contentPath("blackbox-alive.txt"), "0.57.4");   // 0.53.3
         tk::bb::event(tk::bb::thHost, "plugin created");
         worker_ = std::thread([this] { workerLoop(); });
     }
@@ -5265,10 +5265,51 @@ private:
     // to it (measured from the last value it sent, or from ours if it reads ours back: the smaller of the two; the same
     // value again = its tick added to ours), so it works whether the MPC keeps its own value or reads ours. The setting
     // always sits exactly on its value and never jumps back and forth. 0.57 / 0.57.1 stepped after 3 % / 10 %: too fast.
+    // 0.57.4: LFO Speed in Sync: its note values (0.44.1's list, which depends on Mult) in order, each taking the same
+    // share of the knob's travel (0.44.1 went one note value per tick of the Q-Link: far too fast)
+    bool lfoSpeedList(int index, std::vector<float>& L) const
+    {
+        int l = -1;
+        for (int k = 0; k < kNumLfo; ++k) if (index == kEFx + lfoSet(k, lfSpeed)) l = k;
+        if (index == kLv0) l = std::min(std::max((int)std::lround(get(kLfoSel)), 0), kNumLfo - 1);   // the LFO page's Speed
+        if (l < 0 || get(kEFx + lfoSet(l, lfSync)) < 0.5f) return false;
+        const int mi = (int)std::lround(get(kEFx + lfoSet(l, lfMult)));
+        L.clear(); L.push_back(0.0f);
+        for (int i = 0; i < kNumLfoRates; ++i)
+        {
+            const float sp = std::min(63.0f, (float)(16.0 / (kLfoRateBars[i] * multFactor(mi))));
+            if (sp >= 0.05f && lfoRateIndex(sp, mi) == i) { L.push_back(sp); L.push_back(-sp); }
+        }
+        std::sort(L.begin(), L.end());
+        L.erase(std::unique(L.begin(), L.end()), L.end());
+        return L.size() >= 2;
+    }
     float fromHost(int index, float v) override
     {
         if (index < 0 || index >= kNumParams || qlPending_.empty()) return v;
         if (!dynNames_.load(std::memory_order_acquire)) return v;   // only once the audio runs (the build's dump sweeps values)
+        {
+            std::vector<float> L;
+            if (lfoSpeedList(index, L))
+            {
+                const mpc::Param& p = param(index);
+                const int N = (int)L.size();
+                const float cur = p.toPlain(getNormalised(index));
+                int k = 0; for (int j = 1; j < N; ++j) if (std::fabs(L[(size_t)j] - cur) < std::fabs(L[(size_t)k] - cur)) k = j;
+                float& last = qlHost_[(size_t)index]; float& pos = qlAcc_[(size_t)index];
+                const float vp = p.toPlain(v);
+                for (int j = 0; j < N; ++j) if (std::fabs(L[(size_t)j] - vp) < 1e-3f) { last = v; pos = (float)j / (float)(N - 1); return v; }   // on a note
+                const float dPrev = v - last, dCur = v - p.toNormalised(L[(size_t)k]);
+                const float d = std::fabs(dPrev) < 1e-7f ? dCur : std::fabs(dPrev) <= std::fabs(dCur) ? dPrev : dCur;
+                last = v;
+                if (std::fabs(d) > 0.25f) { pos = -1.0f; return v; }                  // a jump (0.44.1 puts it on the nearest note)
+                if (pos < -0.5f || (int)std::lround(std::min(std::max(pos, 0.0f), 1.0f) * (N - 1)) != k) pos = (float)k / (float)(N - 1);
+                pos = std::min(1.0f, std::max(0.0f, pos + d * std::max(0.25f, get(kQlStep) * 0.01f)));
+                const int k2 = std::min(std::max((int)std::lround(pos * (N - 1)), 0), N - 1);
+                if (k2 != k) { qlPending_[(size_t)index].store(1, std::memory_order_release); qlAny_.store(true, std::memory_order_release); }
+                return p.toNormalised(L[(size_t)k2]);
+            }
+        }
         const int n = stepsOf(index);
         if (n < 2 || n > 32) return v;
         const float st = 1.0f / (float)(n - 1);
@@ -6195,9 +6236,7 @@ private:
                 }
                 std::sort(st.begin(), st.end());
                 float t = v;
-                if (key != lfoSnapKey_[l] || !std::isfinite(lfoSnap_[l])) t = snapNearest(v, st);   // Sync on, Mult or pad changed
-                else if (std::fabs(v - lfoSnap_[l]) > 2e-3f) t = snapStep(v, lfoSnap_[l], st);   // (a stored value reads back rounded)
-                else t = lfoSnap_[l];
+                t = snapNearest(v, st);   // 0.57.4: a value set elsewhere goes on the nearest note; the knob steps in fromHost
                 lfoSnapKey_[l] = key;
                 if (std::fabs(t - v) > 2e-3f) { set(si, t); notifyHostParameterChanged(si); }
                 lfoSnap_[l] = get(si);

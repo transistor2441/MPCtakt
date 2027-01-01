@@ -16,6 +16,7 @@ Efforts : **S** = 1 version, **M** = 2 à 3, **L** = 4 à 6, **XL** = plus de 6.
 | 0.32 | MIXER ; Drive Pre / Post ; courbes réelles du filtre et de l'EQ ; kits dans le navigateur ; renommage des kits et des banques |
 | 0.33 | SRR / BR ; 5 caractères de drive ; delay, reverb et chorus en envoi ; time-stretch (onglet STRETCH) ; boutons avec texte ; MIXER revu |
 | 0.34 | Envois vers les returns de la MPC (par bus) ; sorties des effets sur bus ; delay / chorus vers la reverb ; pages DELAY, REVERB, CHORUS avec images ; durée en mesures sur STRETCH |
+| 0.57.4 | Speed des LFO en Sync : Q-Link comme les autres listes (valeurs de note dans l'ordre, même part de course chacune) |
 | 0.57.3 | Dly Time en Tempo Sync : Q-Link comme les autres listes (13 valeurs de note, 1/13 de course chacune) |
 | 0.57.2 | Q-Links des listes et interrupteurs comme un rotatif ordinaire (1/N de course par valeur, sans aller-retour), molette comprise ; CHORUS : Cho Mode (Chorus / Flanger / Phaser) et Rich ; règle de temps sur WAVE et AMP ENV. À vérifier |
 | 0.57.1 | Crans des Q-Links refaits (10 % de course par valeur, plus d'aller-retour) ; textes de MASTER FX justes avec Tempo Sync éteint (plus de liste figée) ; DELAY réorganisé. À vérifier |

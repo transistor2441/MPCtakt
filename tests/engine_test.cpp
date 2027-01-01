@@ -1562,14 +1562,17 @@ int main()
         std::this_thread::sleep_for(std::chrono::milliseconds(300));
         auto txt = [&]() { std::string t; r.p.formatValue(r.idx("e_l1spd"), r.p.get(r.idx("e_l1spd")), t); return t; };
         const std::string t0 = txt();
-        r.setP("e_l1spd", 16.2f); std::this_thread::sleep_for(std::chrono::milliseconds(200));   // one small step up
-        const float v1 = r.p.get(r.idx("e_l1spd")); const std::string t1 = txt();
-        r.setP("e_l1spd", v1 + 0.2f); std::this_thread::sleep_for(std::chrono::milliseconds(200));
-        const std::string t2 = txt();
-        r.setP("e_l1spd", r.p.get(r.idx("e_l1spd")) - 0.2f); std::this_thread::sleep_for(std::chrono::milliseconds(200));
-        const std::string t3 = txt();
-        CHECK(t0 == "1 bar" && t1 == "1/2D" && t2 == "1/2" && t3 == "1/2D" && std::fabs(r.p.get(r.idx("l1spd01")) - r.p.get(r.idx("e_l1spd"))) < 0.01f,
-              "0.44.1: L1 Speed in Sync: one step = one note value (%s, %s, %s, back %s)", t0.c_str(), t1.c_str(), t2.c_str(), t3.c_str());
+        r.setP("e_l1spd", 16.2f); std::this_thread::sleep_for(std::chrono::milliseconds(200));   // 0.57.4: off a note: back to the nearest
+        const std::string t1 = txt();
+        r.run(512, {}); std::this_thread::sleep_for(std::chrono::milliseconds(100));                // (Q-Link steps once the audio runs)
+        const int si = r.idx("e_l1spd");
+        int ticks = 0; std::string t2 = t0;
+        for (int k = 1; k <= 60 && t2 == t0; ++k) { const float b = r.p.fromHost(si, r.p.getNormalised(si) + 0.01f); r.p.setNormalised(si, b); t2 = txt(); ticks = k; }
+        std::string t3 = t2;
+        for (int k = 1; k <= 60 && t3 == t2; ++k) { const float b = r.p.fromHost(si, r.p.getNormalised(si) - 0.01f); r.p.setNormalised(si, b); t3 = txt(); }
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        CHECK(t0 == "1 bar" && t1 == "1 bar" && t2 == "1/2D" && ticks >= 3 && t3 == "1 bar" && std::fabs(r.p.get(r.idx("l1spd01")) - r.p.get(si)) < 0.01f,
+              "0.57.4: L1 Speed in Sync: a Q-Link goes one note value per share of the travel (%s, %s, %s after %d ticks, back %s)", t0.c_str(), t1.c_str(), t2.c_str(), ticks, t3.c_str());
         r.setP("dlysync", 1.0f); r.setP("dlyms", 219.0f); std::this_thread::sleep_for(std::chrono::milliseconds(200));
         std::string d0, d1; r.p.formatValue(r.idx("dlyms"), r.p.get(r.idx("dlyms")), d0);
         r.setP("dlyms", r.p.get(r.idx("dlyms")) + 1.0f); std::this_thread::sleep_for(std::chrono::milliseconds(200));

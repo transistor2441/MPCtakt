@@ -2,7 +2,7 @@
 
 **English** · [Français](MANUAL.fr.md) · [Back to the README](../README.md)
 
-Version 0.57.3. MPCtakt is **in development**: pages and settings can still change. Tested on an MPC Live III only.
+Version 0.57.4. MPCtakt is **in development**: pages and settings can still change. Tested on an MPC Live III only.
 
 - [How the controls work](#how-the-controls-work)
 - [Controls that are easy to confuse](#controls-that-are-easy-to-confuse)
