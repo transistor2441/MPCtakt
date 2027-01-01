@@ -208,28 +208,57 @@ struct FdnReverb
 // ---- chorus: two modulated delays (L / R in quadrature), 5..25 ms
 struct StereoChorus
 {
+    // 0.57.2: three modes. Chorus: 12 ms +- 8 ms x depth (Rich: a second pair of voices, a third of a cycle later).
+    // Flanger: 2.5 ms +- 2 ms x depth with feedback 0.7 (Rich: 0.85). Phaser: 4 all-pass stages (Rich: 8) whose corner
+    // sweeps 200 Hz .. 200 x (1 + 14 x depth) Hz, feedback 0.5, mixed with the sound they take so the notches show.
+    enum { mChorus = 0, mFlanger = 1, mPhaser = 2 };
     DelayLine l, r; double ph = 0.0; OnePole lpL, lpR, hpL, hpR; float fbL = 0.0f, fbR = 0.0f;
+    float apL[8] = {}, apR[8] = {};
     void prepare(double sr) { l.init((int)(sr * 0.05) + 8); r.init((int)(sr * 0.05) + 8); }
-    void clear() { l.clear(); r.clear(); lpL.clear(); lpR.clear(); hpL.clear(); hpR.clear(); fbL = fbR = 0.0f; }
-    // voice delay: chorus 12 ms +- 8 ms x depth; 0.57: flanger 2.5 ms +- 2 ms x depth with feedback (the comb sweeps)
+    void clear() { l.clear(); r.clear(); lpL.clear(); lpR.clear(); hpL.clear(); hpR.clear(); fbL = fbR = 0.0f; for (int k = 0; k < 8; ++k) apL[k] = apR[k] = 0.0f; }
     static double baseMs(bool flanger) { return flanger ? 2.5 : 12.0; }
     static double depthMs(bool flanger) { return flanger ? 2.0 : 8.0; }
+    static double phaserLoHz() { return 200.0; }
+    static double phaserHiHz(float depth) { return 200.0 * (1.0 + 14.0 * depth); }
+    static float apStage(float x, float& z, float a) { const float y = -a * x + z; z = flushDenorm(x + a * y); return y; }
     void process(const float* inL, const float* inR, float* outL, float* outR, int n, double sr, float depth, float speedHz,
-                 float width, float level, float hp = 20.0f, float lp = 20000.0f, bool flanger = false)
+                 float width, float level, float hp = 20.0f, float lp = 20000.0f, int mode = mChorus, bool rich = false)
     {
         if (l.buf.empty()) return;
         const double inc = speedHz / sr;
-        const float base = (float)(baseMs(flanger) * 0.001 * sr), dep = (float)(depthMs(flanger) * 0.001 * sr) * depth;
+        const bool fl = mode == mFlanger;
+        const float base = (float)(baseMs(fl) * 0.001 * sr), dep = (float)(depthMs(fl) * 0.001 * sr) * depth;
         const double off = 0.25 * width;   // phase offset of the right side (quarter cycle at full width)
         lpL.setLp(lp, sr); lpR.setLp(lp, sr); hpL.setLp(hp, sr); hpR.setLp(hp, sr);
-        const float fb = flanger ? 0.7f : 0.0f;
+        const float fb = mode == mFlanger ? (rich ? 0.85f : 0.7f) : mode == mPhaser ? 0.5f : 0.0f;
+        const int stages = rich ? 8 : 4;
+        const double lo = phaserLoHz(), hi = phaserHiHz(depth);
         for (int i = 0; i < n; ++i)
         {
-            l.push(flushDenorm(inL[i] + fb * fbL)); r.push(flushDenorm(inR[i] + fb * fbR));
             ph += inc; if (ph >= 1.0) ph -= 1.0;
-            const float ml = base + dep * (float)std::sin(2.0 * kPi * ph), mr = base + dep * (float)std::sin(2.0 * kPi * (ph + off));
-            const float wl = l.read(std::max(1.0f, ml)), wr = r.read(std::max(1.0f, mr));
-            fbL = wl; fbR = wr;
+            const double sL = std::sin(2.0 * kPi * ph), sR = std::sin(2.0 * kPi * (ph + off));
+            float wl, wr;
+            if (mode == mPhaser)
+            {
+                auto coef = [&](double s) { const double f = lo * std::pow(hi / lo, 0.5 + 0.5 * s); const double t = std::tan(kPi * std::min(f, 0.45 * sr) / sr); return (float)((1.0 - t) / (1.0 + t)); };
+                const float aL = coef(sL), aR = coef(sR);
+                float xl = inL[i] + fb * fbL, xr = inR[i] + fb * fbR;
+                for (int k = 0; k < stages; ++k) { xl = apStage(xl, apL[k], aL); xr = apStage(xr, apR[k], aR); }
+                fbL = flushDenorm(xl); fbR = flushDenorm(xr);
+                wl = 0.5f * (inL[i] + xl); wr = 0.5f * (inR[i] + xr);
+            }
+            else
+            {
+                l.push(flushDenorm(inL[i] + fb * fbL)); r.push(flushDenorm(inR[i] + fb * fbR));
+                const float ml = base + dep * (float)sL, mr = base + dep * (float)sR;
+                wl = l.read(std::max(1.0f, ml)); wr = r.read(std::max(1.0f, mr));
+                fbL = wl; fbR = wr;
+                if (rich && mode == mChorus)
+                {
+                    const float ml2 = base + dep * (float)std::sin(2.0 * kPi * (ph + 1.0 / 3.0)), mr2 = base + dep * (float)std::sin(2.0 * kPi * (ph + off + 1.0 / 3.0));
+                    wl = 0.7f * (wl + l.read(std::max(1.0f, ml2))); wr = 0.7f * (wr + r.read(std::max(1.0f, mr2)));
+                }
+            }
             outL[i] += level * hpL.hp(lpL.lp(wl)); outR[i] += level * hpR.hp(lpR.lp(wr));
         }
     }

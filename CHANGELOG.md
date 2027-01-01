@@ -2,6 +2,14 @@
 
 Newest first. The oldest notes are at the end. Page and control names are those of the version described.
 
+## 0.57.2
+- **Q-Links on lists and switches** behave as a plain knob would (each of the N values takes 1/N of the Q-Link's travel,
+  as in StepFX or Loop-SaboteurXXL): a switch changes past half the travel. MPCtakt keeps the knob's position itself, so
+  the setting always sits exactly on a value and never jumps back and forth. The data wheel goes through the same path.
+- **CHORUS**: Cho Mode (Chorus / Flanger / Phaser) and Rich (chorus: a second pair of voices; flanger: more feedback;
+  phaser: 8 stages instead of 4) take the place of 0.57's Flanger switch. The picture shows the phaser's sweep.
+- **WAVE / AMP ENV**: a time axis inside the bottom of the picture (9 times, as on STRETCH).
+
 ## 0.57.1
 - **Q-Link steps** rebuilt: the turn is measured from the MPC's own moves and added up; a setting with a few values
   moves one value per 10 % of the travel (was 3 %, and the value could jump back and forth when the MPC keeps its own

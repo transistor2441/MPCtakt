@@ -403,8 +403,9 @@ constexpr int kRevFreeze = kDlyPre + 1;
 constexpr int kChoHp = kRevFreeze + 1, kChoLp = kChoHp + 1;
 constexpr int kChoSync = kChoLp + 1, kChoFlanger = kChoSync + 1;
 constexpr int kMvX = kChoFlanger + 1;
-constexpr int kQlStep = kMvX + 1;   // 0.57.1: how far a Q-Link turns for one step of a list or a switch (% of the travel)
-constexpr int kNumParams = kQlStep + 1;
+constexpr int kQlStep = kMvX + 1;   // 0.57.2: Q-Link speed on lists and switches, % of a plain knob's (100 = each value 1/N of the travel)
+constexpr int kChoMode = kQlStep + 1, kChoRich = kChoMode + 1;   // 0.57.2: Chorus / Flanger / Phaser, Rich
+constexpr int kNumParams = kChoRich + 1;
 // 0.55: what view i of MASTER FX shows for effect e (0 Delay, 1 Reverb, 2 Chorus); -1 = nothing. 0.57: 12 views (the
 // 12th is kMvX), no holes: each effect's settings are packed to the left, row by row. On the page: row 1 views 0-3,
 // row 2 views 4-7, row 3: view 9 (Tempo Sync, a switch), view 8 (Ping Pong / Freeze / Flanger, a switch), views 10, 11.
@@ -417,7 +418,7 @@ inline int mvTarget(int i, int e)
         // 0.57.1: DELAY: Time, Fdbk, Width, Pre / Level, HP, LP, >Rev / Sync, Ping, Out, FX LFO Pad
         {kDlyMs, kRevSize, kChoDepth}, {kDlyFb, kRevPre, kChoSpeed}, {kDlyWidth, kRevDamp, kChoWidth}, {kDlyPre, kRevLevel, kChoLevel},
         {kDlyLevel, kRevHp, kChoHp}, {kDlyHp, kRevLp, kChoLp}, {kDlyLp, kRevOut, kChoToRev}, {kDlyToRev, kRevType, kChoOut},
-        {kDlyPing, kRevFreeze, kChoFlanger}, {kDlySync, kRevSync, kChoSync}, {kDlyOut, kFxPad, kFxPad}, {kFxPad, -1, -1} };
+        {kDlyPing, kRevFreeze, kChoRich}, {kDlySync, kRevSync, kChoSync}, {kDlyOut, kFxPad, kChoMode}, {kFxPad, -1, kFxPad} };   // 0.57.2: CHORUS: Rich, Mode
     return i >= 0 && i < kNumMvAll && e >= 0 && e < 3 ? t[i][e] : -1;
 }
 // 0.54: what view i of the LFO page shows for LFO l (EDIT mirrors: the LFOs of Cur Pad)
@@ -996,7 +997,9 @@ public:
                 addParam(mpc::choiceParam("chosync", "Cho Sync", {"Free", "Sync"}, 0));
                 addParam(mpc::choiceParam("choflanger", "Flanger", {"Off", "On"}, 0));
                 addParam(mpc::floatParam("mv_x", "FX Extra", 0.0f, 1.0f, 0.5f, "", 3));
-                addParam(mpc::intParam("qlstep", "QL Step", 2, 30, 10));   // 0.57.1
+                addParam(mpc::intParam("qlstep", "QL Speed", 25, 200, 100));   // 0.57.2 (0.57.1: QL Step)
+                addParam(mpc::choiceParam("chomode", "Cho Mode", {"Chorus", "Flanger", "Phaser"}, 0));
+                addParam(mpc::choiceParam("chorich", "Rich", {"Off", "On"}, 0));
             }
             for (bool& a : touchArmed_) a = true;
             for (auto& m : ccMap_) m.store(kNoParam);
@@ -1010,7 +1013,7 @@ public:
         }
         for (int i = 0; i < kInst; ++i) { for (int v = 0; v < kVoicesPerInst; ++v) voices_[i][v].env.setSampleRate(44100.0); }
         running_.store(true);
-        tk::bb::install(mpc::contentPath("blackbox.txt"), mpc::contentPath("blackbox-alive.txt"), "0.57.1");   // 0.53.3
+        tk::bb::install(mpc::contentPath("blackbox.txt"), mpc::contentPath("blackbox-alive.txt"), "0.57.2");   // 0.53.3
         tk::bb::event(tk::bb::thHost, "plugin created");
         worker_ = std::thread([this] { workerLoop(); });
     }
@@ -2697,7 +2700,7 @@ private:
     {
         static const std::vector<int> v = { kDlyTime, kDlyFb, kDlyPing, kDlyWidth, kDlyHp, kDlyLp, kDlyLevel, kRevSize, kRevPre, kRevDamp, kRevHp,
                                             kRevLp, kRevLevel, kChoDepth, kChoSpeed, kChoWidth, kChoLevel, kDlyToRev, kChoToRev, kDlySync, kDlyMs, kRevType, kRevSync,
-                                            kDlyPre, kRevFreeze, kChoHp, kChoLp, kChoSync, kChoFlanger };   // 0.57
+                                            kDlyPre, kRevFreeze, kChoHp, kChoLp, kChoSync, kChoFlanger, kChoMode, kChoRich };   // 0.57
         static const std::vector<int> all = [] { std::vector<int> a = v; for (int i = kSc0; i < kDuck0 + 16; ++i) a.push_back(i); return a; }();   // 0.38: sidechains and Duck
         return all;
     }
@@ -3909,7 +3912,8 @@ private:
         else
         {   // 0.57: the delay of the left voice (0 at the bottom, the top = the most it can reach) over a time ruler that holds
             // two cycles (Sync: a ruler in bars), as the delay and the reverb
-            const bool fl = get(kChoFlanger) >= 0.5f, sync = get(kChoSync) >= 0.5f;
+            const int mode = choModeNow();
+            const bool fl = mode == 1, sync = get(kChoSync) >= 0.5f;
             const double base = tk::StereoChorus::baseMs(fl), dep = tk::StereoChorus::depthMs(fl) * get(kChoDepth) * 0.01, hz = choHzNow();
             const double cyc = 1.0 / std::max(0.01, hz), top = tk::StereoChorus::baseMs(fl) + tk::StereoChorus::depthMs(fl);
             double span;
@@ -3920,14 +3924,21 @@ private:
                 span = kRulerBars[k] * 4.0 * beat; ruler = kRulerBar0 + k;
             }
             else span = pickSpan(2.0 * cyc);
+            const double lo = tk::StereoChorus::phaserLoHz(), hi = tk::StereoChorus::phaserHiHz(get(kChoDepth) * 0.01f), hiMax = tk::StereoChorus::phaserHiHz(1.0f);
             for (int c = 0; c < kXCols; ++c)
             {
-                const double t = (c + 0.5) / kXCols * span;
-                y[c] = std::min(1.0, std::max(0.02, (base + dep * std::sin(2.0 * tk::kPi * t * hz)) / top));
+                const double t = (c + 0.5) / kXCols * span, sv = std::sin(2.0 * tk::kPi * t * hz);
+                if (mode == 2)   // the all-pass corner, on a log scale from 200 Hz to the most it can reach
+                    y[c] = std::min(1.0, std::max(0.02, std::log(lo * std::pow(hi / lo, 0.5 + 0.5 * sv) / lo) / std::log(hiMax / lo)));
+                else y[c] = std::min(1.0, std::max(0.02, (base + dep * sv) / top));
             }
             char sp[40];
             if (sync) std::snprintf(sp, sizeof sp, "%s (%.2f s)", kLfoRateNames[choRateOf(get(kChoSpeed))], cyc); else std::snprintf(sp, sizeof sp, "%.2f s", cyc);
-            std::snprintf(info, sizeof info, "%s: voice %.1f ms +- %.1f ms, one cycle %s   right voice %.0f deg later", fl ? "FLANGER" : "chorus", base, dep, sp, 90.0 * get(kChoWidth) * 0.01);
+            const bool rich = get(kChoRich) >= 0.5f;
+            if (mode == 2)
+                std::snprintf(info, sizeof info, "PHASER%s: %d stages, notches swept %.0f Hz .. %.0f Hz, one cycle %s   right %.0f deg later", rich ? " rich" : "", rich ? 8 : 4, lo, hi, sp, 90.0 * get(kChoWidth) * 0.01);
+            else
+                std::snprintf(info, sizeof info, "%s%s: voice %.1f ms +- %.1f ms, one cycle %s   right voice %.0f deg later", fl ? "FLANGER" : "CHORUS", rich ? " rich" : "", base, dep, sp, 90.0 * get(kChoWidth) * 0.01);
             drawCols(y, false, force);
         }
         setDisplay(kXRuler, ruler, force);
@@ -4987,7 +4998,7 @@ private:
             if (internal[e]) for (int i = 0; i < n && !in; ++i) in = sendL_[e][i] != 0.0f || sendR_[e][i] != 0.0f;
             static const double tailSec[3] = {12.0, 15.0, 0.1};
             if (e == 1 && get(kRevFreeze) >= 0.5f) in = true;   // 0.57: a frozen tail rings on
-            if (e == 2 && get(kChoFlanger) >= 0.5f) { if (in) fxTail_[e] = (int)(0.5 * sr); }   // the flanger's feedback rings a little
+            if (e == 2 && choModeNow() > 0) { if (in) fxTail_[e] = (int)(0.5 * sr); }   // flanger / phaser feedback rings a little
             if (in) fxTail_[e] = std::max(fxTail_[e], (int)(tailSec[e] * sr)); else fxTail_[e] = std::max(0, fxTail_[e] - n);
             return fxTail_[e] > 0;
         };
@@ -5007,7 +5018,7 @@ private:
         {
             std::memset(fxTmpL_, 0, sizeof(float) * (size_t)n); std::memset(fxTmpR_, 0, sizeof(float) * (size_t)n);
             cho_.process(sendL_[2], sendR_[2], fxTmpL_, fxTmpR_, n, sr, std::min(1.0f, std::max(0.0f, get(kChoDepth) * 0.01f + fxMods_[3])), (float)choHzNow(), get(kChoWidth) * 0.01f, get(kChoLevel) * 0.01f,
-                         get(kChoHp), get(kChoLp), get(kChoFlanger) >= 0.5f);
+                         get(kChoHp), get(kChoLp), choModeNow(), get(kChoRich) >= 0.5f);
             dest(kChoOut, dl, dr);
             for (int i = 0; i < n; ++i) { const float dk = fxDuck(2, i); dl[i] += dk * fxTmpL_[i]; dr[i] += dk * fxTmpR_[i]; sendL_[1][i] += toRev[1] * fxTmpL_[i]; sendR_[1][i] += toRev[1] * fxTmpR_[i]; }
             if (toRev[1] > 0.0f) sendFed_ = true;
@@ -5247,10 +5258,11 @@ private:
             default: return 0;
         }
     }
-    // 0.57.1: the turn is measured from the host's own moves (the last value it sent, or ours if it reads ours back:
-    // the smaller of the two), added up, and one step is taken each time it passes QL Step % of the travel (never more
-    // than one step's width). Between steps the setting stays exactly on its value. (0.57 compared with our value only:
-    // if the MPC keeps its own, the setting jumped back and forth.)
+    // 0.57.2: a Q-Link on a list or a switch behaves as a plain knob would (each of the N values takes 1/N of the travel,
+    // like StepFX or Loop-SaboteurXXL), times QL Speed %. The knob's position is kept here: the host's moves are added
+    // to it (measured from the last value it sent, or from ours if it reads ours back: the smaller of the two; the same
+    // value again = its tick added to ours), so it works whether the MPC keeps its own value or reads ours. The setting
+    // always sits exactly on its value and never jumps back and forth. 0.57 / 0.57.1 stepped after 3 % / 10 %: too fast.
     float fromHost(int index, float v) override
     {
         if (index < 0 || index >= kNumParams || qlPending_.empty()) return v;
@@ -5258,23 +5270,21 @@ private:
         const int n = stepsOf(index);
         if (n < 2 || n > 32) return v;
         const float st = 1.0f / (float)(n - 1);
-        float& last = qlHost_[(size_t)index]; float& acc = qlAcc_[(size_t)index];
-        if (std::fabs(v - std::round(v / st) * st) < 2e-4f) { last = v; acc = 0.0f; return v; }   // on a step: screen, wheel, preset
+        float& last = qlHost_[(size_t)index]; float& pos = qlAcc_[(size_t)index];
+        if (std::fabs(v - std::round(v / st) * st) < 2e-4f) { last = v; pos = v; return v; }   // on a step: screen, wheel, preset
         const int k = std::min(std::max((int)std::lround(getNormalised(index) / st), 0), n - 1);
         const float dPrev = v - last, dCur = v - (float)k * st;
-        // the same value again = the MPC adds its tick to our value (which did not move): count that tick
         const float d = std::fabs(dPrev) < 1e-7f ? dCur : std::fabs(dPrev) <= std::fabs(dCur) ? dPrev : dCur;
         last = v;
-        if (std::fabs(d) > 0.25f) { acc = 0.0f; return v; }                          // a jump (automation)
-        acc += d;
-        const float thr = std::min(st, std::max(0.02f, get(kQlStep) * 0.01f));
-        if (std::fabs(acc) < thr) return (float)k * st;                                // same step
-        const int k2 = std::min(std::max(k + (acc > 0.0f ? 1 : -1), 0), n - 1);
-        acc = 0.0f;
+        if (std::fabs(d) > 0.25f) { pos = v; return v; }                               // a jump (automation)
+        // the knob's position, from where the setting is (moved elsewhere since: start again from its value)
+        if (pos < -0.5f || (int)std::lround(std::min(std::max(pos, 0.0f), 1.0f) / st) != k) pos = (float)k * st;
+        pos = std::min(1.0f, std::max(0.0f, pos + d * std::max(0.25f, get(kQlStep) * 0.01f)));
+        const int k2 = std::min(std::max((int)std::lround(pos / st), 0), n - 1);
         if (k2 != k) { qlPending_[(size_t)index].store(1, std::memory_order_release); qlAny_.store(true, std::memory_order_release); qlSteps_.fetch_add(1, std::memory_order_relaxed); }
         return (float)k2 * st;
     }
-    std::vector<float> qlHost_ = std::vector<float>((size_t)kNumParams, -10.0f), qlAcc_ = std::vector<float>((size_t)kNumParams, 0.0f);
+    std::vector<float> qlHost_ = std::vector<float>((size_t)kNumParams, -10.0f), qlAcc_ = std::vector<float>((size_t)kNumParams, -1.0f);
     std::vector<std::atomic<uint8_t>> qlPending_ = std::vector<std::atomic<uint8_t>>((size_t)kNumParams);
     std::atomic<bool> qlAny_{false};
     std::atomic<int> qlSteps_{0};
@@ -5288,7 +5298,7 @@ private:
         static const char* n[3][kNumMvAll] = {
             {"Dly Time", "Dly Fdbk", "Dly Width", "Dly Pre", "Dly Level", "Dly HP", "Dly LP", "Dly>Rev", "Ping Pong", "Tempo Sync", "Dly Out", "FX LFO Pad"},
             {"Rev Size", "Rev Pre", "Rev Damp", "Rev Level", "Rev HP", "Rev LP", "Rev Out", "Rev Type", "Freeze", "Tempo Sync", "FX LFO Pad", " "},
-            {"Cho Depth", "Cho Speed", "Cho Width", "Cho Level", "Cho HP", "Cho LP", "Cho>Rev", "Cho Out", "Flanger", "Tempo Sync", "FX LFO Pad", " "} };
+            {"Cho Depth", "Cho Speed", "Cho Width", "Cho Level", "Cho HP", "Cho LP", "Cho>Rev", "Cho Out", "Rich", "Tempo Sync", "Cho Mode", "FX LFO Pad"} };
         const int e = std::min(std::max((int)std::lround(get(kMfxSel)), 0), 2);
         return n[e][mv];
     }
@@ -6259,15 +6269,29 @@ private:
             if ((int)std::lround(get(kRing0 + i)) != frame) { set(kRing0 + i, (float)frame); queueNotify(kRing0 + i); }
         }
         // STRETCH ruler: 9 texts across the WAVE view, time from Start (or bar.beat.tick at Orig BPM with Stretch on)
-        if (page_.load(std::memory_order_acquire) == pgStretch || page_.load(std::memory_order_acquire) == pgUnknown)
+        // 0.57.2: the same 9 texts under WAVE's picture (time from Start) and AMP ENV's (time of the envelope)
+        const int rpg = page_.load(std::memory_order_acquire);
+        if (rpg == pgStretch || rpg == pgUnknown || rpg == pgWave || rpg == pgEnv)
         {
             const Sample* sm = published_[ci].load(std::memory_order_acquire);
             std::string t[kNumRulerT];
-            if (sm && sm->frames > 1)
+            if (rpg == pgEnv && envSpan_ > 0.0)
+            {
+                double w0, ww; viewOf(kEZoom, kEPos, w0, ww);
+                const double T = envSpan_, spanMs = ww * T;
+                for (int i = 0; i < kNumRulerT; ++i)
+                {
+                    const double ms = (w0 + ww * i / (kNumRulerT - 1)) * T;
+                    char b[32];
+                    if (spanMs < 2000.0) std::snprintf(b, sizeof b, "%.0f ms", ms); else std::snprintf(b, sizeof b, "%.2f s", ms * 0.001);
+                    t[i] = b;
+                }
+            }
+            else if (sm && sm->frames > 1)
             {
                 const Region g = regionOf(ci, sm);
                 double v0, vw; viewOf(kWZoom, kWPos, v0, vw, spanOf(g));
-                const bool ts = get(fxIdx(fsTsMode, ci)) >= 0.5f;
+                const bool ts = rpg != pgWave && get(fxIdx(fsTsMode, ci)) >= 0.5f;
                 const double bpm = std::max(20.0, (double)get(fxIdx(fsTsBpm, ci)));
                 const double u0 = axisOf(g, g.playStart);
                 for (int i = 0; i < kNumRulerT; ++i)
@@ -6320,6 +6344,11 @@ private:
     {
         const double norm = std::log(std::min(8.0, std::max(0.05, (double)hz)) / 0.05) / std::log(160.0);
         return std::min(kNumLfoRates - 1, std::max(0, (int)std::lround(norm * (kNumLfoRates - 1))));
+    }
+    int choModeNow() const
+    {
+        const int m = std::min(std::max((int)std::lround(get(kChoMode)), 0), 2);
+        return m == 0 && get(kChoFlanger) >= 0.5f ? 1 : m;   // 0.57's Flanger switch
     }
     double choHzNow() const
     {

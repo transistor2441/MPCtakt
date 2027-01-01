@@ -839,11 +839,25 @@ def page_wave(prm):
     c += picture(prm, "WC%03d", "EC%03d", [("H WAtt", "tk_marka.png"), ("H WDec", "tk_marka.png"), ("H WSus", "tk_marka.png"),
                                            ("H WRel", "tk_marka.png"), ("H WPlay", "tk_markp.png"), ("H Start", "tk_mark.png"),
                                            ("H End", "tk_mark.png")])
+    c += ruler_in(prm)   # 0.57.2
     c.append(touch_pad(prm, 13, rect(GX, GY, GW, GH)))   # slide sideways on the picture: move the view
     c += x_row(prm, [("S", "H Start", "tk_hs.png"), ("E", "H End", "tk_he.png")], 2)
     c.append(touch_pad(prm, 0, rect(GX, ZY, GW, ZH)))
     c.append(touch_pad(prm, 1, rect(YZX, GY, YZW, GH)))
     c.append(zoom_off(prm))
+    return c
+
+
+def ruler_in(prm):
+    """0.57.2: the time axis inside the bottom of the WAVE / AMP ENV picture: a dark band, 9 ticks and 9 times (the same
+    Ruler T texts as STRETCH's, for the page shown). Put before the picture's touch surface, so it takes no touch."""
+    c = [image("ruler band", "0", rect(GX, GY + GH - 30, GW, 30), "tk_rband.png"),
+         image("ruler ticks", "0", rect(GX, GY + GH - 8, GW, 8), "tk_rticks.png")]
+    for i in range(9):
+        x = GX + GW * i // 8
+        w = 104
+        x0 = min(max(x - w // 2, GX), GX + GW - w)
+        c.append(label("ruler %d" % i, "Value", prm("Ruler T%d" % i), rect(x0, GY + GH - 31, w, 24), 18.0, "ffbdbdbd"))
     return c
 
 
@@ -875,6 +889,7 @@ def make_038_pngs(out):
         x = min(GW - 2, int(round(GW * i / 8)))
         d.rectangle([x, 0, x + 1, 7], fill=(0x9a, 0x9a, 0xa0, 0xff))
     im.save(os.path.join(out, "tk_rticks.png"))
+    Image.new("RGBA", (GW, 30), (0x10, 0x10, 0x12, 0xb4)).save(os.path.join(out, "tk_rband.png"))   # 0.57.2: under the times
     # ring: 104 x 104 around a 90 px knob (7 px margin); frame 0 empty, 1..63 = value 0..1 over the 270 degree sweep
     S, N = 104, 64
     big = Image.new("RGBA", (S * 4, S * 4 * N), (0, 0, 0, 0)); d = ImageDraw.Draw(big)
@@ -987,6 +1002,7 @@ def page_env(prm):
     c += picture(prm, "GW%03d", "GE%03d", [("H Attack", "tk_marka.png"), ("H Decay", "tk_marka.png"), ("H Sus", "tk_marka.png"),
                                            ("H Release", "tk_marka.png"), ("H EPlay", "tk_markp.png"), ("H EStart", "tk_mark.png"),
                                            ("H EEnd", "tk_mark.png")])
+    c += ruler_in(prm)   # 0.57.2
     c.append(touch_pad(prm, 14, rect(GX, GY, GW, GH)))
     c += x_row(prm, [("A", "H Attack", "tk_ha.png"), ("D", "H Decay", "tk_hd.png"), ("Sus", "H Sus", "tk_hsu.png"),
                      ("R", "H Release", "tk_hr.png")], 6)
@@ -1913,8 +1929,8 @@ def post055(tui, tabs, prm, done, sw_images=None):
     # effect's setting, so no fixed texts any more)
     # 0.57: every effect packed to the left: only the 12th slot (FX LFO Pad for DELAY) is not used by all three; the
     # second switch is Ping Pong / Freeze / Flanger (one picture per effect, the same view)
-    slots = {"FX Extra": (1, 0, 0)}
-    sw_words = {"Ping Pong": ("PING PONG", "FREEZE", "FLANGER")}
+    slots = {"FX Extra": (1, 0, 1)}   # 0.57.2: CHORUS: Mode, FX LFO Pad
+    sw_words = {"Ping Pong": ("PING PONG", "FREEZE", "RICH")}
     for t in tabs:
         if get(t, "tabName") != "MASTER FX":
             continue

@@ -46,7 +46,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 3257, "3257 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 3259, "3259 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -89,30 +89,30 @@ int main()
         Rig q; settle(); q.run(512, {}); std::this_thread::sleep_for(std::chrono::milliseconds(100));
         const int mute = q.idx("e_mute") >= 0 ? q.idx("e_mute") : q.idx("mute01"), rt = q.idx("revtype");
         q.p.setNormalised(rt, 0.0f);                                    // Room
-        q.setP("qlstep", 8.0f);                                         // 8 % of the travel per step
-        // the MPC keeps its own value and adds 1 % per tick
+        q.setP("qlstep", 100.0f);                                       // a plain knob's speed
+        // the MPC keeps its own value and adds 1 % per tick: Rev Type (5 values) changes at 12.5 %, as a plain knob
         int t1 = -1; float v = 0.0f, a = 0.0f;
-        for (int k = 1; k <= 7; ++k) { v = 0.01f * k; a = q.p.fromHost(rt, v); q.p.setNormalised(rt, a); }
-        t1 = (int)std::lround(q.p.get(rt));                              // 7 %: still Room
-        v = 0.08f; a = q.p.fromHost(rt, v); q.p.setNormalised(rt, a);
-        const int t2 = (int)std::lround(q.p.get(rt));                  // 8 %: Hall
+        for (int k = 1; k <= 12; ++k) { v = 0.01f * k; a = q.p.fromHost(rt, v); q.p.setNormalised(rt, a); }
+        t1 = (int)std::lround(q.p.get(rt));                              // 12 %: still Room
+        a = q.p.fromHost(rt, 0.13f); q.p.setNormalised(rt, a);
+        const int t2 = (int)std::lround(q.p.get(rt));                  // 13 %: Hall
         int back = 0;
-        for (int k = 9; k <= 15; ++k) { a = q.p.fromHost(rt, 0.01f * k); q.p.setNormalised(rt, a); if ((int)std::lround(q.p.get(rt)) != 1) back++; }
+        for (int k = 14; k <= 20; ++k) { a = q.p.fromHost(rt, 0.01f * k); q.p.setNormalised(rt, a); if ((int)std::lround(q.p.get(rt)) != 1) back++; }
         // the MPC reads our value back and adds 1 % per tick
-        for (int k = 0; k < 8; ++k) { a = q.p.fromHost(rt, q.p.getNormalised(rt) + 0.01f); q.p.setNormalised(rt, a); }
+        for (int k = 0; k < 20; ++k) { a = q.p.fromHost(rt, q.p.getNormalised(rt) + 0.01f); q.p.setNormalised(rt, a); }
         const int t3 = (int)std::lround(q.p.get(rt));                  // Plate
         const float a4 = q.p.fromHost(rt, 0.75f);                       // on a step (screen, data wheel): as it comes
         q.p.setNormalised(rt, a4);
         const float a5 = q.p.fromHost(rt, 0.1f);                        // a jump: as it comes
         const float dv = q.p.fromHost(q.idx("dlylevel"), 0.333f);       // a continuous setting: as it comes
         CHECK(t1 == 0 && t2 == 1 && back == 0 && t3 == 2 && a4 == 0.75f && a5 == 0.1f && dv == 0.333f,
-              "0.57.1: Q-Link steps on Rev Type: %d, %d (no jump back: %d), %d, step %.2f, jump %.2f, continuous %.3f", t1, t2, back, t3, a4, a5, dv);
+              "0.57.2: Q-Link on Rev Type as a plain knob: %d, %d (no jump back: %d), %d, step %.2f, jump %.2f, continuous %.3f", t1, t2, back, t3, a4, a5, dv);
         (void)mute;
-        int tog = -1;
+        int at40 = -1, at60 = -1;
         {   const int ds = q.idx("dlysync"); q.p.setNormalised(ds, 1.0f);
-            for (int k = 1; k <= 10; ++k) { const float b = q.p.fromHost(ds, 1.0f - 0.01f * k); q.p.setNormalised(ds, b); if (k == 7 && (int)std::lround(q.p.get(ds)) != 1) tog = -2; }
-            if (tog != -2) tog = (int)std::lround(q.p.get(ds)); }
-        CHECK(tog == 0, "0.57: a switch's Q-Link: a short turn down turns it off (%d)", tog);
+            for (int k = 1; k <= 60; ++k) { const float b = q.p.fromHost(ds, 1.0f - 0.01f * k); q.p.setNormalised(ds, b); if (k == 40) at40 = (int)std::lround(q.p.get(ds)); }
+            at60 = (int)std::lround(q.p.get(ds)); }
+        CHECK(at40 == 1 && at60 == 0, "0.57.2: a switch's Q-Link turns off past half the travel (%d at 40 %%, %d at 60 %%)", at40, at60);
     }
     {   // 0.57: LFO Dest: the FX destinations only on the FX LFO Pad; MASTER FX's 12 slots; SC Length (ms or note)
         Rig v; settle(); v.run(512, {});
@@ -168,6 +168,14 @@ int main()
         c.process(noise.data(), noise.data(), ol.data(), orr.data(), n, sr, 1.0f, 0.5f, 1.0f, 1.0f, 200.0f, 5000.0f, true);
         bool fin = true; double pkc = 0; for (float v : ol) { fin = fin && std::isfinite(v); pkc = std::max(pkc, (double)std::fabs(v)); }
         CHECK(fin && pkc < 4.0 && pkc > 0.01, "0.57: the flanger stays finite and bounded (peak %.3f)", pkc);
+        for (int m = 0; m < 3; ++m) for (int rich = 0; rich < 2; ++rich)
+        {
+            tk::StereoChorus c2; c2.prepare(sr);
+            std::fill(ol.begin(), ol.end(), 0.0f); std::fill(orr.begin(), orr.end(), 0.0f);
+            c2.process(noise.data(), noise.data(), ol.data(), orr.data(), n, sr, 1.0f, 2.0f, 1.0f, 1.0f, 20.0f, 20000.0f, m, rich != 0);
+            bool f2 = true; double p2 = 0; for (float x : ol) { f2 = f2 && std::isfinite(x); p2 = std::max(p2, (double)std::fabs(x)); }
+            CHECK(f2 && p2 < 4.0 && p2 > 0.01, "0.57.2: chorus mode %d rich %d stays finite and bounded (peak %.3f)", m, rich, p2);
+        }
     }
     {   // 0.55.2: MASTER FX slots are named after the chosen effect's settings (once the audio runs)
         Rig dn;

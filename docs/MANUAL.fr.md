@@ -2,7 +2,7 @@
 
 [English](MANUAL.md) · **Français** · [Retour au README](../README.fr.md)
 
-Version 0.57.1. MPCtakt est **en développement** : les pages et les réglages peuvent encore changer. Testé sur une MPC
+Version 0.57.2. MPCtakt est **en développement** : les pages et les réglages peuvent encore changer. Testé sur une MPC
 Live III uniquement.
 
 - [Comment marchent les contrôles](#comment-marchent-les-contrôles)
@@ -29,8 +29,8 @@ Live III uniquement.
 - **Interrupteur** (REVERSE, MODE, SYNC…) : chaque appui passe à l'autre valeur. Le texte du bouton donne l'état actuel.
 - Les lignes de rotatifs sont les banques de Q-Links 1, 2, 3 dans l'ordre. Toucher un rotatif ou un interrupteur allume
   sa banque (les faders du MIXER aussi). Chaque Q-Link porte le nom du contrôle qu'il tourne ; sur une liste ou un
-  interrupteur, il avance par crans : environ 10 % de la course du Q-Link passe à la valeur suivante, un
-  interrupteur s'allume ou s'éteint. Les boutons poussoirs n'ont pas de Q-Link, sauf sur GEN (les Q-Links y choisissent les
+  interrupteur, il se comporte comme un rotatif ordinaire : chacune des N valeurs occupe 1/N de la course, un
+  interrupteur change à mi-course, et la valeur ne fait jamais d'aller-retour. Les boutons poussoirs n'ont pas de Q-Link, sauf sur GEN (les Q-Links y choisissent les
   types de sons).
 - En mode Program, les Q-Links règlent Cur Pad : Level, Pan, Pitch, Gain / Cutoff, Reso, Drive, F Type / Attack, Decay,
   Sus Level, Release / Start, End, Dly Send, Rev Send.
@@ -78,7 +78,7 @@ Duck → Out. Les envois sont pris après le fader.
 
 ### WAVE
 
-Le sample sur un axe de temps : en rouge la partie jouée, en ambre l'enveloppe de volume, en vert la tête de lecture.
+Le sample sur un axe de temps : en rouge la partie jouée, en ambre l'enveloppe de volume, en vert la tête de lecture. Les temps sont écrits en bas de l'image (depuis Start), de même sur AMP ENV (temps de l'enveloppe).
 
 | Réglage | Ce qu'il fait |
 |---|---|
@@ -341,7 +341,8 @@ dont les LFO peuvent bouger Dly Time, Dly Fdbk, Rev Size et Cho Depth.
 | **Tempo Sync** | Allumé : Cho Speed est une durée de cycle en valeur de note (8 bars à 1/64). |
 | **Cho Width** | Largeur stéréo (décalage de la voix de droite). |
 | **Cho HP**, **Cho LP** | Coupent les graves et les aigus du chorus. |
-| **Flanger** | Allumé : délai très court avec réinjection, l'effet « avion » du flanger. |
+| **Cho Mode** | Chorus, Flanger (délai très court avec réinjection, l'effet « avion ») ou Phaser (filtres déphaseurs balayés). |
+| **Rich** | Chorus : une deuxième paire de voix. Flanger : plus de réinjection. Phaser : 8 étages au lieu de 4. |
 | **Cho Level**, **Cho>Rev**, **Cho Out** | Volume, part envoyée dans la reverb, sortie. |
 
 Si tu n'entends rien, monte d'abord l'envoi du pad dans FX > FX.
