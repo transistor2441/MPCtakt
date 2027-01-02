@@ -57,7 +57,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -154,7 +154,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -214,7 +214,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 26.0
+                        "height": 28.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -251,7 +251,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 30.0
+                        "height": 33.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -329,7 +329,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -389,7 +389,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 26.0
+                        "height": 28.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -426,7 +426,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 30.0
+                        "height": 33.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -497,7 +497,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -529,7 +529,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 26.0
+                        "height": 28.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -566,7 +566,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 30.0
+                        "height": 33.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -666,7 +666,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -834,7 +834,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -894,7 +894,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 26.0
+                        "height": 28.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -931,7 +931,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 30.0
+                        "height": 33.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -1192,7 +1192,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -1252,7 +1252,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 26.0
+                        "height": 28.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -1289,7 +1289,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 30.0
+                        "height": 33.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -1367,7 +1367,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -1427,7 +1427,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 18.0
+                        "height": 20.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -1464,7 +1464,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 22.0
+                        "height": 24.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -1542,7 +1542,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -1602,7 +1602,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 18.0
+                        "height": 20.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -1639,7 +1639,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 22.0
+                        "height": 24.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -1717,7 +1717,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -1777,7 +1777,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 18.0
+                        "height": 20.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -1814,7 +1814,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 22.0
+                        "height": 24.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -1892,7 +1892,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -2067,7 +2067,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -2242,7 +2242,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -2417,7 +2417,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -2555,7 +2555,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -2693,7 +2693,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -2803,7 +2803,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -2941,7 +2941,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -3167,7 +3167,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -3227,7 +3227,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 26.0
+                        "height": 28.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -3264,7 +3264,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 30.0
+                        "height": 33.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -3458,7 +3458,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -3518,7 +3518,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 26.0
+                        "height": 28.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -3555,7 +3555,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 30.0
+                        "height": 33.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -3749,7 +3749,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -3809,7 +3809,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 26.0
+                        "height": 28.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -3846,7 +3846,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 30.0
+                        "height": 33.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -4040,7 +4040,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -4100,7 +4100,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 26.0
+                        "height": 28.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -4137,7 +4137,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 30.0
+                        "height": 33.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -4331,7 +4331,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -4391,7 +4391,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 26.0
+                        "height": 28.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -4428,7 +4428,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 30.0
+                        "height": 33.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -4622,7 +4622,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -4682,7 +4682,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 26.0
+                        "height": 28.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -4719,7 +4719,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 30.0
+                        "height": 33.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -4913,7 +4913,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -5204,7 +5204,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -5264,7 +5264,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 26.0
+                        "height": 28.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -5301,7 +5301,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 30.0
+                        "height": 33.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -5495,7 +5495,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -5555,7 +5555,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 26.0
+                        "height": 28.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -5592,7 +5592,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 30.0
+                        "height": 33.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -5786,7 +5786,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -5846,7 +5846,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 26.0
+                        "height": 28.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -5883,7 +5883,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 30.0
+                        "height": 33.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -6077,7 +6077,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -6137,7 +6137,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 26.0
+                        "height": 28.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -6174,7 +6174,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 30.0
+                        "height": 33.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -6368,7 +6368,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -6428,7 +6428,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 26.0
+                        "height": 28.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -6465,7 +6465,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 30.0
+                        "height": 33.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -6659,7 +6659,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -6719,7 +6719,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 26.0
+                        "height": 28.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -6756,7 +6756,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 30.0
+                        "height": 33.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -6950,7 +6950,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -7010,7 +7010,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 18.0
+                        "height": 20.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -7047,7 +7047,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 22.0
+                        "height": 24.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -7241,7 +7241,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -7301,7 +7301,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 26.0
+                        "height": 28.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -7338,7 +7338,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 30.0
+                        "height": 33.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -7532,7 +7532,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -7592,7 +7592,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 26.0
+                        "height": 28.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -7629,7 +7629,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 30.0
+                        "height": 33.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -7823,7 +7823,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -7883,7 +7883,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 26.0
+                        "height": 28.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -7920,7 +7920,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 30.0
+                        "height": 33.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -8114,7 +8114,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -8174,7 +8174,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 26.0
+                        "height": 28.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -8211,7 +8211,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 30.0
+                        "height": 33.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -8405,7 +8405,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -8465,7 +8465,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 18.0
+                        "height": 20.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -8502,7 +8502,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 22.0
+                        "height": 24.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -8696,7 +8696,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -8756,7 +8756,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 18.0
+                        "height": 20.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -8793,7 +8793,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 22.0
+                        "height": 24.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -8871,7 +8871,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -9097,7 +9097,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -9157,7 +9157,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 26.0
+                        "height": 28.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -9194,7 +9194,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 30.0
+                        "height": 33.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -9388,7 +9388,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -9448,7 +9448,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 26.0
+                        "height": 28.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -9485,7 +9485,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 30.0
+                        "height": 33.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -9679,7 +9679,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -9739,7 +9739,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 26.0
+                        "height": 28.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -9776,7 +9776,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 30.0
+                        "height": 33.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -9970,7 +9970,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -10030,7 +10030,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 26.0
+                        "height": 28.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -10067,7 +10067,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 30.0
+                        "height": 33.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -10175,7 +10175,7 @@
                   "showWhenDataModelInvalid": "Show",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "880 406 380 88"
+                  "bounds": "880 164 380 572"
                 }
               },
               {
@@ -10189,7 +10189,7 @@
                     "imageType": "FilmStrip",
                     "colour": "0",
                     "image": "tk_listm_24.png",
-                    "numFrames": 2,
+                    "numFrames": 13,
                     "handleName": "Data"
                   }
                 },
@@ -10203,7 +10203,7 @@
                   "showWhenDataModelInvalid": "Show",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "854 406 22 88"
+                  "bounds": "854 164 22 572"
                 }
               }
             ]
@@ -10261,7 +10261,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -10321,7 +10321,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 26.0
+                        "height": 28.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -10358,7 +10358,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 30.0
+                        "height": 33.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -10466,7 +10466,7 @@
                   "showWhenDataModelInvalid": "Show",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "880 340 380 220"
+                  "bounds": "880 406 380 88"
                 }
               },
               {
@@ -10480,7 +10480,7 @@
                     "imageType": "FilmStrip",
                     "colour": "0",
                     "image": "tk_listm_25.png",
-                    "numFrames": 5,
+                    "numFrames": 2,
                     "handleName": "Data"
                   }
                 },
@@ -10494,7 +10494,7 @@
                   "showWhenDataModelInvalid": "Show",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "854 340 22 220"
+                  "bounds": "854 406 22 88"
                 }
               }
             ]
@@ -10552,7 +10552,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -10612,7 +10612,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 26.0
+                        "height": 28.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -10649,7 +10649,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 30.0
+                        "height": 33.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -10757,7 +10757,7 @@
                   "showWhenDataModelInvalid": "Show",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "880 362 380 176"
+                  "bounds": "880 340 380 220"
                 }
               },
               {
@@ -10771,7 +10771,7 @@
                     "imageType": "FilmStrip",
                     "colour": "0",
                     "image": "tk_listm_26.png",
-                    "numFrames": 4,
+                    "numFrames": 5,
                     "handleName": "Data"
                   }
                 },
@@ -10785,7 +10785,7 @@
                   "showWhenDataModelInvalid": "Show",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "854 362 22 176"
+                  "bounds": "854 340 22 220"
                 }
               }
             ]
@@ -10843,7 +10843,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -10903,7 +10903,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 26.0
+                        "height": 28.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -10940,7 +10940,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 30.0
+                        "height": 33.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -11048,7 +11048,7 @@
                   "showWhenDataModelInvalid": "Show",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "880 406 380 88"
+                  "bounds": "880 362 380 176"
                 }
               },
               {
@@ -11062,7 +11062,7 @@
                     "imageType": "FilmStrip",
                     "colour": "0",
                     "image": "tk_listm_27.png",
-                    "numFrames": 2,
+                    "numFrames": 4,
                     "handleName": "Data"
                   }
                 },
@@ -11076,7 +11076,7 @@
                   "showWhenDataModelInvalid": "Show",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "854 406 22 88"
+                  "bounds": "854 362 22 176"
                 }
               }
             ]
@@ -11134,7 +11134,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -11194,7 +11194,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 26.0
+                        "height": 28.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -11231,7 +11231,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 30.0
+                        "height": 33.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -11425,7 +11425,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -11485,7 +11485,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 26.0
+                        "height": 28.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -11522,7 +11522,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 30.0
+                        "height": 33.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -11630,7 +11630,7 @@
                   "showWhenDataModelInvalid": "Show",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "880 362 380 176"
+                  "bounds": "880 406 380 88"
                 }
               },
               {
@@ -11644,7 +11644,7 @@
                     "imageType": "FilmStrip",
                     "colour": "0",
                     "image": "tk_listm_29.png",
-                    "numFrames": 4,
+                    "numFrames": 2,
                     "handleName": "Data"
                   }
                 },
@@ -11658,7 +11658,7 @@
                   "showWhenDataModelInvalid": "Show",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "854 362 22 176"
+                  "bounds": "854 406 22 88"
                 }
               }
             ]
@@ -11716,7 +11716,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -11776,7 +11776,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 26.0
+                        "height": 28.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -11813,7 +11813,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 30.0
+                        "height": 33.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -11921,7 +11921,7 @@
                   "showWhenDataModelInvalid": "Show",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "880 164 380 572"
+                  "bounds": "880 362 380 176"
                 }
               },
               {
@@ -11935,7 +11935,7 @@
                     "imageType": "FilmStrip",
                     "colour": "0",
                     "image": "tk_listm_30.png",
-                    "numFrames": 13,
+                    "numFrames": 4,
                     "handleName": "Data"
                   }
                 },
@@ -11949,7 +11949,7 @@
                   "showWhenDataModelInvalid": "Show",
                   "whenVisible": "Always",
                   "boundsType": "Absolute",
-                  "bounds": "854 164 22 572"
+                  "bounds": "854 362 22 176"
                 }
               }
             ]
@@ -12007,7 +12007,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -12067,7 +12067,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 26.0
+                        "height": 28.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -12104,7 +12104,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 30.0
+                        "height": 33.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -12182,7 +12182,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -12283,7 +12283,7 @@
                   "data": {
                     "version": 1,
                     "backgroundColour": "19ffffff",
-                    "outlineColour": "ffd31145",
+                    "outlineColour": "ff3a86f0",
                     "backgroundInset": 4.0,
                     "outlineThickness": 1.0
                   }
@@ -12343,7 +12343,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 18.0
+                        "height": 20.0
                       },
                       "colour": "ff9a9aa0",
                       "justification": "left",
@@ -12380,7 +12380,7 @@
                         "version": 1,
                         "name": "Titillium Web",
                         "style": "Regular",
-                        "height": 22.0
+                        "height": 24.0
                       },
                       "colour": "ffffffff",
                       "justification": "left",
@@ -57017,7 +57017,33 @@
                 "showWhenDataModelInvalid": "Show",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "104 0 660 33"
+                "bounds": "104 0 580 33"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "spec legend",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "Regular",
+                  "colour": "0",
+                  "image": "tk_speclegend_f.png"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "985 1 190 32"
               }
             },
             {
@@ -57081,6 +57107,846 @@
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
                 "bounds": "190 38 900 150"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 00",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_f.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3259"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "190 38 30 150"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 01",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_f.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3260"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "220 38 30 150"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 02",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_f.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3261"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "250 38 30 150"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 03",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_f.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3262"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "280 38 30 150"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 04",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_f.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3263"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "310 38 30 150"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 05",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_f.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3264"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "340 38 30 150"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 06",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_f.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3265"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "370 38 30 150"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 07",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_f.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3266"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "400 38 30 150"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 08",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_f.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3267"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "430 38 30 150"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 09",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_f.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3268"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "460 38 30 150"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 10",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_f.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3269"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "490 38 30 150"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 11",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_f.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3270"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "520 38 30 150"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 12",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_f.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3271"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "550 38 30 150"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 13",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_f.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3272"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "580 38 30 150"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 14",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_f.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3273"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "610 38 30 150"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 15",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_f.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3274"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "640 38 30 150"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 16",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_f.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3275"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "670 38 30 150"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 17",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_f.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3276"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "700 38 30 150"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 18",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_f.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3277"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "730 38 30 150"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 19",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_f.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3278"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "760 38 30 150"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 20",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_f.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3279"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "790 38 30 150"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 21",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_f.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3280"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "820 38 30 150"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 22",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_f.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3281"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "850 38 30 150"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 23",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_f.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3282"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "880 38 30 150"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 24",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_f.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3283"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "910 38 30 150"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 25",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_f.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3284"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "940 38 30 150"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 26",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_f.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3285"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "970 38 30 150"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 27",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_f.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3286"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "1000 38 30 150"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 28",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_f.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3287"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "1030 38 30 150"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 29",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_f.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3288"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "1060 38 30 150"
               }
             },
             {
@@ -60555,7 +61421,7 @@
                 "showWhenDataModelInvalid": "Show",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "790 0 380 33"
+                "bounds": "730 0 250 33"
               }
             },
             {
@@ -61565,7 +62431,33 @@
                 "showWhenDataModelInvalid": "Show",
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
-                "bounds": "104 0 660 33"
+                "bounds": "104 0 580 33"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "spec legend",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "Regular",
+                  "colour": "0",
+                  "image": "tk_speclegend_e.png"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "985 1 190 32"
               }
             },
             {
@@ -61629,6 +62521,846 @@
                 "whenVisible": "Always",
                 "boundsType": "Absolute",
                 "bounds": "190 38 900 170"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 00",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_e.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3259"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "190 38 30 170"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 01",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_e.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3260"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "220 38 30 170"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 02",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_e.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3261"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "250 38 30 170"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 03",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_e.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3262"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "280 38 30 170"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 04",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_e.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3263"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "310 38 30 170"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 05",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_e.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3264"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "340 38 30 170"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 06",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_e.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3265"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "370 38 30 170"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 07",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_e.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3266"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "400 38 30 170"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 08",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_e.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3267"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "430 38 30 170"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 09",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_e.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3268"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "460 38 30 170"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 10",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_e.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3269"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "490 38 30 170"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 11",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_e.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3270"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "520 38 30 170"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 12",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_e.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3271"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "550 38 30 170"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 13",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_e.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3272"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "580 38 30 170"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 14",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_e.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3273"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "610 38 30 170"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 15",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_e.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3274"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "640 38 30 170"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 16",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_e.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3275"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "670 38 30 170"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 17",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_e.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3276"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "700 38 30 170"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 18",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_e.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3277"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "730 38 30 170"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 19",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_e.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3278"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "760 38 30 170"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 20",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_e.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3279"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "790 38 30 170"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 21",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_e.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3280"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "820 38 30 170"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 22",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_e.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3281"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "850 38 30 170"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 23",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_e.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3282"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "880 38 30 170"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 24",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_e.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3283"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "910 38 30 170"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 25",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_e.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3284"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "940 38 30 170"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 26",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_e.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3285"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "970 38 30 170"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 27",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_e.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3286"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "1000 38 30 170"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 28",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_e.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3287"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "1030 38 30 170"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "specp 29",
+                "type": "Image",
+                "data": {
+                  "version": 2,
+                  "imageType": "FilmStrip",
+                  "colour": "0",
+                  "image": "tk_specp_e.png",
+                  "numFrames": 17,
+                  "handleName": "Parameter 3288"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "1060 38 30 170"
               }
             },
             {
@@ -69270,7 +71002,7 @@
                       "style": "Regular",
                       "height": 26.0
                     },
-                    "colour": "ffd31145",
+                    "colour": "ff3a86f0",
                     "justification": "left verticallyCentred",
                     "case": "Original"
                   },
@@ -92546,7 +94278,7 @@
       },
       {
         "version": 1,
-        "tabName": "MAIN",
+        "tabName": "COLOR",
         "fnKeyIndex": 5,
         "fnKeySubIndex": 1,
         "componentDefinition": {
@@ -92572,425 +94304,8 @@
               "version": 2,
               "componentData": {
                 "version": 1,
-                "name": "Proto",
-                "type": "knobUni",
-                "data": {
-                  "version": 1,
-                  "handleName": "Data"
-                }
-              },
-              "handle remapping": {
-                "version": 1,
-                "map": [
-                  {
-                    "key": "Data",
-                    "value": "Parameter 0"
-                  }
-                ]
-              },
-              "bounds": {
-                "version": 1,
-                "acceptsHWFocus": "Yes",
-                "showWhenDataModelInvalid": "Hide",
-                "whenVisible": "Always",
-                "boundsType": "Absolute",
-                "bounds": "23 45 278 107"
-              }
-            },
-            {
-              "version": 2,
-              "componentData": {
-                "version": 1,
-                "name": "Base Note",
-                "type": "knobUni",
-                "data": {
-                  "version": 1,
-                  "handleName": "Data"
-                }
-              },
-              "handle remapping": {
-                "version": 1,
-                "map": [
-                  {
-                    "key": "Data",
-                    "value": "Parameter 1"
-                  }
-                ]
-              },
-              "bounds": {
-                "version": 1,
-                "acceptsHWFocus": "Yes",
-                "showWhenDataModelInvalid": "Hide",
-                "whenVisible": "Always",
-                "boundsType": "Absolute",
-                "bounds": "343 45 278 107"
-              }
-            },
-            {
-              "version": 2,
-              "componentData": {
-                "version": 1,
-                "name": "Learn Base",
-                "type": "knobUniMenu L24",
-                "data": {
-                  "version": 1,
-                  "handleName": "Data"
-                }
-              },
-              "handle remapping": {
-                "version": 1,
-                "map": [
-                  {
-                    "key": "Data",
-                    "value": "Parameter 2"
-                  }
-                ]
-              },
-              "bounds": {
-                "version": 1,
-                "acceptsHWFocus": "Yes",
-                "showWhenDataModelInvalid": "Hide",
-                "whenVisible": "Always",
-                "boundsType": "Absolute",
-                "bounds": "663 45 278 107"
-              }
-            },
-            {
-              "version": 2,
-              "componentData": {
-                "version": 1,
-                "name": "Master",
-                "type": "knobUni",
-                "data": {
-                  "version": 1,
-                  "handleName": "Data"
-                }
-              },
-              "handle remapping": {
-                "version": 1,
-                "map": [
-                  {
-                    "key": "Data",
-                    "value": "Parameter 3"
-                  }
-                ]
-              },
-              "bounds": {
-                "version": 1,
-                "acceptsHWFocus": "Yes",
-                "showWhenDataModelInvalid": "Hide",
-                "whenVisible": "Always",
-                "boundsType": "Absolute",
-                "bounds": "983 45 278 107"
-              }
-            },
-            {
-              "version": 2,
-              "componentData": {
-                "version": 1,
-                "name": "Sync",
-                "type": "knobUniMenu L25",
-                "data": {
-                  "version": 1,
-                  "handleName": "Data"
-                }
-              },
-              "handle remapping": {
-                "version": 1,
-                "map": [
-                  {
-                    "key": "Data",
-                    "value": "Parameter 220"
-                  }
-                ]
-              },
-              "bounds": {
-                "version": 1,
-                "acceptsHWFocus": "Yes",
-                "showWhenDataModelInvalid": "Hide",
-                "whenVisible": "Always",
-                "boundsType": "Absolute",
-                "bounds": "23 196 278 107"
-              }
-            },
-            {
-              "version": 2,
-              "componentData": {
-                "version": 1,
-                "name": "Samples",
-                "type": "knobUni",
-                "data": {
-                  "version": 1,
-                  "handleName": "Data"
-                }
-              },
-              "handle remapping": {
-                "version": 1,
-                "map": [
-                  {
-                    "key": "Data",
-                    "value": "Parameter 5"
-                  }
-                ]
-              },
-              "bounds": {
-                "version": 1,
-                "acceptsHWFocus": "Yes",
-                "showWhenDataModelInvalid": "Hide",
-                "whenVisible": "Always",
-                "boundsType": "Absolute",
-                "bounds": "343 196 278 107"
-              }
-            },
-            {
-              "version": 2,
-              "componentData": {
-                "version": 1,
-                "name": "Follow",
-                "type": "knobUniMenu L26",
-                "data": {
-                  "version": 1,
-                  "handleName": "Data"
-                }
-              },
-              "handle remapping": {
-                "version": 1,
-                "map": [
-                  {
-                    "key": "Data",
-                    "value": "Parameter 221"
-                  }
-                ]
-              },
-              "bounds": {
-                "version": 1,
-                "acceptsHWFocus": "Yes",
-                "showWhenDataModelInvalid": "Hide",
-                "whenVisible": "Always",
-                "boundsType": "Absolute",
-                "bounds": "663 196 278 107"
-              }
-            },
-            {
-              "version": 2,
-              "componentData": {
-                "version": 1,
-                "name": "Hold (s)",
-                "type": "knobUni",
-                "data": {
-                  "version": 1,
-                  "handleName": "Data"
-                }
-              },
-              "handle remapping": {
-                "version": 1,
-                "map": [
-                  {
-                    "key": "Data",
-                    "value": "Parameter 222"
-                  }
-                ]
-              },
-              "bounds": {
-                "version": 1,
-                "acceptsHWFocus": "Yes",
-                "showWhenDataModelInvalid": "Hide",
-                "whenVisible": "Always",
-                "boundsType": "Absolute",
-                "bounds": "983 196 278 107"
-              }
-            },
-            {
-              "version": 2,
-              "componentData": {
-                "version": 1,
-                "name": "Align",
-                "type": "knobUniMenu L27",
-                "data": {
-                  "version": 1,
-                  "handleName": "Data"
-                }
-              },
-              "handle remapping": {
-                "version": 1,
-                "map": [
-                  {
-                    "key": "Data",
-                    "value": "Parameter 240"
-                  }
-                ]
-              },
-              "bounds": {
-                "version": 1,
-                "acceptsHWFocus": "Yes",
-                "showWhenDataModelInvalid": "Hide",
-                "whenVisible": "Always",
-                "boundsType": "Absolute",
-                "bounds": "23 346 278 107"
-              }
-            },
-            {
-              "version": 2,
-              "componentData": {
-                "version": 1,
-                "name": "Bank Keys",
-                "type": "knobUniMenu L24",
-                "data": {
-                  "version": 1,
-                  "handleName": "Data"
-                }
-              },
-              "handle remapping": {
-                "version": 1,
-                "map": [
-                  {
-                    "key": "Data",
-                    "value": "Parameter 246"
-                  }
-                ]
-              },
-              "bounds": {
-                "version": 1,
-                "acceptsHWFocus": "Yes",
-                "showWhenDataModelInvalid": "Hide",
-                "whenVisible": "Always",
-                "boundsType": "Absolute",
-                "bounds": "343 346 278 107"
-              }
-            },
-            {
-              "version": 2,
-              "componentData": {
-                "version": 1,
-                "name": "Pad Rule",
-                "type": "knobUniMenu L28",
-                "data": {
-                  "version": 1,
-                  "handleName": "Data"
-                }
-              },
-              "handle remapping": {
-                "version": 1,
-                "map": [
-                  {
-                    "key": "Data",
-                    "value": "Parameter 249"
-                  }
-                ]
-              },
-              "bounds": {
-                "version": 1,
-                "acceptsHWFocus": "Yes",
-                "showWhenDataModelInvalid": "Hide",
-                "whenVisible": "Always",
-                "boundsType": "Absolute",
-                "bounds": "663 346 278 107"
-              }
-            },
-            {
-              "version": 2,
-              "componentData": {
-                "version": 1,
-                "name": "Redraw",
-                "type": "knobUniMenu L29",
-                "data": {
-                  "version": 1,
-                  "handleName": "Data"
-                }
-              },
-              "handle remapping": {
-                "version": 1,
-                "map": [
-                  {
-                    "key": "Data",
-                    "value": "Parameter 1261"
-                  }
-                ]
-              },
-              "bounds": {
-                "version": 1,
-                "acceptsHWFocus": "Yes",
-                "showWhenDataModelInvalid": "Hide",
-                "whenVisible": "Always",
-                "boundsType": "Absolute",
-                "bounds": "983 346 278 107"
-              }
-            },
-            {
-              "version": 2,
-              "componentData": {
-                "version": 1,
-                "name": "probe o",
-                "type": "Label",
-                "data": {
-                  "version": 1,
-                  "textStyle": {
-                    "version": 1,
-                    "font": {
-                      "version": 1,
-                      "name": "Titillium Web",
-                      "style": "Regular",
-                      "height": 22.0
-                    },
-                    "colour": "00000000",
-                    "justification": "left verticallyCentred",
-                    "case": "Original"
-                  },
-                  "type": "Value",
-                  "handleName": "Parameter 2673"
-                }
-              },
-              "handle remapping": {
-                "version": 1,
-                "map": []
-              },
-              "bounds": {
-                "version": 1,
-                "acceptsHWFocus": "No",
-                "showWhenDataModelInvalid": "Show",
-                "whenVisible": "Always",
-                "boundsType": "Absolute",
-                "bounds": "1180 2 90 30"
-              }
-            }
-          ]
-        },
-        "qlinkBoundsData": [
-          "13 35 1258 127",
-          "13 186 1258 127",
-          "13 336 1258 127"
-        ]
-      },
-      {
-        "version": 1,
-        "tabName": "COLOR",
-        "fnKeyIndex": 5,
-        "fnKeySubIndex": 2,
-        "componentDefinition": {
-          "version": 2,
-          "actions": [],
-          "backgroundData": {
-            "version": 1,
-            "focussed": {
-              "version": 1,
-              "colour": "ff1e1d1e",
-              "image": ""
-            },
-            "unfocussed": {
-              "version": 1,
-              "colour": "ff1e1d1e",
-              "image": ""
-            }
-          },
-          "ignoreMousePresses": false,
-          "disableCoarseDataWheel": false,
-          "componentsData": [
-            {
-              "version": 2,
-              "componentData": {
-                "version": 1,
                 "name": "Color 13",
-                "type": "knobUniMenu L30",
+                "type": "knobUniMenu L24",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -93019,7 +94334,7 @@
               "componentData": {
                 "version": 1,
                 "name": "Color 14",
-                "type": "knobUniMenu L30",
+                "type": "knobUniMenu L24",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -93048,7 +94363,7 @@
               "componentData": {
                 "version": 1,
                 "name": "Color 15",
-                "type": "knobUniMenu L30",
+                "type": "knobUniMenu L24",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -93077,7 +94392,7 @@
               "componentData": {
                 "version": 1,
                 "name": "Color 16",
-                "type": "knobUniMenu L30",
+                "type": "knobUniMenu L24",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -93106,7 +94421,7 @@
               "componentData": {
                 "version": 1,
                 "name": "Color 09",
-                "type": "knobUniMenu L30",
+                "type": "knobUniMenu L24",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -93135,7 +94450,7 @@
               "componentData": {
                 "version": 1,
                 "name": "Color 10",
-                "type": "knobUniMenu L30",
+                "type": "knobUniMenu L24",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -93164,7 +94479,7 @@
               "componentData": {
                 "version": 1,
                 "name": "Color 11",
-                "type": "knobUniMenu L30",
+                "type": "knobUniMenu L24",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -93193,7 +94508,7 @@
               "componentData": {
                 "version": 1,
                 "name": "Color 12",
-                "type": "knobUniMenu L30",
+                "type": "knobUniMenu L24",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -93222,7 +94537,7 @@
               "componentData": {
                 "version": 1,
                 "name": "Color 05",
-                "type": "knobUniMenu L30",
+                "type": "knobUniMenu L24",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -93251,7 +94566,7 @@
               "componentData": {
                 "version": 1,
                 "name": "Color 06",
-                "type": "knobUniMenu L30",
+                "type": "knobUniMenu L24",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -93280,7 +94595,7 @@
               "componentData": {
                 "version": 1,
                 "name": "Color 07",
-                "type": "knobUniMenu L30",
+                "type": "knobUniMenu L24",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -93309,7 +94624,7 @@
               "componentData": {
                 "version": 1,
                 "name": "Color 08",
-                "type": "knobUniMenu L30",
+                "type": "knobUniMenu L24",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -93338,7 +94653,7 @@
               "componentData": {
                 "version": 1,
                 "name": "Color 01",
-                "type": "knobUniMenu L30",
+                "type": "knobUniMenu L24",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -93367,7 +94682,7 @@
               "componentData": {
                 "version": 1,
                 "name": "Color 02",
-                "type": "knobUniMenu L30",
+                "type": "knobUniMenu L24",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -93396,7 +94711,7 @@
               "componentData": {
                 "version": 1,
                 "name": "Color 03",
-                "type": "knobUniMenu L30",
+                "type": "knobUniMenu L24",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -93425,7 +94740,7 @@
               "componentData": {
                 "version": 1,
                 "name": "Color 04",
-                "type": "knobUniMenu L30",
+                "type": "knobUniMenu L24",
                 "data": {
                   "version": 1,
                   "handleName": "Data"
@@ -93941,6 +95256,423 @@
           "13 186 1258 127",
           "13 336 1258 127",
           "13 487 1258 127"
+        ]
+      },
+      {
+        "version": 1,
+        "tabName": "MAIN",
+        "fnKeyIndex": 5,
+        "fnKeySubIndex": 2,
+        "componentDefinition": {
+          "version": 2,
+          "actions": [],
+          "backgroundData": {
+            "version": 1,
+            "focussed": {
+              "version": 1,
+              "colour": "ff1e1d1e",
+              "image": ""
+            },
+            "unfocussed": {
+              "version": 1,
+              "colour": "ff1e1d1e",
+              "image": ""
+            }
+          },
+          "ignoreMousePresses": false,
+          "disableCoarseDataWheel": false,
+          "componentsData": [
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "Proto",
+                "type": "knobUni",
+                "data": {
+                  "version": 1,
+                  "handleName": "Data"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": [
+                  {
+                    "key": "Data",
+                    "value": "Parameter 0"
+                  }
+                ]
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "Yes",
+                "showWhenDataModelInvalid": "Hide",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "23 45 278 107"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "Base Note",
+                "type": "knobUni",
+                "data": {
+                  "version": 1,
+                  "handleName": "Data"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": [
+                  {
+                    "key": "Data",
+                    "value": "Parameter 1"
+                  }
+                ]
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "Yes",
+                "showWhenDataModelInvalid": "Hide",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "343 45 278 107"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "Learn Base",
+                "type": "knobUniMenu L25",
+                "data": {
+                  "version": 1,
+                  "handleName": "Data"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": [
+                  {
+                    "key": "Data",
+                    "value": "Parameter 2"
+                  }
+                ]
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "Yes",
+                "showWhenDataModelInvalid": "Hide",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "663 45 278 107"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "Master",
+                "type": "knobUni",
+                "data": {
+                  "version": 1,
+                  "handleName": "Data"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": [
+                  {
+                    "key": "Data",
+                    "value": "Parameter 3"
+                  }
+                ]
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "Yes",
+                "showWhenDataModelInvalid": "Hide",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "983 45 278 107"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "Sync",
+                "type": "knobUniMenu L26",
+                "data": {
+                  "version": 1,
+                  "handleName": "Data"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": [
+                  {
+                    "key": "Data",
+                    "value": "Parameter 220"
+                  }
+                ]
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "Yes",
+                "showWhenDataModelInvalid": "Hide",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "23 196 278 107"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "Samples",
+                "type": "knobUni",
+                "data": {
+                  "version": 1,
+                  "handleName": "Data"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": [
+                  {
+                    "key": "Data",
+                    "value": "Parameter 5"
+                  }
+                ]
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "Yes",
+                "showWhenDataModelInvalid": "Hide",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "343 196 278 107"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "Follow",
+                "type": "knobUniMenu L27",
+                "data": {
+                  "version": 1,
+                  "handleName": "Data"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": [
+                  {
+                    "key": "Data",
+                    "value": "Parameter 221"
+                  }
+                ]
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "Yes",
+                "showWhenDataModelInvalid": "Hide",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "663 196 278 107"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "Hold (s)",
+                "type": "knobUni",
+                "data": {
+                  "version": 1,
+                  "handleName": "Data"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": [
+                  {
+                    "key": "Data",
+                    "value": "Parameter 222"
+                  }
+                ]
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "Yes",
+                "showWhenDataModelInvalid": "Hide",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "983 196 278 107"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "Align",
+                "type": "knobUniMenu L28",
+                "data": {
+                  "version": 1,
+                  "handleName": "Data"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": [
+                  {
+                    "key": "Data",
+                    "value": "Parameter 240"
+                  }
+                ]
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "Yes",
+                "showWhenDataModelInvalid": "Hide",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "23 346 278 107"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "Bank Keys",
+                "type": "knobUniMenu L25",
+                "data": {
+                  "version": 1,
+                  "handleName": "Data"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": [
+                  {
+                    "key": "Data",
+                    "value": "Parameter 246"
+                  }
+                ]
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "Yes",
+                "showWhenDataModelInvalid": "Hide",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "343 346 278 107"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "Pad Rule",
+                "type": "knobUniMenu L29",
+                "data": {
+                  "version": 1,
+                  "handleName": "Data"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": [
+                  {
+                    "key": "Data",
+                    "value": "Parameter 249"
+                  }
+                ]
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "Yes",
+                "showWhenDataModelInvalid": "Hide",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "663 346 278 107"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "Redraw",
+                "type": "knobUniMenu L30",
+                "data": {
+                  "version": 1,
+                  "handleName": "Data"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": [
+                  {
+                    "key": "Data",
+                    "value": "Parameter 1261"
+                  }
+                ]
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "Yes",
+                "showWhenDataModelInvalid": "Hide",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "983 346 278 107"
+              }
+            },
+            {
+              "version": 2,
+              "componentData": {
+                "version": 1,
+                "name": "probe o",
+                "type": "Label",
+                "data": {
+                  "version": 1,
+                  "textStyle": {
+                    "version": 1,
+                    "font": {
+                      "version": 1,
+                      "name": "Titillium Web",
+                      "style": "Regular",
+                      "height": 22.0
+                    },
+                    "colour": "00000000",
+                    "justification": "left verticallyCentred",
+                    "case": "Original"
+                  },
+                  "type": "Value",
+                  "handleName": "Parameter 2673"
+                }
+              },
+              "handle remapping": {
+                "version": 1,
+                "map": []
+              },
+              "bounds": {
+                "version": 1,
+                "acceptsHWFocus": "No",
+                "showWhenDataModelInvalid": "Show",
+                "whenVisible": "Always",
+                "boundsType": "Absolute",
+                "bounds": "1180 2 90 30"
+              }
+            }
+          ]
+        },
+        "qlinkBoundsData": [
+          "13 35 1258 127",
+          "13 186 1258 127",
+          "13 336 1258 127"
         ]
       }
     ]

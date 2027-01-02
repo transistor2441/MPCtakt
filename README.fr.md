@@ -9,10 +9,10 @@ multiples.
 
 ![La page EDIT](docs/images/edit.png)
 
-> **En développement, bêta 0.57.4.** Testé sur une **MPC Live III** uniquement. Il évolue vite : sauvegarde souvent tes
+> **En développement, bêta 0.58.** Testé sur une **MPC Live III** uniquement. Il évolue vite : sauvegarde souvent tes
 > projets, et garde une copie avant de mettre à jour.
 
-**[Télécharger la dernière version](https://github.com/transistor2441/MPCtakt/raw/main/download/mpctakt-0.57.4-mpc.zip)** · **[Manuel d'utilisation](docs/MANUAL.fr.md)** ·
+**[Télécharger la dernière version](https://github.com/transistor2441/MPCtakt/raw/main/download/mpctakt-0.58-mpc.zip)** · **[Manuel d'utilisation](docs/MANUAL.fr.md)** ·
 [Historique](CHANGELOG.md) (en anglais)
 
 ## Ce qu'il fait
@@ -44,7 +44,7 @@ multiples.
 
 Il faut **MPC OS 3.10.1** ou plus récent.
 
-1. Télécharge [`mpctakt-0.57.4-mpc.zip`](https://github.com/transistor2441/MPCtakt/raw/main/download/mpctakt-0.57.4-mpc.zip) et décompresse-le.
+1. Télécharge [`mpctakt-0.58-mpc.zip`](https://github.com/transistor2441/MPCtakt/raw/main/download/mpctakt-0.58-mpc.zip) et décompresse-le.
 2. Copie les deux dossiers `transistor2441 - VST - MPCtakt` et `transistor2441 - VST - MPCtakt Out` dans un dossier nommé
    `VST2 Plugins`, à la racine d'un disque de la MPC (interne, SSD, carte SD ou USB).
 3. Sur la MPC, dans **Preferences > Enhancements (Beta)**, active **Enable Enhancements** et **External Plugin Support**.

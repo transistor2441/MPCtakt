@@ -1,5 +1,7 @@
 {
-  "kit": "mpc-red",
+  "kit": {
+    "accent": "ff3a86f0"
+  },
   "qlinkGroups": "rows",
   "pages": [
     {
@@ -1423,67 +1425,6 @@
       ]
     },
     {
-      "name": "MAIN",
-      "key": "SETUP",
-      "controls": [
-        {
-          "param": "Proto",
-          "widget": "knob"
-        },
-        {
-          "param": "Base Note",
-          "widget": "knob"
-        },
-        {
-          "param": "Learn Base",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Master",
-          "widget": "knob"
-        },
-        {
-          "param": "Sync",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Samples",
-          "widget": "knob"
-        },
-        {
-          "param": "Follow",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Hold (s)",
-          "widget": "knob"
-        },
-        {
-          "param": "Align",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Bank Keys",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Pad Rule",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Redraw",
-          "widget": "knob",
-          "overlay": "menu"
-        }
-      ]
-    },
-    {
       "name": "COLOR",
       "key": "SETUP",
       "controls": [
@@ -1568,11 +1509,72 @@
           "overlay": "menu"
         }
       ]
+    },
+    {
+      "name": "MAIN",
+      "key": "SETUP",
+      "controls": [
+        {
+          "param": "Proto",
+          "widget": "knob"
+        },
+        {
+          "param": "Base Note",
+          "widget": "knob"
+        },
+        {
+          "param": "Learn Base",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Master",
+          "widget": "knob"
+        },
+        {
+          "param": "Sync",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Samples",
+          "widget": "knob"
+        },
+        {
+          "param": "Follow",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Hold (s)",
+          "widget": "knob"
+        },
+        {
+          "param": "Align",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Bank Keys",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Pad Rule",
+          "widget": "knob",
+          "overlay": "menu"
+        },
+        {
+          "param": "Redraw",
+          "widget": "knob",
+          "overlay": "menu"
+        }
+      ]
     }
   ],
   "style": {
     "background": "ff1e1d1e",
-    "accent": "ffd31145",
+    "accent": "ff3a86f0",
     "text": "ffffffff",
     "muted": "ff9a9aa0"
   }

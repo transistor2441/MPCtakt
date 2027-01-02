@@ -46,7 +46,7 @@ static void settle() { std::this_thread::sleep_for(std::chrono::milliseconds(600
 int main()
 {
     { Rig r; settle();
-      CHECK(r.p.numParams() == 3259, "3259 parameters declared (got %d)", r.p.numParams());
+      CHECK(r.p.numParams() == 3289, "3289 parameters declared (got %d)", r.p.numParams());
       CHECK((int)std::lround(r.p.get(r.idx("baseNote"))) == 0, "Base Note defaults to 0");
       r.run(512);
       CHECK(r.peak(0, r.L.size()) == 0.0f, "silence without notes"); }
@@ -230,6 +230,21 @@ int main()
             for (int b = 0; b < 30; ++b) { char id[16]; std::snprintf(id, sizeof id, "spec%02d", b); if (std::lround(sp.p.get(sp.idx(id))) > 0) ++lit; }
         }
         CHECK(lit >= 5, "0.54: FILTER shown, pad 1 playing: %d of 30 spectrum bands lit", lit);
+        // 0.58: the spectrum before the filter too; with a high-pass at 2 kHz the low bands are lit before, not after
+        sp.setP("fty01", 4.0f); sp.setP("fcut01", 2000.0f); std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        int hiPre = 0, hiPost = 0;
+        for (int k = 0; k < 6; ++k)
+        {
+            sp.run(2048, { noteOn(0, 127, 0) }); std::this_thread::sleep_for(std::chrono::milliseconds(120));   // the attack is in the last 2048 samples
+            int a = 0, b2 = 0;
+            for (int b = 0; b < 9; ++b)
+            {
+                char id[16]; std::snprintf(id, sizeof id, "specp%02d", b); a += (int)std::lround(sp.p.get(sp.idx(id)));
+                std::snprintf(id, sizeof id, "spec%02d", b); b2 += (int)std::lround(sp.p.get(sp.idx(id)));
+            }
+            hiPre = std::max(hiPre, a); hiPost = std::max(hiPost, b2);
+        }
+        CHECK(hiPre > hiPost, "0.58: before / after the filter: the low bands %d before, %d after a 2 kHz high-pass", hiPre, hiPost);
     }
     {   // 0.54: the new types render (808, Shaker, Lead); Vocal and Break Loop come from the library
         bool ok = true; int n808 = 0;

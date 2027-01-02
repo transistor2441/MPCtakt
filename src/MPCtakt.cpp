@@ -405,7 +405,8 @@ constexpr int kChoSync = kChoLp + 1, kChoFlanger = kChoSync + 1;
 constexpr int kMvX = kChoFlanger + 1;
 constexpr int kQlStep = kMvX + 1;   // 0.57.2: Q-Link speed on lists and switches, % of a plain knob's (100 = each value 1/N of the travel)
 constexpr int kChoMode = kQlStep + 1, kChoRich = kChoMode + 1;   // 0.57.2: Chorus / Flanger / Phaser, Rich
-constexpr int kNumParams = kChoRich + 1;
+constexpr int kSpecPre0 = kChoRich + 1;   // 0.58: 30 displays, the spectrum before the filter (FILTER) / before the EQ (EQ)
+constexpr int kNumParams = kSpecPre0 + 30;
 // 0.55: what view i of MASTER FX shows for effect e (0 Delay, 1 Reverb, 2 Chorus); -1 = nothing. 0.57: 12 views (the
 // 12th is kMvX), no holes: each effect's settings are packed to the left, row by row. On the page: row 1 views 0-3,
 // row 2 views 4-7, row 3: view 9 (Tempo Sync, a switch), view 8 (Ping Pong / Freeze / Flanger, a switch), views 10, 11.
@@ -1000,6 +1001,7 @@ public:
                 addParam(mpc::intParam("qlstep", "QL Speed", 25, 200, 100));   // 0.57.2 (0.57.1: QL Step)
                 addParam(mpc::choiceParam("chomode", "Cho Mode", {"Chorus", "Flanger", "Phaser"}, 0));
                 addParam(mpc::choiceParam("chorich", "Rich", {"Off", "On"}, 0));
+                for (int b = 0; b < kSpecBands; ++b) { char id[16], nm[16]; std::snprintf(id, sizeof id, "specp%02d", b); std::snprintf(nm, sizeof nm, "Spec Pre %02d", b); shown(mpc::intParam(id, nm, 0, kSpecLevels, 0)); }   // 0.58
             }
             for (bool& a : touchArmed_) a = true;
             for (auto& m : ccMap_) m.store(kNoParam);
@@ -1013,7 +1015,7 @@ public:
         }
         for (int i = 0; i < kInst; ++i) { for (int v = 0; v < kVoicesPerInst; ++v) voices_[i][v].env.setSampleRate(44100.0); }
         running_.store(true);
-        tk::bb::install(mpc::contentPath("blackbox.txt"), mpc::contentPath("blackbox-alive.txt"), "0.57.4");   // 0.53.3
+        tk::bb::install(mpc::contentPath("blackbox.txt"), mpc::contentPath("blackbox-alive.txt"), "0.58");   // 0.53.3
         tk::bb::event(tk::bb::thHost, "plugin created");
         worker_ = std::thread([this] { workerLoop(); });
     }
@@ -3434,8 +3436,10 @@ private:
     // and sums them into 30 bands of 1/3 octave from 20 Hz to 20 kHz, the curves' ruler. -72..0 dB in 16 steps, falling
     // 24 dB/s. Only the bands that changed are sent; nothing at all while another page is shown.
     static constexpr int kSpecRing = 4096, kSpecN = 2048;
-    float specRing_[kSpecRing] = {};
+    float specRing_[kSpecRing] = {}, specRingPre_[kSpecRing] = {};   // 0.58: after / before the stage the page shows
     std::atomic<uint32_t> specW_{0};
+    float specDbPre_[kSpecBands] = {-200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f,
+        -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f};
     std::atomic<bool> specOn_{false};
     uint32_t specSeen_ = 0; int64_t specAt_ = 0; float specDb_[kSpecBands] = {-200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f,
         -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f, -200.0f};
@@ -3483,10 +3487,11 @@ private:
         (void)now;
         const int pg = page_.load(std::memory_order_acquire);
         const bool on = pg == pgFilter || pg == pgEq;
-        if (!on) { if (specOn_.exchange(false)) { for (float& d : specDb_) d = -200.0f; } return; }
+        if (!on) { if (specOn_.exchange(false)) { for (float& d : specDb_) d = -200.0f; for (float& d : specDbPre_) d = -200.0f; } return; }
         if (!specOn_.exchange(true, std::memory_order_relaxed))
         {   // 0.57: the page opens: no bars until the pad plays (the levels started at 0 dB, and old sound was shown)
             for (float& d : specDb_) d = -200.0f;
+            for (float& d : specDbPre_) d = -200.0f;
             specSeen_ = specW_.load(std::memory_order_acquire); specAt_ = 0;
         }
         const int64_t ms = nowMs();
@@ -3494,21 +3499,26 @@ private:
         const double dt = specAt_ ? std::min(0.5, (double)(ms - specAt_) / 1000.0) : 0.08;
         specAt_ = ms;
         const uint32_t w = specW_.load(std::memory_order_acquire);
-        float db[kSpecBands];
+        float db[kSpecBands], dbp[kSpecBands];
         if (w != specSeen_)
-        {
+        {   // 0.58: after, and before (two FFTs every 80 ms, on this thread, only while FILTER or EQ is shown)
             specSeen_ = w;
             std::vector<float> x((size_t)kSpecN);
-            for (int i = 0; i < kSpecN; ++i) x[(size_t)i] = specRing_[(w - (uint32_t)kSpecN + (uint32_t)i) & (kSpecRing - 1)];
             const float sr = sampleRate_.load() > 0.0f ? sampleRate_.load() : 44100.0f;
+            for (int i = 0; i < kSpecN; ++i) x[(size_t)i] = specRing_[(w - (uint32_t)kSpecN + (uint32_t)i) & (kSpecRing - 1)];
             spectrumBands(x.data(), sr, db);
+            for (int i = 0; i < kSpecN; ++i) x[(size_t)i] = specRingPre_[(w - (uint32_t)kSpecN + (uint32_t)i) & (kSpecRing - 1)];
+            spectrumBands(x.data(), sr, dbp);
         }
-        else for (float& d : db) d = -200.0f;   // the pad is silent
+        else for (int b = 0; b < kSpecBands; ++b) db[b] = dbp[b] = -200.0f;   // the pad is silent
+        auto levelOf = [](float d) { return d <= -72.0f ? 0 : std::min(kSpecLevels, std::max(1, (int)std::lround((d + 72.0f) / 72.0f * kSpecLevels))); };
         for (int b = 0; b < kSpecBands; ++b)
         {
             specDb_[b] = std::max(db[b], specDb_[b] - (float)(24.0 * dt));
-            const int fr = specDb_[b] <= -72.0f ? 0 : std::min(kSpecLevels, std::max(1, (int)std::lround((specDb_[b] + 72.0f) / 72.0f * kSpecLevels)));
+            specDbPre_[b] = std::max(dbp[b], specDbPre_[b] - (float)(24.0 * dt));
+            const int fr = levelOf(specDb_[b]), fp = levelOf(specDbPre_[b]);
             if ((int)std::lround(get(kSpec0 + b)) != fr) { set(kSpec0 + b, (float)fr); queueNotify(kSpec0 + b); }
+            if ((int)std::lround(get(kSpecPre0 + b)) != fp) { set(kSpecPre0 + b, (float)fp); queueNotify(kSpecPre0 + b); }
         }
     }
 
@@ -4760,6 +4770,7 @@ private:
         const double sr = blockSr_;
         const double barSec = 240.0 / blockTempo_;
         const int ci = std::min(std::max(curInst_.load(std::memory_order_relaxed), 0), kInst - 1);
+        const int specTapNow = !specOn_.load(std::memory_order_relaxed) ? -1 : page_.load(std::memory_order_relaxed) == pgEq ? 1 : 0;   // 0.58
         const float meterFall = (float)std::exp(-(double)n / (0.25 * sr));   // meters fall ~35 dB/s
         const int fxPad = std::min(std::max((int)std::lround(get(kFxPad)) - 1, 0), kInst - 1);   // 0.36
         runSidechains(n, sr);   // 0.38: amounts per 16-frame chunk, CCs queued
@@ -4858,6 +4869,11 @@ private:
                     if (ld[l] == ldNxtDepth) nxtD[nx] += v;
                 }
                 for (int l = 0; l < kNumLfo; ++l) { othSpeed_[k][l] = nxtS[l]; othDepth_[k][l] = nxtD[l]; }
+                // 0.58: the spectrum of Cur Pad before and after the stage its page shows (FILTER: SRR / BR + filter; EQ: the EQ)
+                const bool spec = k == ci && specTapNow >= 0;
+                const uint32_t sw0 = spec ? specW_.load(std::memory_order_relaxed) + (uint32_t)c0 : 0u;
+                auto specTap = [&](float* ring) { for (int i = 0; i < cn; ++i) ring[(sw0 + (uint32_t)i) & (kSpecRing - 1)] = 0.5f * (sl[c0 + i] + srr[c0 + i]); };
+                if (spec && specTapNow == 0) specTap(specRingPre_);
                 if (crushOn || mods[ldSrr] != 0.0f || mods[ldBits] != 0.0f)   // 0.33: SRR / BR before the filter
                     crush_[k].process(sl + c0, srr + c0, cn, std::min(64.0f, std::max(1.0f, srrV + 32.0f * mods[ldSrr])),
                                       std::min(16.0f, std::max(1.0f, bitsV + 8.0f * mods[ldBits])));
@@ -4870,6 +4886,7 @@ private:
                     filt_[k].process(sl + c0, srr + c0, cn);
                 }
                 else if (filtOn_[k]) { filtOn_[k] = false; filt_[k].set(tk::ftOff, 20000.0, 0.0f, 0.0f, sr); }
+                if (spec) specTap(specTapNow == 0 ? specRing_ : specRingPre_);   // after the filter = FILTER's "after", EQ's "before"
                 if (anyEq)
                 {
                     for (int b = 0; b < 4; ++b)
@@ -4877,6 +4894,7 @@ private:
                                    std::min(24.0, std::max(-24.0, (double)eqG[b] + 18.0 * (double)mods[ldEq1G + b])), sr);
                     eq_[k].process(sl + c0, srr + c0, cn);
                 }
+                if (spec && specTapNow == 1) specTap(specRing_);
                 const float pm = std::min(std::max(mods[ldPan], -1.0f), 1.0f);
                 float duckF = 1.0f;   // 0.38: ducked by sidechain A / B
                 if (duckOf[k] & 1) duckF *= 1.0f - scAmt_[0][c0 / 16];
@@ -4907,12 +4925,7 @@ private:
                 }
             }
             meterVal_[k].store(std::max(blockPk, meterVal_[k].load(std::memory_order_relaxed) * meterFall), std::memory_order_relaxed);
-            if (k == ci && specOn_.load(std::memory_order_relaxed))   // 0.54: Cur Pad after its filter and EQ, for the spectrum
-            {
-                const uint32_t w = specW_.load(std::memory_order_relaxed);
-                for (int i = 0; i < n; ++i) specRing_[(w + (uint32_t)i) & (kSpecRing - 1)] = 0.5f * (sl[i] + srr[i]);
-                specW_.store(w + (uint32_t)n, std::memory_order_release);
-            }
+            if (k == ci && specTapNow >= 0) specW_.store(specW_.load(std::memory_order_relaxed) + (uint32_t)n, std::memory_order_release);   // 0.58
             pitchMod_[k] = std::exp2(mods[ldPitch]);   // +-1 octave at full depth, for the next block's voices
             if (k == fxPad) for (int q = 0; q < 4; ++q) fxMods_[q] = mods[ldDlyTime + q];
             if (k == ci) publishLive(k, cut, mods);

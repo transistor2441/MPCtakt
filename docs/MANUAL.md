@@ -2,7 +2,7 @@
 
 **English** · [Français](MANUAL.fr.md) · [Back to the README](../README.md)
 
-Version 0.57.4. MPCtakt is **in development**: pages and settings can still change. Tested on an MPC Live III only.
+Version 0.58. MPCtakt is **in development**: pages and settings can still change. Tested on an MPC Live III only.
 
 - [How the controls work](#how-the-controls-work)
 - [Controls that are easy to confuse](#controls-that-are-easy-to-confuse)
@@ -126,7 +126,7 @@ Makes a loop follow the MPC's tempo without changing its pitch.
 
 ### FILTER
 
-The curve is the filter's real response. The bars behind it are the pad's spectrum.
+The curve is the filter's real response. Behind it, two spectra of the pad: grey (outline) before SRR / BR and the filter, blue after the filter. On EQ, likewise before and after the EQ.
 
 | Control | What it does |
 |---|---|
@@ -395,6 +395,10 @@ One setting for the 16 pads, laid out like the pads.
 | **MIDI Out** | Experimental: sends the settings as CCs on "MPCtakt Midi Out" when they change. |
 | **OXI Colors** | Sends the pad colours to an OXI ONE running [MPCoxiOne](https://github.com/transistor2441/MPCoxiOne). One instance only. |
 
+### COLOR
+
+The colour of each pad on the screen. A plugin cannot light the MPC's own pads.
+
 ### MAIN
 
 | Control | What it does | Usual value |
@@ -411,10 +415,6 @@ One setting for the 16 pads, laid out like the pads.
 | **Bank Keys** | Pad banks C, E and G act on the page. Off: ignored. | On |
 | **Pad Rule** | How a doubtful hit is judged during playback. **Safe** waits for the release. **Fast** accepts it at once if the MPC gives no position. | Safe |
 | **Redraw** | How pictures are forced to appear when a page opens. | Flip 1 col |
-
-### COLOR
-
-The colour of each pad on the screen. A plugin cannot light the MPC's own pads.
 
 ## Pad banks
 

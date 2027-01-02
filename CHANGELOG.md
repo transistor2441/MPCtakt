@@ -2,6 +2,15 @@
 
 Newest first. The oldest notes are at the end. Page and control names are those of the version described.
 
+## 0.58
+- **New look**, after TerraContour, in **blue**: two-choice settings as two segments with their names, the chosen one blue
+  (Pre / Post, Free / Sync, One Shot / Gate...); on / off settings as a pill toggle with the setting's name and value;
+  selectors (DELAY / REVERB / CHORUS, SC A / B, LFO 1 / 2 / 3) and keys as TerraContour's; texts in Titillium Web (the
+  MPC's own font), larger (knob names and values too), centred in their boxes.
+- **FILTER / EQ**: two spectra: **before** the stage (grey outline) and **after** it (blue bars). FILTER: before SRR / BR
+  and the filter, after the filter; EQ: before and after the EQ. Two small FFTs every 80 ms, only while the page is shown.
+- **SETUP**: COLOR comes before MAIN.
+
 ## 0.57.4
 - **LFO Speed** in Sync (LFO page and EDIT): its Q-Link (and the data wheel) goes through the note values in order, each
   taking the same share of the travel; it used to jump one note value per tick. A value set elsewhere goes to the

@@ -2,7 +2,7 @@
 
 [English](MANUAL.md) · **Français** · [Retour au README](../README.fr.md)
 
-Version 0.57.4. MPCtakt est **en développement** : les pages et les réglages peuvent encore changer. Testé sur une MPC
+Version 0.58. MPCtakt est **en développement** : les pages et les réglages peuvent encore changer. Testé sur une MPC
 Live III uniquement.
 
 - [Comment marchent les contrôles](#comment-marchent-les-contrôles)
@@ -128,7 +128,7 @@ Fait suivre à une boucle le tempo de la MPC sans changer sa hauteur.
 
 ### FILTER
 
-La courbe est la vraie réponse du filtre. Les barres derrière elle montrent le spectre du pad.
+La courbe est la vraie réponse du filtre. Derrière elle, deux spectres du pad : en gris (contour) avant SRR / BR et le filtre, en bleu après le filtre. Sur EQ, de même avant et après l'EQ.
 
 | Réglage | Ce qu'il fait |
 |---|---|
@@ -399,6 +399,10 @@ Un réglage pour les 16 pads, disposés comme les pads.
 | **MIDI Out** | Expérimental : envoie les réglages en CC sur « MPCtakt Midi Out » quand ils changent. |
 | **OXI Colors** | Envoie les couleurs des pads à un OXI ONE équipé de [MPCoxiOne](https://github.com/transistor2441/MPCoxiOne). Une seule instance. |
 
+### COLOR
+
+La couleur de chaque pad à l'écran. Un plugin ne peut pas allumer les pads de la MPC.
+
 ### MAIN
 
 | Réglage | Ce qu'il fait | Valeur habituelle |
@@ -415,10 +419,6 @@ Un réglage pour les 16 pads, disposés comme les pads.
 | **Bank Keys** | Les banques C, E et G agissent sur la page. Off : ignorées. | On |
 | **Pad Rule** | Comment juger une frappe douteuse pendant la lecture. **Safe** attend le relâchement. **Fast** l'accepte tout de suite si la MPC ne donne pas la position. | Safe |
 | **Redraw** | Comment forcer l'apparition des images à l'ouverture d'une page. | Flip 1 col |
-
-### COLOR
-
-La couleur de chaque pad à l'écran. Un plugin ne peut pas allumer les pads de la MPC.
 
 ## Les banques de pads
 

@@ -54,7 +54,10 @@ EFH = 152                            # envelope frame height in the PNG (scaled 
 BG = "ff141414"
 ROWBG = "ff1a1a1a"
 STRIPBG = "ff232326"
-BRIGHT = (0xd3, 0x11, 0x45, 0xff)    # played region (MPC red)
+# 0.58: MPCtakt's colour is blue (TerraContour's is amber); the accent of the knobs, switches, selectors and pictures
+ACCENT = (0x3a, 0x86, 0xf0, 0xff)
+ACCENT_HEX = "ff3a86f0"
+BRIGHT = ACCENT    # played region
 DIM = (0x55, 0x55, 0x5a, 0xff)       # outside the region
 ENVC = (0xff, 0xd3, 0x4a, 0xff)      # envelope (amber)
 MARK = (0xff, 0xff, 0xff, 0xff)
@@ -159,17 +162,52 @@ def label(name, kind, handle, rect, height, colour):
 
 
 # ---- pictures -----------------------------------------------------------------------------------------------------
+_FONTS = {}
+
+
 def font(size, bold=True):
+    """0.58: Titillium Web (the MPC's own label font, in the SDK's tools/fonts), a little larger than the old DejaVu sizes
+    (it is narrower); DejaVu if it is missing"""
+    key = (size, bold)
+    if key in _FONTS:
+        return _FONTS[key]
+    try:
+        _FONTS[key] = ImageFont.truetype(os.path.join("tools", "fonts", "TitilliumWeb-Bold.ttf" if bold else "TitilliumWeb-SemiBold.ttf"),
+                                         int(round(size * 1.18)))
+        return _FONTS[key]
+    except Exception:
+        pass
     for f in (("DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"), "/usr/share/fonts/truetype/dejavu/" +
               ("DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf")):
         try:
-            return ImageFont.truetype(f, size)
+            _FONTS[key] = ImageFont.truetype(f, size)
+            return _FONTS[key]
         except Exception:
             pass
     try:
         return ImageFont.load_default(size=size)
     except Exception:
         return None
+
+
+def ctext(d, box, text, fn, fill, align="centre"):
+    """0.58: a text centred (vertically, and horizontally unless align says) in box = (x0, y0, x1, y1), by its ink"""
+    bb = d.textbbox((0, 0), text, font=fn)
+    x0, y0, x1, y1 = box
+    y = y0 + ((y1 - y0) - (bb[3] - bb[1])) / 2 - bb[1]
+    tw = bb[2] - bb[0]
+    x = {"left": x0 - bb[0], "centre": x0 + ((x1 - x0) - tw) / 2 - bb[0], "right": x1 - tw - bb[0]}[align]
+    d.text((x, y), text, fill=fill, font=fn)
+
+
+def fit_font(d, text, size, width, bold=True, smallest=12):
+    fn = font(size, bold)
+    while d.textlength(text, font=fn) > width and size > smallest:
+        size -= 1; fn = font(size, bold)
+    return fn
+
+
+SEG_OFF, SEG_EDGE, SEG_TXT, CAPTION = (0x2b, 0x2d, 0x31, 0xff), (0x4e, 0x52, 0x5a, 0xff), (0xc8, 0xc8, 0xcc, 0xff), (0x9a, 0x9a, 0xa2, 0xff)
 
 
 def text_png(out, name, text, w, h, size, colour=TXT, bg=(0, 0, 0, 0), align="left"):
@@ -188,17 +226,14 @@ def button_png(out, name, text, w, h, pressed=False):
     """a push button: rounded key with its name (0.28); pressed (0.29): MPC red, lit outline"""
     im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    fill = BRIGHT if pressed else (0x3a, 0x3a, 0x40, 0xff)
-    edge = (0xff, 0xff, 0xff, 0xff) if pressed else (0x8a, 0x8a, 0x92, 0xff)
-    d.rounded_rectangle([1, 1, w - 2, h - 2], radius=12 if h > 34 else 8, fill=fill, outline=edge, width=3 if h > 34 else 2)
-    size = 20 if len(text) > 10 else 23 if len(text) > 7 else 26
+    # 0.58: as TerraContour's PANIC key: dark grey, light edge, bold white text centred; blue while pressed
+    fill = ACCENT if pressed else (0x3a, 0x3b, 0x40, 0xff)
+    edge = (0xff, 0xff, 0xff, 0xff) if pressed else (0x8d, 0x90, 0x99, 0xff)
+    d.rounded_rectangle([1, 1, w - 2, h - 2], radius=10 if h > 34 else 8, fill=fill, outline=edge, width=2)
+    size = 21 if len(text) > 10 else 24 if len(text) > 7 else 27
     if h <= 34: size = min(size, 21)   # 0.56: ZOOM OFF, a flat key
-    fn = font(size)
-    tw = d.textlength(text, font=fn)
-    while tw > w - 14 and size > 14:   # 0.44: narrow keys: a smaller text rather than a cut one
-        size -= 1; fn = font(size); tw = d.textlength(text, font=fn)
-    bb = d.textbbox((0, 0), text, font=fn)
-    d.text(((w - tw) / 2, (h - (bb[3] + bb[1])) / 2), text, fill=(0xf0, 0xf0, 0xf0, 0xff), font=fn)
+    fn = fit_font(d, text, size, w - 16, smallest=13)   # 0.44: narrow keys: a smaller text rather than a cut one
+    ctext(d, (0, 0, w, h), text, fn, (0xf4, 0xf4, 0xf4, 0xff))
     im.save(os.path.join(out, name))
 
 
@@ -480,7 +515,7 @@ ICW, ICH = 140, 34                      # small type pictures (0.34: taller, eac
 FSHW, FSHH = 300, 150                   # filter shape picture
 RULX, RULY, RULW, RULH = 190, 474, 900, 34
 SCX, SCY, SCW, SCH = 663, 442, 598, 176 # LFO scope (0.46: under the third row: Polarity, Offset)
-ACC = (0xd3, 0x11, 0x45, 0xff)
+ACC = (0x3a, 0x86, 0xf0, 0xff)
 LIVE = (0x4c, 0xe0, 0x6a, 0xff)
 FILTER_TYPES = ["Off", "LP 12", "LP 24", "HP 12", "HP 24", "BP", "Notch", "Ladder", "Comb +", "Comb -", "Vowel", "Phaser"]
 EQ_TYPES = ["Off", "Peak", "Lo Shelf", "Hi Shelf", "HP", "LP", "BP", "Notch"]
@@ -619,7 +654,7 @@ def make_fx_pngs(out):
         for hi in range(GLEVELS):
             for lo in range(hi + 1):
                 y0 = f * h
-                d.rectangle([0, y0 + ypos(lo), 9, y0 + h - 1], fill=(0xd3, 0x11, 0x45, 0x40))
+                d.rectangle([0, y0 + ypos(lo), 9, y0 + h - 1], fill=(0x3a, 0x86, 0xf0, 0x40))
                 d.rectangle([0, y0 + ypos(hi), 9, y0 + ypos(lo) + 1], fill=(0xff, 0x4a, 0x7a, 0xff))   # 0.33: 2 px when flat
                 f += 1
         im.save(os.path.join(out, "tk_gcol_%s.png" % tag))
@@ -653,7 +688,7 @@ def make_fx_pngs(out):
     im.save(os.path.join(out, "tk_meter.png"))
     tr = Image.new("RGBA", (8, MH), (0, 0, 0, 0)); ImageDraw.Draw(tr).rounded_rectangle([2, 0, 5, MH - 1], radius=2, fill=(0x44, 0x44, 0x48, 0xff)); tr.save(os.path.join(out, "tk_ftrack.png"))
     cap = Image.new("RGBA", (44, 18), (0, 0, 0, 0)); dc = ImageDraw.Draw(cap)
-    dc.rounded_rectangle([0, 0, 43, 17], radius=4, fill=(0xd8, 0xd8, 0xdc, 0xff)); dc.line([(4, 9), (39, 9)], fill=(0xd3, 0x11, 0x45, 0xff), width=2)
+    dc.rounded_rectangle([0, 0, 43, 17], radius=4, fill=(0xd8, 0xd8, 0xdc, 0xff)); dc.line([(4, 9), (39, 9)], fill=(0x3a, 0x86, 0xf0, 0xff), width=2)
     cap.save(os.path.join(out, "tk_fcap.png"))
     ht = Image.new("RGBA", (68, 22), (0, 0, 0, 0)); dh = ImageDraw.Draw(ht)
     dh.line([(0, 11), (67, 11)], fill=(0x44, 0x44, 0x48, 0xff), width=3); dh.line([(34, 5), (34, 17)], fill=(0x66, 0x66, 0x6c, 0xff), width=1)
@@ -662,23 +697,19 @@ def make_fx_pngs(out):
     for nm, txt, on_col in (("m", "MUTE", (0xff, 0xd3, 0x4a, 0xff)), ("s", "SOLO", (0x4c, 0xe0, 0x6a, 0xff))):
         for on in (False, True):
             b = Image.new("RGBA", (70, 48), (0, 0, 0, 0)); db_ = ImageDraw.Draw(b)   # 0.37: 48 px tall (SDK 1.2: touch size)
-            db_.rounded_rectangle([0, 0, 69, 47], radius=7, fill=on_col if on else (0x3a, 0x3a, 0x40, 0xff), outline=(0x88, 0x88, 0x8c, 0xff), width=1)
-            tw = db_.textlength(txt, font=font(20))
-            db_.text(((70 - tw) / 2, 11), txt, fill=(0x10, 0x10, 0x10, 0xff) if on else (0xee, 0xee, 0xee, 0xff), font=font(20))
+            db_.rounded_rectangle([0, 0, 69, 47], radius=7, fill=on_col if on else SEG_OFF, outline=on_col if on else SEG_EDGE, width=2)
+            ctext(db_, (0, 0, 70, 48), txt, fit_font(db_, txt, 20, 62), (0x10, 0x10, 0x10, 0xff) if on else SEG_TXT)   # 0.58: centred
             b.save(os.path.join(out, "tk_mx_%s%s.png" % (nm, "_on" if on else "")))
             # 0.45: the MIXER's own, bigger
             b = Image.new("RGBA", (74, 48), (0, 0, 0, 0)); db_ = ImageDraw.Draw(b)   # 0.48: 48 px tall (was 60)
-            db_.rounded_rectangle([0, 0, 73, 47], radius=8, fill=on_col if on else (0x3a, 0x3a, 0x40, 0xff), outline=(0x88, 0x88, 0x8c, 0xff), width=1)
-            fz = 24
-            while db_.textlength(txt, font=font(fz, True)) > 68 and fz > 16: fz -= 1
-            tw = db_.textlength(txt, font=font(fz, True))
-            db_.text(((74 - tw) / 2, (48 - fz) / 2 - 3), txt, fill=(0x10, 0x10, 0x10, 0xff) if on else (0xee, 0xee, 0xee, 0xff), font=font(fz, True))
+            db_.rounded_rectangle([0, 0, 73, 47], radius=8, fill=on_col if on else SEG_OFF, outline=on_col if on else SEG_EDGE, width=2)
+            ctext(db_, (0, 0, 74, 48), txt, fit_font(db_, txt, 24, 66), (0x10, 0x10, 0x10, 0xff) if on else SEG_TXT)
             b.save(os.path.join(out, "tk_mxb_%s%s.png" % (nm, "_on" if on else "")))
     for on in (False, True):   # LFO Sync: a button that says its state
         b = Image.new("RGBA", (190, 58), (0, 0, 0, 0)); dbb = ImageDraw.Draw(b)
-        dbb.rounded_rectangle([1, 1, 188, 56], radius=12, fill=ACC if on else (0x3a, 0x3a, 0x40, 0xff), outline=(0xff, 0xff, 0xff, 0xff) if on else (0x8a, 0x8a, 0x92, 0xff), width=3)
-        t = "SYNC ON" if on else "SYNC OFF"; tw = dbb.textlength(t, font=font(24))
-        dbb.text(((190 - tw) / 2, 14), t, fill=(0xff, 0xff, 0xff, 0xff), font=font(24))
+        dbb.rounded_rectangle([1, 1, 188, 56], radius=10, fill=ACCENT if on else SEG_OFF, outline=ACCENT if on else SEG_EDGE, width=2)
+        t = "SYNC ON" if on else "SYNC OFF"
+        ctext(dbb, (0, 0, 190, 58), t, font(24), (0xff, 0xff, 0xff, 0xff) if on else SEG_TXT)
         b.save(os.path.join(out, "tk_sync%s.png" % ("_on" if on else "")))
     # audio path of an instrument
     im = Image.new("RGBA", (1238, 56), (0, 0, 0, 0))
@@ -688,12 +719,12 @@ def make_fx_pngs(out):
     fn = font(19)
     for i, st in enumerate(steps):
         w = int(d.textlength(st, font=fn)) + 24
-        d.rounded_rectangle([x, 8, x + w, 48], radius=8, fill=(0x2a, 0x2a, 0x30, 0xff), outline=(0x66, 0x66, 0x6c, 0xff), width=2)
-        d.text((x + 12, 16), st, fill=(0xff, 0xff, 0xff, 0xff), font=fn)
+        d.rounded_rectangle([x, 8, x + w, 48], radius=8, fill=SEG_OFF, outline=SEG_EDGE, width=2)
+        ctext(d, (x, 8, x + w, 48), st, fn, (0xff, 0xff, 0xff, 0xff))   # 0.58: centred
         x += w
         if i < len(steps) - 1:
-            d.polygon([(x + 8, 22), (x + 22, 28), (x + 8, 34)], fill=ACC)
-            d.line([(x + 2, 28), (x + 10, 28)], fill=ACC, width=3)
+            d.polygon([(x + 8, 22), (x + 22, 28), (x + 8, 34)], fill=ACCENT)
+            d.line([(x + 2, 28), (x + 10, 28)], fill=ACCENT, width=3)
             x += 28
     im.save(os.path.join(out, "tk_path.png"))
 
@@ -716,6 +747,8 @@ EGY, EGH = 38, 170                      # EQ curve
 def curve(prm, fmt, top, h, tag):
     c = [image("curve bg", "ff1a1a1c", rect(GCX, top, GCW, h))]
     # 0.54: the spectrum of Cur Pad behind the curve: 30 bands of 1/3 octave (30 px each) on the same ruler
+    for b in range(SPEC_BANDS):   # 0.58: before the stage (grey outline) under after it (blue bars)
+        c.append(strip("specp %02d" % b, "tk_specp_%s.png" % tag, SPEC_LEVELS + 1, prm("Spec Pre %02d" % b), rect(GCX + b * 30, top, 30, h)))
     for b in range(SPEC_BANDS):
         c.append(strip("spec %02d" % b, "tk_spec_%s.png" % tag, SPEC_LEVELS + 1, prm("Spec %02d" % b), rect(GCX + b * 30, top, 30, h)))
     c.append(image("curve guides", "0", rect(GCX, top, GCW, h), "tk_gguides_%s.png" % tag))
@@ -726,13 +759,15 @@ def curve(prm, fmt, top, h, tag):
 
 def page_fx(prm, name):
     """additions to the FX pages (0.31, 0.32)"""
-    c = [label("inst", "Value", prm("Inst Name"), rect(GX, 0, 700, 33), 26.0, "ffffffff")]
+    c = [label("inst", "Value", prm("Inst Name"), rect(GX, 0, 620 if name in ("FILTER", "EQ") else 700, 33), 26.0, "ffffffff")]
+    if name in ("FILTER", "EQ"):   # 0.58: what the two spectra are
+        c.append(image("spec legend", "0", rect(985, 1, 190, 32), "tk_speclegend_%s.png" % ("f" if name == "FILTER" else "e")))
     if name == "FILTER":
         c.append(label("probe", "Value", prm("Probe F"), rect(1180, 2, 90, 30), 22.0, "00000000"))
         c += curve(prm, "FC%02d", FGY, FGH, "f")
         c += [image("ruler", "0", rect(GCX, FGY + FGH + 2, GCW, RULH), "tk_ruler.png"),
               xypad("cut mark", prm("H Cut"), FIXED_MID, "tk_cutm.png", rect(GCX - 1, FGY + FGH + 2, GCW + 3, RULH)),
-              label("cut live", "Value", prm("Cut Live"), rect(790, 0, 380, 33), 24.0, "ff4ce06a"),
+              label("cut live", "Value", prm("Cut Live"), rect(730, 0, 250, 33), 24.0, "ff4ce06a"),
               image("audio path", "0", rect(23, 548, 1238, 56), "tk_path.png")]
     elif name == "EQ":
         c.append(label("probe", "Value", prm("Probe Q"), rect(1180, 2, 90, 30), 22.0, "00000000"))
@@ -776,7 +811,7 @@ def page_mixer(prm):
     c = [label("probe", "Value", prm("Probe M"), rect(1180, 2, 90, 30), 22.0, "00000000")]
     for k in range(16):
         x, n = k * MXW, "%02d" % (k + 1)
-        num = text_label("pad no %d" % k, str(k + 1), rect(x + 2, 0, MXW - 4, 32), 28.0, "ffd31145")   # 0.48: the pad number
+        num = text_label("pad no %d" % k, str(k + 1), rect(x + 2, 0, MXW - 4, 32), 28.0, "ff3a86f0")   # 0.48: the pad number
         set_(get(get(get(num, "componentData"), "data"), "textStyle"), "justification", "horizontallyCentred verticallyCentred")
         set_(get(get(get(get(num, "componentData"), "data"), "textStyle"), "font"), "style", "Bold")
         c += [image("strip bg %d" % k, "ff1a1a1c" if k % 2 == 0 else "ff202024", rect(x + 1, 0, MXW - 2, 628)), num,
@@ -906,11 +941,12 @@ def make_038_pngs(out):
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     ft = font(18); fs = font(15, bold=False)
     def box(x, y, w, h, t, sub=None, hl=False):
-        d.rounded_rectangle([x, y, x + w, y + h], radius=8, fill=(0x3a, 0x12, 0x1c, 0xff) if hl else (0x2a, 0x2a, 0x2e, 0xff),
-                            outline=(0xd3, 0x11, 0x45, 0xff) if hl else (0x6a, 0x6a, 0x70, 0xff), width=2)
-        tw = d.textlength(t, font=ft); d.text((x + (w - tw) / 2, y + (6 if sub else (h - 22) / 2)), t, fill=(0xee, 0xee, 0xee, 0xff), font=ft)
-        if sub:
-            sw = d.textlength(sub, font=fs); d.text((x + (w - sw) / 2, y + 28), sub, fill=(0xbd, 0xbd, 0xbd, 0xff), font=fs)
+        d.rounded_rectangle([x, y, x + w, y + h], radius=8, fill=(0x14, 0x2a, 0x4a, 0xff) if hl else SEG_OFF,
+                            outline=ACCENT if hl else SEG_EDGE, width=2)
+        if sub:   # 0.58: texts centred in their box
+            ctext(d, (x, y + 2, x + w, y + h * 0.55), t, ft, (0xee, 0xee, 0xee, 0xff)); ctext(d, (x, y + h * 0.5, x + w, y + h - 2), sub, fs, (0xbd, 0xbd, 0xbd, 0xff))
+        else:
+            ctext(d, (x, y, x + w, y + h), t, ft, (0xee, 0xee, 0xee, 0xff))
     def arrow(x0, y0, x1, y1):
         d.line([(x0, y0), (x1, y1)], fill=(0x9a, 0x9a, 0xa0, 0xff), width=2)
         import math as m
@@ -1179,29 +1215,66 @@ def make_tiny_knobs(out):
         sm.save(os.path.join(out, src.replace(".png", "_t.png")))
 
 
-def switch_png(out, name, top, big, w, h, lit):
-    """a two-state button that says what it does (0.33)"""
+def bigger_labels(tui, done):
+    """0.58: larger knob texts (name 26 -> 28, value 30 -> 33; the small knobs 18 / 22 -> 20 / 24), still inside their boxes"""
+    defs = get(get(get(tui, "pageData"), "componentDefinitions"), "localComponentDefinitions")
+    n = 0
+    for dd in defs:
+        for e in get(get(dd, "value"), "componentsData"):
+            cd = get(e, "componentData")
+            if get(cd, "type") != "Label":
+                continue
+            fnt = get(get(get(cd, "data"), "textStyle"), "font")
+            h = get(fnt, "height")
+            new = {26.0: 28.0, 30.0: 33.0, 18.0: 20.0, 22.0: 24.0}.get(h)
+            box = get(get(e, "bounds"), "bounds").split()
+            if new and int(box[3]) >= new + 6:
+                set_(fnt, "height", new); n += 1
+    done.append("bigger knob texts %d" % n)
+
+
+def switch_png(out, name, spec):
+    """0.58, drawn as TerraContour's choice buttons:
+      ("seg", caption, (a, b), w, h, i): the name small above two segments with the two choices, the chosen one blue;
+      ("pill", caption, (off, on), w, h, i): the name small, the value below it, a pill toggle on the right;
+      ("word", "", WORD, w, h, lit): one key with its word (MUTE / SOLO pads), blue when on."""
+    kind, caption, choices, w, h, idx = spec
     im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    d.rounded_rectangle([1, 1, w - 2, h - 2], radius=12, fill=ACC if lit else (0x3a, 0x3a, 0x40, 0xff),
-                        outline=(0xff, 0xff, 0xff, 0xff) if lit else (0x8a, 0x8a, 0x92, 0xff), width=3)
-    if top:
-        ft = font(15, bold=False); tw = d.textlength(top, font=ft)
-        d.text(((w - tw) / 2, 6), top, fill=(0xee, 0xee, 0xee, 0xff) if lit else (0xaa, 0xaa, 0xb0, 0xff), font=ft)
-    size = 24 if len(big) <= 9 else 19
-    fb = font(size); tw = d.textlength(big, font=fb)
-    if tw > w - 14 and " " in big and not top:   # 0.55: a narrow button: the words on two lines
-        lines = big.split(" ", 1)
-        size = 20
-        while size > 12 and max(d.textlength(x, font=font(size)) for x in lines) > w - 14:
-            size -= 1
-        fb = font(size); y = (h - 2 * (size + 2)) / 2
-        for x in lines:
-            d.text(((w - d.textlength(x, font=fb)) / 2, y), x, fill=(0xff, 0xff, 0xff, 0xff), font=fb); y += size + 4
+    if kind == "word":
+        lit = bool(idx)
+        d.rounded_rectangle([1, 1, w - 2, h - 2], radius=10, fill=ACCENT if lit else SEG_OFF,
+                            outline=(0xff, 0xff, 0xff, 0xff) if lit else SEG_EDGE, width=2)
+        word = choices
+        fb = fit_font(d, word, 25 if len(word) <= 9 else 20, w - 12)
+        if d.textlength(word, font=fb) > w - 12 and " " in word:   # a narrow key: two lines
+            lines = word.split(" ", 1); fb = fit_font(d, max(lines, key=len), 20, w - 12)
+            ctext(d, (0, 0, w, h / 2 + 2), lines[0], fb, (0xff, 0xff, 0xff, 0xff)); ctext(d, (0, h / 2 - 2, w, h), lines[1], fb, (0xff, 0xff, 0xff, 0xff))
+        else:
+            ctext(d, (0, 0, w, h), word, fb, (0xff, 0xff, 0xff, 0xff) if lit else SEG_TXT)
         im.save(os.path.join(out, name)); return
-    while tw > w - 14 and size > 12:   # 0.55: smaller rather than cut
-        size -= 1; fb = font(size); tw = d.textlength(big, font=fb)
-    d.text(((w - tw) / 2, (26 if top else (h - 28) / 2)), big, fill=(0xff, 0xff, 0xff, 0xff), font=fb)
+    cap_h = 26 if h >= 60 and caption else 0
+    if cap_h:
+        ctext(d, (4, 0, w, cap_h), caption, fit_font(d, caption, 18, w - 8, bold=False), CAPTION, align="left")
+    y0, y1 = cap_h + 2, h - 2
+    if kind == "seg":
+        gap = 6; sw = (w - 2 - gap) / 2
+        for k in range(2):
+            x0 = 1 + k * (sw + gap); on = k == idx
+            d.rounded_rectangle([x0, y0, x0 + sw, y1], radius=7, fill=ACCENT if on else SEG_OFF,
+                                outline=ACCENT if on else SEG_EDGE, width=2)
+            t = choices[k]
+            ctext(d, (x0, y0, x0 + sw, y1), t, fit_font(d, t, 21, sw - 10), (0xff, 0xff, 0xff, 0xff) if on else SEG_TXT)
+    else:   # pill
+        on = bool(idx)
+        ph, pw = min(32, y1 - y0), 62
+        px1 = w - 4; px0 = px1 - pw; py0 = y0 + ((y1 - y0) - ph) / 2; py1 = py0 + ph
+        d.rounded_rectangle([px0, py0, px1, py1], radius=ph / 2, fill=ACCENT if on else (0x3a, 0x3c, 0x42, 0xff),
+                            outline=ACCENT if on else SEG_EDGE, width=2)
+        r = ph / 2 - 4; cx = px1 - ph / 2 if on else px0 + ph / 2; cy = (py0 + py1) / 2
+        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(0xf4, 0xf4, 0xf4, 0xff) if on else (0xa8, 0xa8, 0xb0, 0xff))
+        t = choices[1 if on else 0]
+        ctext(d, (4, y0, px0 - 6, y1), t, fit_font(d, t, 23, px0 - 12), (0xff, 0xff, 0xff, 0xff), align="left")
     im.save(os.path.join(out, name))
 
 
@@ -1252,11 +1325,14 @@ def post033(tui, tabs, prm, pinfo, done):
             b = get(get(e, "bounds"), "bounds").split()
             w, hh = min(int(b[2]) - 24, 230), min(int(b[3]) - 24, 72)
             off, on = "tk_sw_%s.png" % slug, "tk_sw_%s_on.png" % slug
-            if ch[0] in ("Off", "Free"):   # on / off: the name, lit when on ("L1 Sync" -> SYNC)
-                word = nm.split()[-1] if nm[:1] == "L" and nm[1:2].isdigit() else nm
-                images[off] = ("", word.upper(), w, hh, False); images[on] = ("", word.upper(), w, hh, True)
-            else:                # two choices: the name small, the value large
-                images[off] = (nm, ch[0].upper(), w, hh, False); images[on] = (nm, ch[1].upper(), w, hh, True)
+            cap = nm.split(" ", 1)[1] if nm[:1] == "L" and nm[1:2].isdigit() and " " in nm else nm   # "L1 Sync" -> Sync
+            if ((nm.startswith("Mute ") or nm.startswith("Solo ")) and nm[-2:].isdigit()) or w < 120:   # pads of MUTE / MIXER: a key with its word
+                word = (nm.split()[0] if nm[-2:].isdigit() else nm).upper()
+                images[off] = ("word", "", word, w, hh, 0); images[on] = ("word", "", word, w, hh, 1)
+            elif ch[0] == "Off" and ch[1] == "On":   # 0.58: on / off: TerraContour's pill
+                images[off] = ("pill", cap, tuple(ch), w, hh, 0); images[on] = ("pill", cap, tuple(ch), w, hh, 1)
+            else:                # 0.58: two choices: two segments, the chosen one blue
+                images[off] = ("seg", cap, tuple(ch), w, hh, 0); images[on] = ("seg", cap, tuple(ch), w, hh, 1)
             set_(cd, "type", "Button")
             set_(cd, "data", P({"version": 2, "onImage": on, "offImage": off, "buttonId": 1, "numButtonsInGroup": 1,
                                 "handleName": "Data", "gestureBehaviour": "Instant"}))
@@ -1425,7 +1501,7 @@ def list_pngs(out):
         mk = Image.new("RGBA", (LIST_MW, h * n), (0, 0, 0, 0)); dm = ImageDraw.Draw(mk)
         for k in range(n):
             y0 = k * h + k * rowh
-            dm.polygon([(2, y0 + 3), (LIST_MW - 3, y0 + rowh / 2), (2, y0 + rowh - 3)], fill=(0xd3, 0x11, 0x45, 0xff))
+            dm.polygon([(2, y0 + 3), (LIST_MW - 3, y0 + rowh / 2), (2, y0 + rowh - 3)], fill=(0x3a, 0x86, 0xf0, 0xff))
         mk.save(os.path.join(out, "tk_listm_%d.png" % li))
 
 
@@ -1487,13 +1563,22 @@ def pngs054(out):
             d.rectangle([3, top, 26, y0 + h - 1], fill=(0x2e, 0x6c, 0xb0, 0x70))
             d.rectangle([3, top, 26, top + 1], fill=(0x7f, 0xd4, 0xff, 0xc0))
         im.save(os.path.join(out, "tk_spec_%s.png" % tag))
+        im = Image.new("RGBA", (30, h * (SPEC_LEVELS + 1)), (0, 0, 0, 0)); d = ImageDraw.Draw(im)   # 0.58: before the stage
+        for fr in range(1, SPEC_LEVELS + 1):
+            y0 = fr * h; top = y0 + h - max(2, round(h * fr / SPEC_LEVELS))
+            d.rectangle([1, top, 28, y0 + h - 1], fill=(0xd0, 0xd0, 0xd8, 0x1c), outline=(0xb8, 0xb8, 0xc0, 0x90), width=1)
+            d.rectangle([1, top, 28, top + 1], fill=(0xe8, 0xe8, 0xf0, 0xd0))
+        im.save(os.path.join(out, "tk_specp_%s.png" % tag))
+        lg = Image.new("RGBA", (190, 32), (0, 0, 0, 0)); d = ImageDraw.Draw(lg)   # the legend: grey before, blue after
+        d.rectangle([2, 9, 16, 23], fill=(0xd0, 0xd0, 0xd8, 0x30), outline=(0xe8, 0xe8, 0xf0, 0xd0)); ctext(d, (22, 0, 100, 32), "before", font(15, bold=False), (0xc8, 0xc8, 0xcc, 0xff), align="left")
+        d.rectangle([96, 9, 110, 23], fill=(0x2e, 0x6c, 0xb0, 0xff), outline=(0x7f, 0xd4, 0xff, 0xff)); ctext(d, (116, 0, 190, 32), "after", font(15, bold=False), (0xc8, 0xc8, 0xcc, 0xff), align="left")
+        lg.save(os.path.join(out, "tk_speclegend_%s.png" % tag))
     for key, txt in (("l1", "LFO 1"), ("l2", "LFO 2"), ("l3", "LFO 3"), ("a", "SC A"), ("b", "SC B"), ("dly", "DELAY"), ("rev", "REVERB"), ("cho", "CHORUS")):
         for on in (False, True):
             im = Image.new("RGBA", (SEL_W, SEL_H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
-            d.rounded_rectangle([1, 1, SEL_W - 2, SEL_H - 2], radius=9, fill=(0xd3, 0x11, 0x45, 0xff) if on else (0x2a, 0x2a, 0x2e, 0xff),
-                                outline=(0xff, 0xff, 0xff, 0xff) if on else (0x6a, 0x6a, 0x70, 0xff), width=2)
-            ft = font(23); tw = d.textlength(txt, font=ft)
-            d.text(((SEL_W - tw) / 2, (SEL_H - 30) / 2), txt, fill=(0xff, 0xff, 0xff, 0xff) if on else (0xbd, 0xbd, 0xbd, 0xff), font=ft)
+            d.rounded_rectangle([1, 1, SEL_W - 2, SEL_H - 2], radius=8, fill=ACCENT if on else SEG_OFF,
+                                outline=ACCENT if on else SEG_EDGE, width=2)   # 0.58: as TerraContour's choice buttons
+            ctext(d, (0, 0, SEL_W, SEL_H), txt, fit_font(d, txt, 24, SEL_W - 12), (0xff, 0xff, 0xff, 0xff) if on else SEG_TXT)
             im.save(os.path.join(out, "tk_sel_%s%s.png" % (key, "_on" if on else "")))
 
 
@@ -1501,9 +1586,9 @@ def keep_pngs(out):
     for on in (False, True):
         im = Image.new("RGBA", (172, 48), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
         fill = (0xc8, 0x8a, 0x10, 0xff) if on else (0x2a, 0x2a, 0x2e, 0xff)
-        d.rounded_rectangle([1, 1, 170, 46], radius=8, fill=fill, outline=(0xff, 0xc8, 0x50, 0xff) if on else (0x6a, 0x6a, 0x70, 0xff), width=2)
-        txt = "KEEP" if on else "CHANGE"; ft = font(22)
-        tw = d.textlength(txt, font=ft); d.text(((172 - tw) / 2, 11), txt, fill=(0x10, 0x10, 0x10, 0xff) if on else (0xee, 0xee, 0xee, 0xff), font=ft)
+        d.rounded_rectangle([1, 1, 170, 46], radius=8, fill=fill, outline=(0xff, 0xc8, 0x50, 0xff) if on else SEG_EDGE, width=2)
+        txt = "KEEP" if on else "CHANGE"
+        ctext(d, (0, 0, 172, 48), txt, font(22), (0x10, 0x10, 0x10, 0xff) if on else SEG_TXT)
         im.save(os.path.join(out, "tk_keep_on.png" if on else "tk_keep.png"))
 
 
@@ -1574,7 +1659,7 @@ def sim_pngs(out):
         im.save(os.path.join(out, name))
     def bar(name, w, h):
         im = Image.new("RGBA", (w, h), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
-        d.rounded_rectangle([1, 1, w - 2, h - 2], radius=6, fill=(0xd3, 0x11, 0x45, 0x55), outline=(0xff, 0x40, 0x70, 0xff), width=2)
+        d.rounded_rectangle([1, 1, w - 2, h - 2], radius=6, fill=(0x3a, 0x86, 0xf0, 0x55), outline=(0x9c, 0xc6, 0xff, 0xff), width=2)
         im.save(os.path.join(out, name))
     lst("tk_simbg.png", SLW, SROWS, SRH); bar("tk_simsel.png", SLW - SBW, SRH - 2)
     # 0.46.1: the scroll strip: a track, arrows up and down, a grip, "WHEEL"
@@ -1582,8 +1667,8 @@ def sim_pngs(out):
     im = Image.new("RGBA", (SBW, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     d.rounded_rectangle([4, 2, SBW - 5, H - 3], radius=10, fill=(0x2c, 0x2c, 0x32, 0xff), outline=(0x5a, 0x5a, 0x62, 0xff), width=2)
     cx = SBW // 2
-    d.polygon([(cx, 18), (cx - 16, 44), (cx + 16, 44)], fill=(0xd3, 0x11, 0x45, 0xff))
-    d.polygon([(cx, H - 18), (cx - 16, H - 44), (cx + 16, H - 44)], fill=(0xd3, 0x11, 0x45, 0xff))
+    d.polygon([(cx, 18), (cx - 16, 44), (cx + 16, 44)], fill=(0x3a, 0x86, 0xf0, 0xff))
+    d.polygon([(cx, H - 18), (cx - 16, H - 44), (cx + 16, H - 44)], fill=(0x3a, 0x86, 0xf0, 0xff))
     for k in range(3):
         y = H // 2 - 30 + k * 10
         d.line([(cx - 14, y), (cx + 14, y)], fill=(0x9a, 0x9a, 0xa0, 0xff), width=3)
@@ -1607,7 +1692,7 @@ def sim_pngs(out):
             txt = "SPACE" if ch == " " else special.get(ch, ch)
             ft = font(26 if len(txt) > 1 else 36, True)
             tw = d.textlength(txt, font=ft); fh = 26 if len(txt) > 1 else 36
-            d.text(((x0 + x1) / 2 - tw / 2, (y0 + y1) / 2 - fh / 2 - 4), txt, fill=(0xd3, 0x11, 0x45, 0xff) if sp else (0xee, 0xee, 0xee, 0xff), font=ft)
+            d.text(((x0 + x1) / 2 - tw / 2, (y0 + y1) / 2 - fh / 2 - 4), txt, fill=(0x3a, 0x86, 0xf0, 0xff) if sp else (0xee, 0xee, 0xee, 0xff), font=ft)
             c += span
     im.save(os.path.join(out, "tk_kbd.png"))
     # 0.50: pad colours, a film strip of 13 frames (0 = no sound) bound to Pad Hue NN / Cur Hue, stretched to its place
@@ -1699,7 +1784,7 @@ def post044(tui, tabs, prm, done):
                label("sim query", "Value", prm("Sim Query"), rect(SLX, 4, SLW, 36), 24.0, "ffffffff"),
                strip("sim prog", "tk_simprog.png", 41, prm("Sim Prog"), rect(SLX, SLY + SRH * SROWS + 2, SLW, 8)),
                label("sim info", "Value", prm("Sim Info"), rect(SLX, 422, SLW, 34), 22.0, "ffffd34a"),
-               text_label("lib title", "LIBRARY", rect(SPX, 4, 160, 36), 26.0, "ffd31145"),
+               text_label("lib title", "LIBRARY", rect(SPX, 4, 160, 36), 26.0, "ff3a86f0"),
                image("src bg", "0", rect(SPX, SPY, SPW, SPRH * SPROWS), "tk_srcbg.png"),
                xypad("src sel", FIXED_MID, prm("Src Sel"), "tk_srcsel.png", rect(SPX, SPY + 1, SPW, SPRH * (SPROWS - 1) + SPRH - 2)),
                label("src info", "Value", prm("Src Info"), rect(SPX, 232, SPW, 36), 22.0, "ff4ce06a"),
@@ -1770,7 +1855,7 @@ def desktop_tab_art(out, w, h, name):
     on = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(on)
     d.rounded_rectangle((2, 2, w - 3, h - 3), 10, fill=(255, 255, 255, 34))
-    d.rectangle((14, h - 7, w - 15, h - 3), fill=(0xd3, 0x11, 0x45, 255))
+    d.rectangle((14, h - 7, w - 15, h - 3), fill=(0x3a, 0x86, 0xf0, 255))
     on.save(os.path.join(out, name + "_on.png"))
     off = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     ImageDraw.Draw(off).rectangle((14, h - 4, w - 15, h - 3), fill=(255, 255, 255, 40))
@@ -1948,8 +2033,9 @@ def post055(tui, tabs, prm, done, sw_images=None):
                     d2 = get(get(c, "componentData"), "data")
                     set_(d2, "offImage", "tk_sw_%s.png" % slug); set_(d2, "onImage", "tk_sw_%s_on.png" % slug)
                     if sw_images is not None and off in sw_images:
-                        top, big, w, h, lit = sw_images[off]
-                        sw_images["tk_sw_%s.png" % slug] = ("", word, w, h, False); sw_images["tk_sw_%s_on.png" % slug] = ("", word, w, h, True)
+                        w, h = sw_images[off][3], sw_images[off][4]
+                        cap = word.title()
+                        sw_images["tk_sw_%s.png" % slug] = ("pill", cap, ("Off", "On"), w, h, 0); sw_images["tk_sw_%s_on.png" % slug] = ("pill", cap, ("Off", "On"), w, h, 1)
                     out.append(c)
                 continue
             if nm not in slots:
@@ -2448,6 +2534,7 @@ def main():
         post044(tui, tabs, prm, done)
         post055(tui, tabs, prm, done, sw_images)
         add_rings(tui, tabs, prm, done)
+        bigger_labels(tui, done)
         with open(tui_path, "w", encoding="utf-8") as f:
             f.write(dump(tui) + "\n")
         # plugin window at 0.75; Program Edit panel at 0.57 (its height is fixed at about 359 px)
@@ -2458,8 +2545,8 @@ def main():
                           round(359.0 / (DK_TOP + 628), 3), groups=grp)
         make_small_knobs(tmp)
         make_tiny_knobs(tmp)
-        for img, (top, big, w, h, lit) in sw_images.items():
-            switch_png(tmp, img, top, big, w, h, lit)
+        for img, spec in sw_images.items():
+            switch_png(tmp, img, spec)
         make_pngs(tmp)
         make_fx_pngs(tmp)
         make_xruler(tmp)
