@@ -2,6 +2,11 @@
 
 Newest first. The oldest notes are at the end. Page and control names are those of the version described.
 
+## 0.58.1
+- **MAIN**: only the useful settings are left (Base Note, Learn Base, Master, Follow, Hold, Bank Keys). The test
+  settings Proto, Sync, Samples, Align, Pad Rule and Redraw are hidden and keep their usual values (saved projects are
+  unchanged).
+
 ## 0.58
 - **New look**, after TerraContour, in **blue**: two-choice settings as two segments with their names, the chosen one blue
   (Pre / Post, Free / Sync, One Shot / Gate...); on / off settings as a pill toggle with the setting's name and value;

@@ -2,7 +2,7 @@
 
 [English](MANUAL.md) · **Français** · [Retour au README](../README.fr.md)
 
-Version 0.58. MPCtakt est **en développement** : les pages et les réglages peuvent encore changer. Testé sur une MPC
+Version 0.58.1. MPCtakt est **en développement** : les pages et les réglages peuvent encore changer. Testé sur une MPC
 Live III uniquement.
 
 - [Comment marchent les contrôles](#comment-marchent-les-contrôles)
@@ -51,8 +51,8 @@ Duck → Out. Les envois sont pris après le fader.
 | **SAVE KIT** / **SAVE AS** | Écrit par-dessus l'emplacement actuel / écrit dans le prochain emplacement libre, avec le nom tapé. |
 | **Load Kit** / **Auto Load** | Ouvre la banque dans le navigateur / charge un kit dès que tu arrêtes de tourner Kit Prog. |
 | **CC Rx** / **PC Rx** | Écouter les Control Change (réglages) / les Program Change (kits). |
-| **Follow** / **Hold (s)** / **Pad Rule** | Quelles notes peuvent changer Cur Pad / combien de temps il reste en place après ton choix / comment juger une frappe douteuse pendant la lecture. |
-| **Sync** (MAIN) / **LFO Sync**, **Tempo Sync**, **TS Sync** | Celui de MAIN concerne le rafraîchissement de l'écran, pas le tempo : laisse-le sur Automate. Les autres suivent le tempo. |
+| **Follow** / **Hold (s)** | Quelles notes peuvent changer Cur Pad / combien de temps il reste en place après ton choix. |
+| **LFO Sync**, **Tempo Sync**, **TS Sync** | Suivent le tempo. |
 
 ## PAD
 
@@ -407,18 +407,14 @@ La couleur de chaque pad à l'écran. Un plugin ne peut pas allumer les pads de 
 
 | Réglage | Ce qu'il fait | Valeur habituelle |
 |---|---|---|
-| **Proto** | Rien. La MPC touche parfois au premier réglage d'un plugin ; celui-ci encaisse. | n'y touche pas |
 | **Base Note** | Note du pad 1. Le pad N joue Base Note + N - 1. | 0 (C-2) |
 | **Learn Base** | Le prochain pad frappé devient Base Note. | Off |
 | **Master** | Volume de tout le plugin. | 0.80 |
-| **Sync** | Comment le plugin demande à la MPC de rafraîchir l'écran. Sans rapport avec le tempo. | Automate |
-| **Samples** | Affichage : nombre de samples trouvés. | |
 | **Follow** | Quelles notes changent Cur Pad. **Pads** : tous les pads à l'arrêt, seulement ceux qui semblent joués à la main pendant la lecture. **Always** : toutes les notes, séquence comprise. **Stopped** : seulement à l'arrêt. **Locked** : seulement le rotatif Cur Pad. | Pads |
 | **Hold (s)** | Après un choix avec Cur Pad ou un changement de réglage, les notes ne peuvent pas changer Cur Pad pendant ce nombre de secondes, en lecture. | 4 |
-| **Align** | Auto : compense le petit retard des pistes MPCtakt Out. | Auto |
 | **Bank Keys** | Les banques C, E et G agissent sur la page. Off : ignorées. | On |
-| **Pad Rule** | Comment juger une frappe douteuse pendant la lecture. **Safe** attend le relâchement. **Fast** l'accepte tout de suite si la MPC ne donne pas la position. | Safe |
-| **Redraw** | Comment forcer l'apparition des images à l'ouverture d'une page. | Flip 1 col |
+
+Depuis la 0.58.1, les réglages d'essai qui étaient ici (Proto, Sync, Samples, Align, Pad Rule, Redraw) sont cachés ; ils gardent leur valeur habituelle.
 
 ## Les banques de pads
 

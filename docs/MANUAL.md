@@ -2,7 +2,7 @@
 
 **English** · [Français](MANUAL.fr.md) · [Back to the README](../README.md)
 
-Version 0.58. MPCtakt is **in development**: pages and settings can still change. Tested on an MPC Live III only.
+Version 0.58.1. MPCtakt is **in development**: pages and settings can still change. Tested on an MPC Live III only.
 
 - [How the controls work](#how-the-controls-work)
 - [Controls that are easy to confuse](#controls-that-are-easy-to-confuse)
@@ -49,8 +49,8 @@ Pan → Duck → Out. The sends are taken after the fader.
 | **SAVE KIT** / **SAVE AS** | Writes over the current slot / writes to the next free slot, with the name typed. |
 | **Load Kit** / **Auto Load** | Opens the bank in the browser / loads a kit as soon as you stop turning Kit Prog. |
 | **CC Rx** / **PC Rx** | Listen to Control Changes (settings) / to Program Changes (kits). |
-| **Follow** / **Hold (s)** / **Pad Rule** | Which notes can change Cur Pad / how long it stays put after you edit / how a doubtful hit is judged during playback. |
-| **Sync** (MAIN) / **LFO Sync**, **Tempo Sync**, **TS Sync** | The one on MAIN is about refreshing the screen, not tempo: leave it on Automate. The others follow the tempo. |
+| **Follow** / **Hold (s)** | Which notes can change Cur Pad / how long it stays put after you edit. |
+| **LFO Sync**, **Tempo Sync**, **TS Sync** | Follow the tempo. |
 
 ## PAD
 
@@ -403,18 +403,14 @@ The colour of each pad on the screen. A plugin cannot light the MPC's own pads.
 
 | Control | What it does | Usual value |
 |---|---|---|
-| **Proto** | Nothing. The MPC sometimes nudges a plugin's first setting, and this one takes the nudge. | leave it |
 | **Base Note** | Note of pad 1. Pad N plays Base Note + N - 1. | 0 (C-2) |
 | **Learn Base** | The next pad you hit becomes Base Note. | Off |
 | **Master** | Volume of the whole plugin. | 0.80 |
-| **Sync** | How the plugin tells the MPC to refresh its screen. Not a tempo setting. | Automate |
-| **Samples** | Display: number of samples found. | |
 | **Follow** | Which notes change Cur Pad. **Pads**: every pad when stopped, only those that look played by hand during playback. **Always**: every note, the sequence included. **Stopped**: only when stopped. **Locked**: only the Cur Pad knob. | Pads |
 | **Hold (s)** | After you choose a pad with Cur Pad or change one of its settings, notes cannot change Cur Pad for this many seconds during playback. | 4 |
-| **Align** | Auto: compensates the small delay of the MPCtakt Out tracks. | Auto |
 | **Bank Keys** | Pad banks C, E and G act on the page. Off: ignored. | On |
-| **Pad Rule** | How a doubtful hit is judged during playback. **Safe** waits for the release. **Fast** accepts it at once if the MPC gives no position. | Safe |
-| **Redraw** | How pictures are forced to appear when a page opens. | Flip 1 col |
+
+Since 0.58.1 the test settings that used to be here (Proto, Sync, Samples, Align, Pad Rule, Redraw) are hidden; they keep their usual values.
 
 ## Pad banks
 

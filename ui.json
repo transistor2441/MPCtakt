@@ -1515,10 +1515,6 @@
       "key": "SETUP",
       "controls": [
         {
-          "param": "Proto",
-          "widget": "knob"
-        },
-        {
           "param": "Base Note",
           "widget": "knob"
         },
@@ -1532,15 +1528,6 @@
           "widget": "knob"
         },
         {
-          "param": "Sync",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Samples",
-          "widget": "knob"
-        },
-        {
           "param": "Follow",
           "widget": "knob",
           "overlay": "menu"
@@ -1550,22 +1537,7 @@
           "widget": "knob"
         },
         {
-          "param": "Align",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
           "param": "Bank Keys",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Pad Rule",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Redraw",
           "widget": "knob",
           "overlay": "menu"
         }

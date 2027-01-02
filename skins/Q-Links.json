@@ -545,18 +545,18 @@
           "Q-Link 2": -1,
           "Q-Link 3": -1,
           "Q-Link 4": -1,
-          "Q-Link 5": 240,
-          "Q-Link 6": 246,
-          "Q-Link 7": 249,
-          "Q-Link 8": 1261,
-          "Q-Link 9": 220,
-          "Q-Link 10": 5,
-          "Q-Link 11": 221,
-          "Q-Link 12": 222,
-          "Q-Link 13": 0,
-          "Q-Link 14": 1,
-          "Q-Link 15": 2,
-          "Q-Link 16": 3
+          "Q-Link 5": -1,
+          "Q-Link 6": -1,
+          "Q-Link 7": -1,
+          "Q-Link 8": -1,
+          "Q-Link 9": 222,
+          "Q-Link 10": 246,
+          "Q-Link 11": -1,
+          "Q-Link 12": -1,
+          "Q-Link 13": 1,
+          "Q-Link 14": 2,
+          "Q-Link 15": 3,
+          "Q-Link 16": 221
         }
       }
     ]
